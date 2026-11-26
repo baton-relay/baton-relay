@@ -1,0 +1,39 @@
+{
+  "baton-relay": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 -B -X utf8 -u \"./adapters/antigravity/run_hook.py\" --event SessionStart"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "read_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -X utf8 -u \"./adapters/antigravity/run_hook.py\" --event PreToolUse"
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -B -X utf8 -u \"./adapters/antigravity/run_hook.py\" --event PreInvocation"
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -B -X utf8 -u \"./adapters/antigravity/run_hook.py\" --event PostInvocation"
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -B -X utf8 -u \"./adapters/antigravity/run_hook.py\" --event Stop"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "baton-relay",
+  "displayName": "Baton Relay",
+  "version": "0.1.0",
+  "description": "Deterministic session handoff, SHA-256 artifact verification, and bounded context-horizon relay for coding agents.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Baton Relay Contributors"
+  },
+  "homepage": "https://github.com/baton-relay/baton-relay",
+  "repository": "https://github.com/baton-relay/baton-relay",
+  "suggestedPrompts": [
+    "Pack a verified baton handoff snapshot for this worktree",
+    "Resume the active baton handoff and check artifact drift"
+  ]
+}

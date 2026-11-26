@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "read_file|view_file",
+        "hooks": [
+          {
+            "name": "baton-t1-before-tool",
+            "type": "command",
+            "command": "python3 -B -X utf8 -u adapters/universal/t1_hooks.py --host gemini --event BeforeTool",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "baton-t1-after-agent",
+            "type": "command",
+            "command": "python3 -B -X utf8 -u adapters/universal/t1_hooks.py --host gemini --event AfterAgent",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}
