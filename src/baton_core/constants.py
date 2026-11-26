@@ -61,7 +61,9 @@ FENCE_SOURCES = frozenset(
 )
 
 # Context usage adapter semantics
-CACHE_SEMANTICS = frozenset({"included_in_input", "excluded_from_input", "unknown"})
+CACHE_SEMANTICS = frozenset(
+    {"included_in_input", "excluded_from_input", "inclusive", "exclusive", "unknown"}
+)
 USAGE_SCOPES = frozenset({"single_turn", "cumulative", "unknown"})
 USAGE_CONFIDENCE = frozenset({"context_exact", "context_estimated", "unknown"})
 

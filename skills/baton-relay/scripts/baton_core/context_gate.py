@@ -67,9 +67,9 @@ class UsageObservation:
 
         if self.input_tokens is None or self.usage_scope != "single_turn":
             return None
-        if self.cache_semantics == "included_in_input":
+        if self.cache_semantics in ("included_in_input", "inclusive"):
             return max(0, int(self.input_tokens))
-        if self.cache_semantics == "excluded_from_input":
+        if self.cache_semantics in ("excluded_from_input", "exclusive"):
             if self.cached_tokens is None and self.cache_creation_tokens is None:
                 return None
             return max(
@@ -313,6 +313,325 @@ def read_claude_transcript_observations(
             dedup[f"__anon_{anon_seq}"] = obs
         last_usage_epoch = compaction_epoch
 
+    if last_usage_epoch < compaction_epoch:
+        return []
+    return list(dedup.values())[-max_points:]
+
+
+def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservation | None:
+    """Extract single-turn Codex usage with inclusive cache semantics (never sum cached)."""
+    if str(event.get("usage_scope") or "").strip() == "cumulative":
+        return None
+    u_map: Mapping[str, Any] | None = None
+    source = "codex"
+    ev_type = str(event.get("type") or "").strip()
+    method = str(event.get("method") or "").strip()
+
+    if ev_type == "event_msg" and isinstance(event.get("payload"), Mapping):
+        payload = event["payload"]
+        if payload.get("type") not in (None, "token_count"):
+            return None
+        info = payload.get("info") if isinstance(payload.get("info"), Mapping) else payload
+        if isinstance(info, Mapping) and isinstance(info.get("last_token_usage"), Mapping):
+            u_map = info["last_token_usage"]
+            source = "codex_rollout"
+        else:
+            return None
+    elif isinstance(event.get("info"), Mapping):
+        if isinstance(event["info"].get("last_token_usage"), Mapping):
+            u_map = event["info"]["last_token_usage"]
+            source = "codex_rollout"
+        else:
+            return None
+    elif isinstance(event.get("last_token_usage"), Mapping):
+        u_map = event["last_token_usage"]
+        source = "codex_rollout"
+    else:
+        params = event.get("params") if isinstance(event.get("params"), Mapping) else event
+        tu = params.get("tokenUsage") if isinstance(params.get("tokenUsage"), Mapping) else params.get("token_usage")
+        if isinstance(tu, Mapping):
+            if isinstance(tu.get("last"), Mapping):
+                u_map = tu["last"]
+                source = "codex_app_server"
+            elif isinstance(tu.get("last_token_usage"), Mapping):
+                u_map = tu["last_token_usage"]
+                source = "codex_app_server"
+            else:
+                return None
+        elif method == "thread/tokenUsage/updated" and isinstance(params.get("last"), Mapping):
+            u_map = params["last"]
+            source = "codex_app_server"
+        elif ev_type == "turn.completed" and isinstance(event.get("usage"), Mapping):
+            cand = event["usage"]
+            if isinstance(cand.get("total"), Mapping) and "input_tokens" not in cand and "inputTokens" not in cand:
+                return None
+            u_map = cand
+            source = "codex_exec"
+        else:
+            cand = event.get("usage") if isinstance(event.get("usage"), Mapping) else event
+            if any(k in event for k in ("total_token_usage", "total")) or any(
+                k in cand
+                for k in (
+                    "total_token_usage",
+                    "total",
+                    "cacheReadTokens",
+                    "cacheWriteTokens",
+                    "cache_read_input_tokens",
+                    "cache_creation_input_tokens",
+                )
+            ):
+                return None
+            if (
+                "cached_input_tokens" in cand
+                or "cachedInputTokens" in cand
+                or str(event.get("host") or event.get("source") or "").startswith("codex")
+            ):
+                u_map = cand
+            else:
+                return None
+
+    if str(u_map.get("usage_scope") or "").strip() == "cumulative":
+        return None
+    inp = _to_int(u_map.get("input_tokens") if "input_tokens" in u_map else u_map.get("inputTokens"))
+    if inp is None or inp < 0:
+        return None
+    cached = _to_int(
+        u_map.get("cached_input_tokens")
+        if "cached_input_tokens" in u_map
+        else (
+            u_map.get("cachedInputTokens")
+            if "cachedInputTokens" in u_map
+            else (u_map.get("cached_tokens") if "cached_tokens" in u_map else u_map.get("cachedTokens"))
+        )
+    )
+    out = _to_int(u_map.get("output_tokens") if "output_tokens" in u_map else u_map.get("outputTokens"))
+    step_idx, parent_id, _ = extract_event_metadata(event)
+    model, req_id = _extract_model_and_req_id(event, u_map)
+    return UsageObservation(
+        input_tokens=inp,
+        cached_tokens=cached,
+        output_tokens=out,
+        cache_semantics="inclusive",
+        usage_scope="single_turn",
+        confidence="context_exact",
+        source=source,
+        step_idx=step_idx,
+        parent_conversation_id=parent_id,
+        cache_creation_tokens=None,
+        request_id=req_id,
+        model=model,
+    )
+
+
+def extract_dsh_usage_observation(event: Mapping[str, Any]) -> UsageObservation | None:
+    """Extract single-turn dsh camelCase usage with exclusive cache semantics."""
+    ev_type = str(event.get("type") or "").strip()
+    data = event.get("data") if isinstance(event.get("data"), Mapping) else {}
+    if ev_type == "assistant/chunk" or (ev_type == "status" and data.get("phase") == "step_end"):
+        return None
+    if str(event.get("usage_scope") or data.get("usage_scope") or "").strip() == "cumulative":
+        return None
+    if (
+        "last_token_usage" in event
+        or isinstance(event.get("info"), Mapping)
+        or event.get("method") == "thread/tokenUsage/updated"
+    ):
+        return None
+    tu_top = event.get("tokenUsage") if isinstance(event.get("tokenUsage"), Mapping) else None
+    if tu_top and isinstance(tu_top.get("last"), Mapping):
+        return None
+
+    u_map: Mapping[str, Any] | None = None
+    data_msg = data.get("message") if isinstance(data.get("message"), Mapping) else {}
+    top_msg = event.get("message") if isinstance(event.get("message"), Mapping) else {}
+    payload = event.get("payload") if isinstance(event.get("payload"), Mapping) else {}
+
+    for cand in (
+        data_msg.get("usage"),
+        data.get("usage"),
+        data.get("tokenUsage"),
+        data.get("token_usage"),
+        top_msg.get("usage"),
+        event.get("usage"),
+        event.get("tokenUsage"),
+        event.get("token_usage"),
+        payload.get("usage"),
+        payload.get("tokenUsage"),
+        data if "inputTokens" in data else None,
+        event if "inputTokens" in event else None,
+    ):
+        if isinstance(cand, Mapping) and "inputTokens" in cand:
+            u_map = cand
+            break
+
+    if u_map is None:
+        return None
+    if "cachedInputTokens" in u_map or "cached_input_tokens" in u_map:
+        return None
+    if str(u_map.get("usage_scope") or "").strip() == "cumulative":
+        return None
+
+    inp = _to_int(u_map.get("inputTokens"))
+    if inp is None or inp < 0:
+        return None
+    has_read = "cacheReadTokens" in u_map
+    has_write = "cacheWriteTokens" in u_map
+    cached = _to_int(u_map.get("cacheReadTokens"))
+    cache_write = _to_int(u_map.get("cacheWriteTokens"))
+    if not has_read and not has_write:
+        cached = 0
+        cache_write = 0
+    out = _to_int(u_map.get("outputTokens"))
+    if out is None:
+        out = _to_int(u_map.get("reasoningTokens"))
+    step_idx, parent_id, _ = extract_event_metadata(event)
+    if step_idx is None:
+        step_idx = _to_int(data.get("step") if data else event.get("step"))
+    model, req_id = _extract_model_and_req_id(event, u_map)
+    if model is None:
+        raw_model = data_msg.get("model") or data.get("model")
+        model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
+    if req_id is None:
+        raw_req = data.get("requestId") or data_msg.get("id") or data.get("id")
+        req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
+    return UsageObservation(
+        input_tokens=inp,
+        cached_tokens=cached,
+        output_tokens=out,
+        cache_semantics="exclusive",
+        usage_scope="single_turn",
+        confidence="context_exact",
+        source="dsh_session",
+        step_idx=step_idx,
+        parent_conversation_id=parent_id,
+        cache_creation_tokens=cache_write,
+        request_id=req_id,
+        model=model,
+    )
+
+
+def read_codex_rollout_observations(
+    log_path: Path | str,
+    *,
+    max_tail_bytes: int = MAX_GATE_TAIL_BYTES,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+    max_points: int = 8,
+) -> list[UsageObservation]:
+    """Bounded tail-read of Codex rollout / app-server JSONL with compaction resets."""
+    records = _read_tail_raw_records(
+        Path(log_path), max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes
+    )
+    if not records:
+        return []
+    compaction_epoch = 0
+    last_usage_epoch = -1
+    current_model: str | None = None
+    dedup: dict[str, UsageObservation] = {}
+    anon_seq = 0
+    for obj in records:
+        ev_type = str(obj.get("type") or "").strip()
+        payload = obj.get("payload") if isinstance(obj.get("payload"), Mapping) else {}
+        p_type = str(payload.get("type") or "").strip()
+        if (
+            ev_type in ("compacted", "context_compacted")
+            or p_type in ("compacted", "context_compacted")
+            or obj.get("method") == "thread/compacted"
+        ):
+            compaction_epoch += 1
+            continue
+        if ev_type in ("turn_context", "session_meta") and isinstance(payload.get("model"), str):
+            current_model = payload["model"].strip() or current_model
+        _, _, is_sub = extract_event_metadata(obj)
+        if is_sub:
+            continue
+        obs = extract_codex_usage_observation(obj)
+        if obs is None:
+            continue
+        resolved_model = obs.model or current_model
+        if resolved_model != obs.model or compaction_epoch != obs.compaction_epoch:
+            obs = UsageObservation(
+                input_tokens=obs.input_tokens,
+                cached_tokens=obs.cached_tokens,
+                output_tokens=obs.output_tokens,
+                cache_semantics=obs.cache_semantics,
+                usage_scope=obs.usage_scope,
+                confidence=obs.confidence,
+                source=obs.source,
+                step_idx=obs.step_idx,
+                parent_conversation_id=obs.parent_conversation_id,
+                cache_creation_tokens=obs.cache_creation_tokens,
+                request_id=obs.request_id,
+                model=resolved_model,
+                compaction_epoch=compaction_epoch,
+            )
+        if obs.request_id:
+            dedup.pop(obs.request_id, None)
+            dedup[obs.request_id] = obs
+        else:
+            anon_seq += 1
+            dedup[f"__anon_{anon_seq}"] = obs
+        last_usage_epoch = compaction_epoch
+    if last_usage_epoch < compaction_epoch:
+        return []
+    return list(dedup.values())[-max_points:]
+
+
+def read_dsh_session_observations(
+    log_path: Path | str,
+    *,
+    max_tail_bytes: int = MAX_GATE_TAIL_BYTES,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+    max_points: int = 8,
+) -> list[UsageObservation]:
+    """Bounded tail-read of dsh session JSONL using exclusive camelCase cache sums."""
+    records = _read_tail_raw_records(
+        Path(log_path), max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes
+    )
+    if not records:
+        return []
+    compaction_epoch = 0
+    last_usage_epoch = -1
+    current_model: str | None = None
+    dedup: dict[str, UsageObservation] = {}
+    anon_seq = 0
+    for obj in records:
+        ev_type = str(obj.get("type") or "").strip()
+        data = obj.get("data") if isinstance(obj.get("data"), Mapping) else {}
+        if ev_type in ("compaction/end", "compaction", "compact_boundary"):
+            compaction_epoch += 1
+            continue
+        if ev_type == "request/context" and isinstance(data.get("model"), str):
+            current_model = data["model"].strip() or current_model
+        _, _, is_sub = extract_event_metadata(obj)
+        if is_sub:
+            continue
+        obs = extract_dsh_usage_observation(obj)
+        if obs is None:
+            continue
+        resolved_model = obs.model or current_model
+        if resolved_model != obs.model or compaction_epoch != obs.compaction_epoch:
+            obs = UsageObservation(
+                input_tokens=obs.input_tokens,
+                cached_tokens=obs.cached_tokens,
+                output_tokens=obs.output_tokens,
+                cache_semantics=obs.cache_semantics,
+                usage_scope=obs.usage_scope,
+                confidence=obs.confidence,
+                source=obs.source,
+                step_idx=obs.step_idx,
+                parent_conversation_id=obs.parent_conversation_id,
+                cache_creation_tokens=obs.cache_creation_tokens,
+                request_id=obs.request_id,
+                model=resolved_model,
+                compaction_epoch=compaction_epoch,
+            )
+        if obs.request_id:
+            dedup.pop(obs.request_id, None)
+            dedup[obs.request_id] = obs
+        else:
+            anon_seq += 1
+            dedup[f"__anon_{anon_seq}"] = obs
+        last_usage_epoch = compaction_epoch
     if last_usage_epoch < compaction_epoch:
         return []
     return list(dedup.values())[-max_points:]

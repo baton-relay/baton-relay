@@ -18,7 +18,7 @@ from .errors import BatonError, ValidationError
 from .gate_policy import resolve_gate_policy
 from .plan import init_plan, load_plan, mark_baton_done, set_plan_lifecycle_state
 from .snapshot import pack_handoff, resume_handoff
-from .storage import BatonStore
+from .storage import BatonStore, default_state_dir, validate_external_state_dir
 
 
 def _load_json_input(raw_arg: str) -> dict[str, Any]:
@@ -95,7 +95,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_gate = sub.add_parser("gate", help="Evaluate context horizon gate from a JSONL usage log")
     p_gate.add_argument("--log-file", type=Path, required=True)
-    p_gate.add_argument("--cache-semantics", required=True, choices=["included_in_input", "excluded_from_input", "unknown"])
+    p_gate.add_argument(
+        "--cache-semantics",
+        required=True,
+        choices=["included_in_input", "excluded_from_input", "inclusive", "exclusive", "unknown"],
+    )
     p_gate.add_argument("--usage-scope", required=True, choices=["single_turn", "cumulative", "unknown"])
     p_gate.add_argument("--profile", default=None)
     p_gate.add_argument("--soft-limit", type=int, default=None)
@@ -154,8 +158,10 @@ def main(argv: list[str] | None = None) -> int:
             _emit({"ok": True, "gate": ev.to_dict(), "policy": policy.to_dict()}, as_json=True)
             return EXIT_OK
 
-        store = BatonStore(state_dir=args.state_dir)
         worktree = args.worktree.resolve()
+        effective_state_dir = args.state_dir if args.state_dir is not None else default_state_dir()
+        validate_external_state_dir(effective_state_dir, worktree)
+        store = BatonStore(state_dir=effective_state_dir, worktree_root=worktree)
 
         if args.command == "plan":
             ws_key = store.ensure_worktree(worktree)

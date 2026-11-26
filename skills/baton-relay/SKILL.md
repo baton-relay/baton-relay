@@ -9,14 +9,14 @@ Baton Relay coordinates multi-turn coding continuity across context-window bound
 
 ## Entrypoints
 
-Both the skill plaintext tree and the deterministic release bundle expose the exact same CLI commands and stable exit codes (`0..7`):
+Both the skill plaintext tree and the deterministic release bundle expose the exact same CLI commands and stable exit codes (`0..7`). **Global flags (`--state-dir`, `--worktree`, `--json`) must appear before the subcommand**, and `--state-dir` (or `BATON_STATE_DIR`) **must always point outside the target worktree** (`STATE_DIR_INSIDE_WORKTREE`, `exit 2` if placed inside the repo such as `.baton/`):
 
 ```bash
 # Source / skill plaintext entrypoint
-python3 -B scripts/baton.py --json version
+python3 -B scripts/baton.py --state-dir /tmp/baton-state --worktree . --json version
 
 # Release zipapp bundle entrypoint
-python3 -B scripts/baton.pyz --json version
+python3 -B scripts/baton.pyz --state-dir /tmp/baton-state --worktree . --json pack --input-json ...
 ```
 
 If running from the repository root rather than the installed skill directory, invoke `python3 -B skills/baton-relay/scripts/baton.py` or `python3 -B dist/baton.pyz` (built via `python3 -B scripts/build_pyz.py`).
@@ -75,21 +75,21 @@ python3 -B scripts/baton.py --worktree . --json resume --inspect --id <handoff_i
 python3 -B scripts/baton.py --worktree . --json resume --id <handoff_id> --claimer-id session_2
 ```
 
-By default, both `GIT_HEAD_DRIFT` and `GIT_WORKTREE_DRIFT` block claim (`exit 4`). Pass `--allow-worktree-drift` only when unstaged edits between `pack` and `resume` are intentional and tracked artifacts remain intact or updated cleanly.
+By default, both `GIT_HEAD_DRIFT` and `GIT_WORKTREE_DRIFT` block claim (`exit 4`). Dirty tracked and untracked files present at `pack` time are SHA-256 digested (`dirty_file_digests`), so mutating an already-dirty unlisted file between `pack` and `resume` also raises `GIT_WORKTREE_DRIFT` even when `git status --porcelain` text is unchanged. Pass `--allow-worktree-drift` only when unstaged edits between `pack` and `resume` are intentional and tracked artifacts remain intact or updated cleanly.
 
 ### 4. Evaluate Unified Context Lookahead Gate (`Q / I / C / M`)
 
 Baton Relay decouples the default cognitive quality budget (`Q = 120,000`) from the physical/compaction ceiling `U = min(I, C)` and mandatory pack headroom (`M = 12,000`), deriving `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, and `lookahead = K((5 * hard) // 8)` where `K(x) = 1000 * (x // 1000)`. Hosts with `U >= 132,001` (`claude-200k`, `claude-1m`, `codex-272k`, `codex-400k`, `codex-1m`, `gemini-1m`, provisional `antigravity-1m`) keep the `75K / 100K / 120K` cadence, while tighter shared windows downscale automatically (`shared-128k -> 51K / 69K / 83K`, `shared-64k -> 21K / 29K / 35K`):
 
 ```bash
-python3 -B scripts/baton.py --json gate \
+python3 -B scripts/baton.py --state-dir /tmp/baton-state --json gate \
   --profile claude-200k \
   --log-file usage.jsonl \
   --cache-semantics excluded_from_input \
   --usage-scope single_turn
 ```
 
-`gate --profile ... --json` emits `{"ok": true, "gate": ..., "policy": ...}`. Policy precedence resolves as: CLI flags > `BATON_GATE_*` env vars > `<state_dir>/gate_policy.json` > trusted session metadata > `GATE_PROFILES`. Raw `transcript_bytes` / `char_count` telemetry is demoted to advisory (`confidence: "unknown"`), `context_estimated` is capped at `soft_handoff`, and unknown token semantics never trigger numeric `hard_stop`.
+`gate --profile ... --json` emits `{"ok": true, "gate": ..., "policy": ...}`. Host cache semantics are strictly enforced: Codex uses `inclusive` (`input_tokens` already includes `cached_input_tokens` from single-turn `last_token_usage` / `thread/tokenUsage/updated` `last` / `turn.completed.usage`, never `total_token_usage`), while `dsh` uses `exclusive` (`inputTokens + cacheReadTokens + cacheWriteTokens` from committed `assistant/message` or camelCase usage payloads). Policy precedence resolves as: CLI flags > `BATON_GATE_*` env vars > `<state_dir>/gate_policy.json` > trusted session metadata > `GATE_PROFILES`. Raw `transcript_bytes` / `char_count` telemetry is demoted to advisory (`confidence: "unknown"`), `context_estimated` is capped at `soft_handoff`, and unknown token semantics never trigger numeric `hard_stop`.
 
 ### 5. T0 Structural Fallback (Prompt-Only / No-Telemetry Hosts)
 
@@ -102,14 +102,14 @@ When host token telemetry is unavailable (`confidence: "unknown"` or prompt-only
 ## Automation Tiers (T0 / T1 / T2)
 
 - **T0 (Manual CLI & Structural Fallback)**: Explicit `plan`, `pack`, `resume`, and `gate` commands in any terminal or host, governed by the `exit_gate` / `12`-round / `128 KiB` fallback rule when token telemetry is absent.
-- **T1 (Hook Advisory)**: Non-blocking lifecycle hooks (`adapters/universal/t1_hooks.py`) normalize telemetry across Claude Code (3-part cache accounting, nested `message.usage` / `context_window.current_usage`, permission-neutral `PreToolUse`, bounded `256 KiB` `transcript_path` tail sampling) and Gemini CLI (`AfterModel` `promptTokenCount` persistence, `AfterTool` / `BeforeAgent` model-visible `additionalContext`, compatibility `BeforeTool` / `AfterAgent` with `model_visible_injection: false`).
-- **T2 (Headless Loop Runner)**: Explicit external CLI coordinator (`python3 -B adapters/universal/t2_loop.py --runner <claude|gemini|codex> --allow-headless-exec ...`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR`, paired with `baton pack --emit-t2-signal` to write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) under worktree mutex, budget, and cooldown guards.
+- **T1 (Hook Advisory)**: Non-blocking lifecycle hooks (`adapters/universal/t1_hooks.py`) normalize telemetry across Claude Code (3-part cache accounting, nested `message.usage` / `context_window.current_usage`, permission-neutral `PreToolUse`, bounded `256 KiB` `transcript_path` tail sampling), Codex (`inclusive` single-turn rollout/app-server/exec usage), `dsh` (`exclusive` camelCase `inputTokens + cacheReadTokens + cacheWriteTokens`), and Gemini CLI (`AfterModel` `promptTokenCount` persistence, `AfterTool` / `BeforeAgent` model-visible `additionalContext`, compatibility `BeforeTool` / `AfterAgent` with `model_visible_injection: false`).
+- **T2 (Headless Loop Runner)**: Explicit external CLI coordinator (`python3 -B adapters/universal/t2_loop.py --runner <claude|gemini|codex|dsh> --allow-headless-exec ...`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR`, paired with `baton pack --emit-t2-signal` to write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) under CAS worktree leases (`30 s` TTL renewed via `10 s` `renew_lease` heartbeats keyed by `workspace_key`, `owner_token`, and `generation`, failing closed with `LEASE_LOST` if stolen), budget, and cooldown guards.
 
 ## Security & Hygiene Boundary
 
 - Baton Relay **verifies digests, renders fenced payloads, and claims handoffs atomically**; it never implicitly executes instructions contained inside snapshot text.
 - Snapshot payloads and `--focus` slices are sanitized (ANSI escapes and Unicode bidirectional controls stripped) and wrapped in a fresh 128-bit random fence (`<<<BATON_UNTRUSTED_DATA:<nonce> ...>>>`) on every render.
-- Target repositories remain completely clean: SQLite state, snapshots, plans, and T2 signals live exclusively in the user-local state directory.
+- Target repositories remain completely clean: `--state-dir` is validated strictly outside the target worktree (`STATE_DIR_INSIDE_WORKTREE`, `exit 2`), keeping SQLite state, snapshots, plans, and T2 signals exclusively in the user-local state directory.
 
 ## Dual-Install Deduplication
 

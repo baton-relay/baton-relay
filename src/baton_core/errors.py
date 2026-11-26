@@ -17,6 +17,10 @@ from .constants import (
     EXIT_VALIDATION,
 )
 
+# Stable machine-readable error code constants
+LEASE_LOST = "LEASE_LOST"
+STATE_DIR_INSIDE_WORKTREE = "STATE_DIR_INSIDE_WORKTREE"
+
 
 class BatonError(Exception):
     """Base structured error carrying a stable code and exit status."""

@@ -23,6 +23,8 @@ from .constants import (
     VALID_DRIVERS,
 )
 from .errors import (
+    LEASE_LOST,
+    STATE_DIR_INSIDE_WORKTREE,
     AlreadyClaimedError,
     AmbiguousHandoffError,
     LeaseConflictError,
@@ -35,10 +37,15 @@ from .git_baseline import resolve_worktree_root
 @dataclass(frozen=True)
 class LeaseHandle:
     workspace_key: str
-    owner_token: str
-    driver: str
-    generation: int
-    expires_at: float
+    owner_token: str = ""
+    driver: str = "t2"
+    generation: int = 1
+    expires_at: float = 0.0
+    owner_pid: int | None = None
+
+    @property
+    def worktree_id(self) -> str:
+        return self.workspace_key
 
 
 def utc_now_iso() -> str:
@@ -53,14 +60,46 @@ def generate_handoff_id() -> str:
 
 def default_state_dir() -> Path:
     """Return user-local writable state dir outside any target repository."""
-    env_dir = os.environ.get("BATON_STATE_DIR") or os.environ.get("PLUGIN_DATA")
+    env_dir = (os.environ.get("BATON_STATE_DIR") or os.environ.get("PLUGIN_DATA") or "").strip()
     if env_dir:
         return Path(env_dir).expanduser().resolve()
     if os.name == "nt":
-        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+        raw_base = os.environ.get("LOCALAPPDATA", "").strip()
+        base = Path(raw_base) if raw_base else (Path.home() / "AppData" / "Local")
     else:
-        base = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state"))
-    return (base / "baton-relay").resolve()
+        raw_base = os.environ.get("XDG_STATE_HOME", "").strip()
+        base = Path(raw_base) if raw_base else (Path.home() / ".local" / "state")
+    return (base.expanduser() / "baton-relay").resolve()
+
+
+def validate_external_state_dir(
+    state_dir: Path | str,
+    worktree: Path | str | None,
+    *,
+    allow_in_tree: bool = False,
+) -> Path:
+    """Resolve state_dir and verify it lies strictly outside the target worktree."""
+    logical_state = Path(state_dir).expanduser().resolve()
+    real_state = Path(os.path.realpath(logical_state))
+    if worktree is None or allow_in_tree:
+        return real_state
+    logical_wt = Path(worktree).expanduser().resolve()
+    real_wt = Path(os.path.realpath(logical_wt))
+    if (
+        real_state == real_wt
+        or real_state.is_relative_to(real_wt)
+        or logical_state == logical_wt
+        or logical_state.is_relative_to(logical_wt)
+    ):
+        raise ValidationError(
+            STATE_DIR_INSIDE_WORKTREE,
+            (
+                f"State directory ({real_state}) must reside outside worktree "
+                f"({real_wt}) to avoid GIT_WORKTREE_DRIFT."
+            ),
+            {"state_dir": str(real_state), "worktree": str(real_wt)},
+        )
+    return real_state
 
 
 def _atomic_write_exclusive(target: Path, data: bytes) -> None:
@@ -120,8 +159,20 @@ def _atomic_write_view(target: Path, data: bytes) -> None:
 class BatonStore:
     """SQLite-backed four-domain state coordinator stored strictly outside worktrees."""
 
-    def __init__(self, state_dir: Path | None = None, *, busy_timeout_ms: int = 3000) -> None:
-        self.state_dir = (state_dir or default_state_dir()).resolve()
+    def __init__(
+        self,
+        state_dir: Path | None = None,
+        *,
+        busy_timeout_ms: int = 3000,
+        worktree_root: Path | str | None = None,
+        allow_in_tree_state: bool = False,
+    ) -> None:
+        target = Path(state_dir).expanduser().resolve() if state_dir is not None else default_state_dir()
+        if worktree_root is not None:
+            target = validate_external_state_dir(
+                target, worktree_root, allow_in_tree=allow_in_tree_state
+            )
+        self.state_dir = target
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.db_path = self.state_dir / "baton_state.sqlite3"
         self.snapshots_dir = self.state_dir / "snapshots"
@@ -168,12 +219,14 @@ class BatonStore:
                 );
                 CREATE TABLE IF NOT EXISTS leases (
                     workspace_key TEXT PRIMARY KEY,
-                    owner_token TEXT NOT NULL,
-                    driver TEXT NOT NULL,
-                    generation INTEGER NOT NULL,
+                    owner_token TEXT NOT NULL DEFAULT '',
+                    driver TEXT NOT NULL DEFAULT 't2',
+                    generation INTEGER NOT NULL DEFAULT 1,
                     expires_at REAL NOT NULL,
-                    last_seen_epoch REAL NOT NULL,
-                    pending_handoff_id TEXT NOT NULL DEFAULT ''
+                    last_seen_epoch REAL NOT NULL DEFAULT 0,
+                    pending_handoff_id TEXT NOT NULL DEFAULT '',
+                    owner_pid INTEGER,
+                    updated_at TEXT NOT NULL DEFAULT ''
                 );
                 CREATE TABLE IF NOT EXISTS handoffs (
                     handoff_id TEXT PRIMARY KEY,
@@ -205,6 +258,21 @@ class BatonStore:
                 """
             )
             conn.execute("BEGIN IMMEDIATE")
+            existing_lease_cols = {
+                str(r["name"]) for r in conn.execute("PRAGMA table_info(leases)").fetchall()
+            }
+            lease_migrations = (
+                ("owner_token", "TEXT NOT NULL DEFAULT ''"),
+                ("driver", "TEXT NOT NULL DEFAULT 't2'"),
+                ("generation", "INTEGER NOT NULL DEFAULT 1"),
+                ("last_seen_epoch", "REAL NOT NULL DEFAULT 0"),
+                ("pending_handoff_id", "TEXT NOT NULL DEFAULT ''"),
+                ("owner_pid", "INTEGER"),
+                ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            )
+            for col_name, col_def in lease_migrations:
+                if col_name not in existing_lease_cols:
+                    conn.execute(f"ALTER TABLE leases ADD COLUMN {col_name} {col_def}")
             row = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
             if row is None:
                 conn.execute(
@@ -228,6 +296,7 @@ class BatonStore:
     # --- Domain 1: Worktree ---
     def ensure_worktree(self, worktree_root: Path) -> str:
         """Bind a canonical worktree root to a random workspace_key."""
+        validate_external_state_dir(self.state_dir, worktree_root)
         canonical = str(resolve_worktree_root(worktree_root))
         conn = self._connect()
         try:
@@ -353,17 +422,33 @@ class BatonStore:
     # --- Domain 3: Lease ---
     def acquire_lease(
         self,
-        *,
-        workspace_key: str,
-        driver: str,
+        worktree_id: str | None = None,
+        owner_pid: int | None = None,
         ttl_seconds: float = 30.0,
+        *,
+        workspace_key: str | None = None,
+        driver: str = "t2",
         now_epoch: float | None = None,
+        owner_token: str | None = None,
     ) -> LeaseHandle:
         """Acquire a short-transaction CAS lease. Never performs RPC inside DB lock."""
+        target_key = workspace_key if workspace_key is not None else worktree_id
+        if not target_key or (
+            workspace_key is not None and worktree_id is not None and workspace_key != worktree_id
+        ):
+            raise ValidationError("INVALID_WORKSPACE_KEY", "A single valid workspace_key is required.")
         if driver not in VALID_DRIVERS:
             raise ValidationError("INVALID_DRIVER", f"Unsupported driver: {driver!r}")
+        ttl = float(ttl_seconds)
+        if ttl <= 0:
+            raise ValidationError("INVALID_TTL", f"Lease ttl_seconds must be positive: {ttl_seconds!r}")
         now = time.time() if now_epoch is None else float(now_epoch)
-        token = secrets.token_hex(16)
+        token = (
+            owner_token.strip()
+            if isinstance(owner_token, str) and owner_token.strip()
+            else secrets.token_hex(16)
+        )
+        now_iso = utc_now_iso()
 
         conn = self._connect()
         try:
@@ -371,7 +456,7 @@ class BatonStore:
             row = conn.execute(
                 "SELECT owner_token, driver, generation, expires_at, last_seen_epoch, pending_handoff_id "
                 "FROM leases WHERE workspace_key = ?",
-                (workspace_key,),
+                (target_key,),
             ).fetchone()
 
             if row is not None:
@@ -402,23 +487,86 @@ class BatonStore:
                 conn.execute(
                     """
                     UPDATE leases
-                    SET owner_token=?, driver=?, generation=?, expires_at=?, last_seen_epoch=?, pending_handoff_id=''
+                    SET owner_token=?, driver=?, generation=?, expires_at=?, last_seen_epoch=?,
+                        pending_handoff_id='', owner_pid=?, updated_at=?
                     WHERE workspace_key=?
                     """,
-                    (token, driver, new_gen, now + ttl_seconds, now, workspace_key),
+                    (token, driver, new_gen, now + ttl, now, owner_pid, now_iso, target_key),
                 )
             else:
                 new_gen = 1
                 conn.execute(
                     """
                     INSERT INTO leases(
-                        workspace_key, owner_token, driver, generation, expires_at, last_seen_epoch, pending_handoff_id
-                    ) VALUES(?, ?, ?, ?, ?, ?, '')
+                        workspace_key, owner_token, driver, generation, expires_at,
+                        last_seen_epoch, pending_handoff_id, owner_pid, updated_at
+                    ) VALUES(?, ?, ?, ?, ?, ?, '', ?, ?)
                     """,
-                    (workspace_key, token, driver, new_gen, now + ttl_seconds, now),
+                    (target_key, token, driver, new_gen, now + ttl, now, owner_pid, now_iso),
                 )
             conn.execute("COMMIT")
-            return LeaseHandle(workspace_key, token, driver, new_gen, now + ttl_seconds)
+            return LeaseHandle(target_key, token, driver, new_gen, now + ttl, owner_pid)
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def renew_lease(
+        self,
+        lease: LeaseHandle,
+        *,
+        ttl_seconds: float = 30.0,
+        now_epoch: float | None = None,
+    ) -> LeaseHandle:
+        """Atomically renew an active lease via CAS on workspace, owner_token, and generation."""
+        ttl = float(ttl_seconds)
+        if ttl <= 0:
+            raise ValidationError("INVALID_TTL", f"Lease ttl_seconds must be positive: {ttl_seconds!r}")
+        if not lease.owner_token:
+            raise LeaseConflictError(LEASE_LOST, "Cannot renew lease without an owner_token.")
+        now = time.time() if now_epoch is None else float(now_epoch)
+        new_expires = now + ttl
+        now_iso = utc_now_iso()
+
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            cur = conn.execute(
+                """
+                UPDATE leases
+                SET expires_at = ?, last_seen_epoch = ?, updated_at = ?
+                WHERE workspace_key = ?
+                  AND owner_token = ?
+                  AND generation = ?
+                  AND expires_at > ?
+                """,
+                (
+                    new_expires,
+                    now,
+                    now_iso,
+                    lease.workspace_key,
+                    lease.owner_token,
+                    lease.generation,
+                    now,
+                ),
+            )
+            if cur.rowcount != 1:
+                raise LeaseConflictError(
+                    LEASE_LOST,
+                    f"Lease lost or expired for workspace {lease.workspace_key!r} (generation {lease.generation}).",
+                    {"workspace_key": lease.workspace_key, "generation": lease.generation, "now": now},
+                )
+            conn.execute("COMMIT")
+            return LeaseHandle(
+                workspace_key=lease.workspace_key,
+                owner_token=lease.owner_token,
+                driver=lease.driver,
+                generation=lease.generation,
+                expires_at=new_expires,
+                owner_pid=lease.owner_pid,
+            )
         except Exception:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
@@ -453,25 +601,31 @@ class BatonStore:
             conn.close()
 
     def release_lease(self, lease: LeaseHandle, *, clear_pending: bool = True) -> None:
-        """Release lease only if owner_token and generation still match."""
+        """Release lease atomically only if owner_token and generation still match."""
+        if not lease.owner_token:
+            return
+        now_iso = utc_now_iso()
         conn = self._connect()
         try:
             conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                "SELECT owner_token, generation FROM leases WHERE workspace_key = ?",
-                (lease.workspace_key,),
-            ).fetchone()
-            if row and row["owner_token"] == lease.owner_token and int(row["generation"]) == lease.generation:
-                if clear_pending:
-                    conn.execute(
-                        "UPDATE leases SET expires_at = 0, pending_handoff_id = '' WHERE workspace_key = ?",
-                        (lease.workspace_key,),
-                    )
-                else:
-                    conn.execute(
-                        "UPDATE leases SET expires_at = 0 WHERE workspace_key = ?",
-                        (lease.workspace_key,),
-                    )
+            if clear_pending:
+                conn.execute(
+                    """
+                    UPDATE leases
+                    SET expires_at = 0, pending_handoff_id = '', updated_at = ?
+                    WHERE workspace_key = ? AND owner_token = ? AND generation = ?
+                    """,
+                    (now_iso, lease.workspace_key, lease.owner_token, lease.generation),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE leases
+                    SET expires_at = 0, updated_at = ?
+                    WHERE workspace_key = ? AND owner_token = ? AND generation = ?
+                    """,
+                    (now_iso, lease.workspace_key, lease.owner_token, lease.generation),
+                )
             conn.execute("COMMIT")
         except Exception:
             if conn.in_transaction:

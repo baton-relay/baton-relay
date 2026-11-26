@@ -8,8 +8,8 @@ from __future__ import annotations
 import hashlib
 import os
 import subprocess
-from dataclasses import asdict, dataclass
-from pathlib import Path
+from dataclasses import asdict, dataclass, field
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 _GIT_SAFE_ARGS = (
@@ -27,6 +27,9 @@ _GIT_SAFE_ARGS = (
 )
 
 
+from .errors import ValidationError
+
+
 @dataclass(frozen=True)
 class GitBaseline:
     """Immutable snapshot of repository HEAD and working tree state."""
@@ -39,12 +42,19 @@ class GitBaseline:
     unstaged_count: int
     untracked_count: int
     status_digest: str
+    dirty_file_digests: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        data["dirty_file_digests"] = dict(sorted(self.dirty_file_digests.items()))
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "GitBaseline":
+        raw_digests = data.get("dirty_file_digests")
+        digests: dict[str, str] = {}
+        if isinstance(raw_digests, dict):
+            digests = {str(k): str(v) for k, v in sorted(raw_digests.items())}
         return cls(
             is_git_repo=bool(data.get("is_git_repo", False)),
             head_oid=str(data.get("head_oid", "")),
@@ -54,6 +64,7 @@ class GitBaseline:
             unstaged_count=int(data.get("unstaged_count", 0)),
             untracked_count=int(data.get("untracked_count", 0)),
             status_digest=str(data.get("status_digest", "")),
+            dirty_file_digests=digests,
         )
 
 
@@ -86,8 +97,69 @@ def resolve_worktree_root(path: Path) -> Path:
     return Path(os.path.realpath(resolved))
 
 
+def _sha256_regular_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _is_within_root(root: Path, candidate: Path) -> bool:
+    try:
+        resolved = Path(os.path.realpath(candidate))
+    except OSError:
+        return False
+    return resolved == root or resolved.is_relative_to(root)
+
+
+def _collect_dirty_file_digests(root: Path, dirty_paths: list[str]) -> dict[str, str]:
+    """Hash all dirty/untracked regular files inside root; skip .git and escaping symlinks."""
+    digests: dict[str, str] = {}
+    for raw_rel in dirty_paths:
+        norm_rel = raw_rel.replace("\\", "/").rstrip("/")
+        if not norm_rel:
+            continue
+        posix = PurePosixPath(norm_rel)
+        if posix.is_absolute() or ".." in posix.parts or ".git" in posix.parts:
+            continue
+        candidate = root.joinpath(*posix.parts)
+        if candidate.is_symlink():
+            if not _is_within_root(root, candidate):
+                continue
+            if candidate.is_file():
+                digests[norm_rel] = _sha256_regular_file(candidate)
+            elif not candidate.exists():
+                digests[norm_rel] = "<deleted>"
+            else:
+                digests[norm_rel] = "<dir>"
+            continue
+        if not candidate.exists():
+            digests[norm_rel] = "<deleted>"
+            continue
+        if candidate.is_dir():
+            digests[norm_rel] = "<dir>"
+            for dirpath, dirnames, filenames in os.walk(candidate, followlinks=False):
+                dirnames[:] = sorted(d for d in dirnames if d != ".git")
+                for fname in sorted(filenames):
+                    fpath = Path(dirpath) / fname
+                    if fpath.is_symlink() and not _is_within_root(root, fpath):
+                        continue
+                    if not fpath.is_file() or not _is_within_root(root, fpath):
+                        continue
+                    rel_child = os.path.relpath(fpath, root).replace("\\", "/")
+                    digests[rel_child] = _sha256_regular_file(fpath)
+            continue
+        if candidate.is_file() and _is_within_root(root, candidate):
+            digests[norm_rel] = _sha256_regular_file(candidate)
+    return dict(sorted(digests.items()))
+
+
 def capture_git_baseline(worktree_root: Path) -> GitBaseline:
-    """Capture complete Git HEAD OID and worktree status without writing locks."""
+    """Capture complete Git HEAD OID, status digest, and dirty file SHA-256 digests."""
     root = resolve_worktree_root(worktree_root)
     probe = _run_git(root, ["rev-parse", "--is-inside-work-tree"])
     if probe.returncode != 0 or probe.stdout.strip() != b"true":
@@ -100,6 +172,7 @@ def capture_git_baseline(worktree_root: Path) -> GitBaseline:
             unstaged_count=0,
             untracked_count=0,
             status_digest="",
+            dirty_file_digests={},
         )
 
     head_proc = _run_git(root, ["rev-parse", "--verify", "HEAD"])
@@ -118,14 +191,18 @@ def capture_git_baseline(worktree_root: Path) -> GitBaseline:
 
     status_proc = _run_git(
         root,
-        ["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+        ["-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "--untracked-files=normal"],
     )
-    raw_status = status_proc.stdout if status_proc.returncode == 0 else b""
+    if status_proc.returncode != 0:
+        err_msg = status_proc.stderr.decode("utf-8", errors="replace").strip()
+        raise ValidationError("GIT_STATUS_FAILED", f"git status failed: {err_msg or status_proc.returncode}")
+    raw_status = status_proc.stdout
     status_digest = hashlib.sha256(raw_status).hexdigest()
 
     staged = 0
     unstaged = 0
     untracked = 0
+    dirty_paths: list[str] = []
 
     if raw_status:
         entries = raw_status.split(b"\x00")
@@ -136,6 +213,9 @@ def capture_git_baseline(worktree_root: Path) -> GitBaseline:
             if len(entry) < 3:
                 continue
             xy = entry[:2].decode("ascii", errors="replace")
+            rel_path = entry[3:].decode("utf-8", errors="replace")
+            if rel_path:
+                dirty_paths.append(rel_path)
             if xy == "??":
                 untracked += 1
             else:
@@ -148,6 +228,7 @@ def capture_git_baseline(worktree_root: Path) -> GitBaseline:
                     idx += 1
 
     dirty = (staged + unstaged + untracked) > 0
+    dirty_file_digests = _collect_dirty_file_digests(root, dirty_paths)
     return GitBaseline(
         is_git_repo=True,
         head_oid=head_oid,
@@ -157,6 +238,7 @@ def capture_git_baseline(worktree_root: Path) -> GitBaseline:
         unstaged_count=unstaged,
         untracked_count=untracked,
         status_digest=status_digest,
+        dirty_file_digests=dirty_file_digests,
     )
 
 
@@ -167,7 +249,8 @@ def compare_git_baselines(
     """Compare pack-time and resume-time Git baselines.
 
     Distinguishes HEAD movement (GIT_HEAD_DRIFT) from same-HEAD working tree
-    modifications (GIT_WORKTREE_DRIFT). Returns (drift_code, details).
+    modifications (GIT_WORKTREE_DRIFT), including content mutations in files
+    that were already dirty at pack time.
     """
     if expected.is_git_repo != current.is_git_repo:
         return (
@@ -196,6 +279,7 @@ def compare_git_baselines(
             "GIT_WORKTREE_DRIFT",
             {
                 "head_oid": current.head_oid,
+                "reason": "Working tree git status porcelain digest changed since pack.",
                 "expected_status_digest": expected.status_digest,
                 "current_status_digest": current.status_digest,
                 "expected_counts": {
@@ -208,6 +292,24 @@ def compare_git_baselines(
                     "unstaged": current.unstaged_count,
                     "untracked": current.untracked_count,
                 },
+            },
+        )
+
+    if expected.dirty_file_digests != current.dirty_file_digests:
+        all_paths = sorted(set(expected.dirty_file_digests) | set(current.dirty_file_digests))
+        changed_files = [
+            p
+            for p in all_paths
+            if expected.dirty_file_digests.get(p) != current.dirty_file_digests.get(p)
+        ]
+        return (
+            "GIT_WORKTREE_DRIFT",
+            {
+                "head_oid": current.head_oid,
+                "reason": f"Dirty working tree file contents changed since pack: {', '.join(changed_files)}",
+                "changed_files": changed_files,
+                "expected_dirty_file_digests": expected.dirty_file_digests,
+                "current_dirty_file_digests": current.dirty_file_digests,
             },
         )
 
