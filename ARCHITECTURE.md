@@ -26,6 +26,27 @@ baton-relay/
   tests/contract/                     # Contract, isolation, fault-injection, and packaging tests
 ```
 
+```mermaid
+flowchart TB
+  Core["src/baton_core/ (13 stdlib modules)"]
+  Sync["scripts/sync_skill_tree.py (--check)"]
+  SkillMirror["skills/baton-relay/scripts/baton_core/"]
+  PyzBuilder["scripts/build_pyz.py (deterministic baton.pyz)"]
+  DistBuilder["scripts/build_dist.py (SHA256SUMS + zip hygiene)"]
+  AgAdapter["adapters/antigravity/ (5 hooks + Connect RPC)"]
+  UniAdapter["adapters/universal/ (T1 t1_hooks + T2 t2_loop)"]
+  AgBundle["dist/antigravity-plugin.zip (native plugin)"]
+  UniBundle["dist/universal-skill/baton-relay.zip (universal skill)"]
+  Hosts["Target Hosts (Antigravity, Claude Code, Gemini CLI, Codex CLI)"]
+
+  Core --> Sync --> SkillMirror
+  Core --> PyzBuilder --> DistBuilder
+  AgAdapter --> DistBuilder
+  UniAdapter --> DistBuilder
+  DistBuilder --> AgBundle --> Hosts
+  DistBuilder --> UniBundle --> Hosts
+```
+
 ### Git Plaintext vs. Release Zipapp Split
 
 - **Git source tree**: Stores zero `.pyz` binaries. `scripts/sync_skill_tree.py --check` enforces exact relative-path and byte parity between `src/baton_core/` and `skills/baton-relay/scripts/baton_core/`, preventing broken symlinks during subdirectory extraction (`npx skills add`) and eliminating opaque binary blobs in source review.
@@ -52,6 +73,26 @@ All mutable coordination state resides in `<state_dir>/baton_state.sqlite3` (WAL
 | **Session** | `session_bindings` | Keyed by `(workspace_key, host_namespace, host_profile, host_session_id)`. Resolves driver priority (`native > t1 > t2`) from explicit trusted host configuration only; never preempts an in-flight dispatch. |
 | **Lease** | `leases` | Short-transaction CAS lock with unique `owner_token`, monotonic `generation`, `expires_at`, and `last_seen_epoch`. Never holds a SQLite transaction across RPCs or child processes. Clock regression (`exit 5`) or expired pending dispatches (`UNKNOWN_EFFECT`, `exit 6`) fail closed to reconciliation. |
 | **Handoff Effect** | `handoffs`, `dispatch_intents` | `claim_handoff_atomic` transitions `ready -> in_progress` exactly once (`BEGIN IMMEDIATE`, `exit 7` on duplicate). `reserve_dispatch_intent` persists an immutable `creation_tag` before any external conversation creation. |
+
+```mermaid
+flowchart LR
+  Ready["handoffs: status = ready"]
+  Lease["leases: CAS lock (owner_token, generation, expires_at)"]
+  Intent["dispatch_intents: persist immutable creation_tag"]
+  RPC["Loopback RPC: CreateConversation(creation_tag)"]
+  Reconcile["Timeout / unknown: ListConversations(creation_tag)"]
+  Claim["claim_handoff_atomic: BEGIN IMMEDIATE (ready -> in_progress)"]
+  Dup["Duplicate resume: BLOCKED ALREADY_CLAIMED (exit 7)"]
+  Halt["Fail closed: Halt for inspection (0 or >1 hits / clock regression)"]
+
+  Ready --> Lease --> Intent --> RPC
+  RPC -- "200 OK (1 match)" --> Claim
+  RPC -- "Timeout or dropped response (unknown)" --> Reconcile
+  Reconcile -- "Exact 1 match" --> Claim
+  Reconcile -- "0 hits or >1 matches" --> Halt
+  Lease -- "Mutex or clock regression (exit 5 / exit 6)" --> Halt
+  Claim -- "Subsequent claim attempt" --> Dup
+```
 
 ## 4. Antigravity Native Adapter (`adapters/antigravity/`)
 

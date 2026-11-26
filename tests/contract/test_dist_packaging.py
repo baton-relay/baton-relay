@@ -201,6 +201,27 @@ class DistPackagingContractTests(unittest.TestCase):
 
             self.assertEqual(list(out.rglob("__pycache__")), [])
 
+    def test_svg_figures_deterministic_and_excluded_from_dist_zips(self) -> None:
+        render_script = REPO_ROOT / "scripts" / "render_figures.py"
+        chk = _run([PY_EXE, "-B", str(render_script), "--check"], cwd=REPO_ROOT)
+        self.assertEqual(chk.returncode, 0, chk.stderr or chk.stdout)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "dist"
+            res = _run([PY_EXE, "-B", str(BUILD_DIST_SCRIPT), "--out-dir", str(out)], cwd=REPO_ROOT)
+            self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
+            for zip_path in (
+                out / "antigravity-plugin.zip",
+                out / "universal-skill" / "baton-relay.zip",
+            ):
+                with zipfile.ZipFile(zip_path, "r") as zf:
+                    for name in zf.namelist():
+                        self.assertFalse(
+                            name.startswith("docs/") or "/docs/" in name or "docs/assets" in name,
+                            f"Documentation assets leaked into release archive {zip_path}: {name}",
+                        )
+
 
 if __name__ == "__main__":
     unittest.main()

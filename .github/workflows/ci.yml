@@ -29,6 +29,7 @@ jobs:
       - name: Verify plaintext skill tree mirror and zero tracked pyz
         run: |
           python -B scripts/sync_skill_tree.py --check
+          python -B scripts/render_figures.py --check
           python -B -c "import subprocess, sys; out = subprocess.check_output(['git', 'ls-files', '*.pyz'], text=True).strip(); assert out == '', f'Tracked pyz found: {out}'"
 
       - name: Run contract test suite

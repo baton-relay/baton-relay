@@ -76,7 +76,11 @@ def _snapshot_tree(repo_dir: Path) -> dict[str, str]:
 
 class SkillAndPluginContractTests(unittest.TestCase):
     def test_single_skill_md_and_frontmatter(self) -> None:
-        all_skills = [p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.rglob("SKILL.md") if ".git" not in p.parts]
+        all_skills = [
+            p.relative_to(REPO_ROOT).as_posix()
+            for p in REPO_ROOT.rglob("SKILL.md")
+            if not (set(p.parts) & {".git", "dist", ".venv", "venv"})
+        ]
         self.assertEqual(all_skills, ["skills/baton-relay/SKILL.md"])
 
         skill_path = REPO_ROOT / "skills" / "baton-relay" / "SKILL.md"

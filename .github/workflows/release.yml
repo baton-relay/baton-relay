@@ -23,6 +23,7 @@ jobs:
       - name: Run full contract and replay checks
         run: |
           python -B scripts/sync_skill_tree.py --check
+          python -B scripts/render_figures.py --check
           python -B -m unittest discover -s tests/contract -v
           python -B bench/harness.py --mode replay
 

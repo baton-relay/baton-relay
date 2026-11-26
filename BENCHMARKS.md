@@ -21,6 +21,14 @@ Every task is executed across `12` deterministic paired seeds (`base_seed = 2026
 
 ## 2. Aggregate Results (`bench/results/summary_v1.json`)
 
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-benchmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-benchmark-light.svg">
+    <img alt="Synthetic SWE Benchmark Summary" src="docs/assets/fig-benchmark-light.svg" width="920">
+  </picture>
+</div>
+
 | Arm | Group | `n` | Pass Rate | Constraint Retention | Drift Block | Terminal Gate | Snapshot `<=4096 B` | Snapshot `p50` (B) | Emitted Fenced `p50` (B) | Mean Re-Read (B) | Mean Peak Context (tok) | Mean Billed (tok) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `relay` | Main | 36 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 972 | 2,007 | 613.7 | 92,024.2 | 110,189.4 |
@@ -96,6 +104,9 @@ python3 -B bench/harness.py --mode run --repeats 12 --seed 20261126 \
 
 # 3. Re-measure four-tier local latency on your host
 python3 -B scripts/bench_latency.py --out /tmp/baton_latency.json
+
+# 4. Verify published SVG figures match summary_v1.json byte-for-byte
+python3 -B scripts/render_figures.py --check
 ```
 
 `--mode live` refuses to fabricate provider metrics and requires an explicit `--runner-cmd` pointing at a user-configured external agent CLI.

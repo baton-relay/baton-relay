@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+# Copyright 2026 Baton Relay Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Deterministic zero-dependency SVG figure generator and --check verifier."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from _fig_benchmark import render_benchmark  # noqa: E402
+from _fig_clean_window import render_clean_window  # noqa: E402
+from _fig_diagrams import render_banner, render_tamper_demo  # noqa: E402
+from _fig_theme import load_summary  # noqa: E402
+
+
+def build_all_figures(summary_path: Path) -> dict[str, bytes]:
+    """Render all light and dark SVG figures deterministically as LF UTF-8 bytes."""
+    summary = load_summary(summary_path)
+    figures: dict[str, bytes] = {}
+    for theme in ("light", "dark"):
+        figures[f"banner-{theme}.svg"] = render_banner(theme).encode("utf-8")
+        figures[f"fig-clean-window-{theme}.svg"] = render_clean_window(theme, summary).encode("utf-8")
+        figures[f"fig-tamper-demo-{theme}.svg"] = render_tamper_demo(theme).encode("utf-8")
+        figures[f"fig-benchmark-{theme}.svg"] = render_benchmark(theme, summary).encode("utf-8")
+    return dict(sorted(figures.items()))
+
+
+def check_figures(out_dir: Path, expected: dict[str, bytes]) -> list[str]:
+    """Verify every committed SVG matches the deterministic render byte-for-byte."""
+    errors: list[str] = []
+    if not out_dir.is_dir():
+        return [f"Missing output directory: {out_dir}"]
+    for name, exp_bytes in expected.items():
+        fp = out_dir / name
+        if not fp.is_file() or fp.is_symlink():
+            errors.append(f"Missing or invalid SVG: {fp}")
+            continue
+        actual = fp.read_bytes()
+        if actual != exp_bytes:
+            errors.append(
+                f"Byte mismatch for {name}: expected {len(exp_bytes)} B, got {len(actual)} B"
+            )
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
+
+    parser = argparse.ArgumentParser(description="Render or verify deterministic baton-relay SVG figures")
+    parser.add_argument("--repo-root", type=Path, default=REPO_ROOT, help="Repository root path")
+    parser.add_argument("--summary", type=Path, default=None, help="Path to summary_v1.json")
+    parser.add_argument("--out-dir", type=Path, default=None, help="Output directory (default: docs/assets)")
+    parser.add_argument("--check", action="store_true", help="Verify committed SVGs match byte-for-byte")
+    args = parser.parse_args(argv)
+
+    repo_res = args.repo_root.resolve()
+    summary_path = (args.summary or (repo_res / "bench" / "results" / "summary_v1.json")).resolve()
+    out_dir = (args.out_dir or (repo_res / "docs" / "assets")).resolve()
+
+    expected = build_all_figures(summary_path)
+    if args.check:
+        errors = check_figures(out_dir, expected)
+        if errors:
+            for err in errors:
+                sys.stderr.write(f"[FAIL] {err}\n")
+            return 1
+        print(f"[OK] Verified {len(expected)} deterministic SVG figures in {out_dir}")
+        return 0
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, raw in expected.items():
+        (out_dir / name).write_bytes(raw)
+    print(f"[OK] Rendered {len(expected)} deterministic SVG figures to {out_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,8 +1,22 @@
-# Baton Relay
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+    <img alt="Baton Relay - Deterministic Clean-Window Handoff" src="docs/assets/banner-light.svg" width="760">
+  </picture>
+</div>
 
 Deterministic session handoff, full SHA-256 artifact verification, and bounded context-horizon relay for long-running software engineering agents.
 
 Baton Relay replaces lossy in-thread summarization with explicit, immutable checkpoints (`<= 4096 B`) handed off into a clean top-level context window. All state, leases, and snapshots stay outside target repositories in a user-local state directory (`BATON_STATE_DIR` or `PLUGIN_DATA`).
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-clean-window-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-clean-window-light.svg">
+    <img alt="Clean-Window Handoff vs Continuous and Compaction" src="docs/assets/fig-clean-window-light.svg" width="900">
+  </picture>
+</div>
 
 ## Prerequisites
 
@@ -10,6 +24,14 @@ Baton Relay replaces lossy in-thread summarization with explicit, immutable chec
 - Git `2.30+` available on `PATH`
 
 ## 60-Second Offline Tamper-Guard Demo
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-tamper-demo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-tamper-demo-light.svg">
+    <img alt="60-Second Offline Tamper-Guard Flow" src="docs/assets/fig-tamper-demo-light.svg" width="900">
+  </picture>
+</div>
 
 Run the self-contained verification demo inside an isolated temporary directory (zero API keys, zero model calls, zero edits to your current repository):
 
@@ -184,6 +206,14 @@ Measured on Python `3.12.10` (`Windows-11-10.0.26300-SP0`, `AMD64`, fixture: `65
 | Tier 4b | Full offline tamper demo (`baton.pyz demo`, temp Git repo) | 5 | 1059.88 | 1074.93 | 1077.56 |
 
 ## Synthetic SWE Benchmark Summary
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-benchmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-benchmark-light.svg">
+    <img alt="Synthetic SWE Benchmark Summary" src="docs/assets/fig-benchmark-light.svg" width="920">
+  </picture>
+</div>
 
 Paired evaluation across 3 zero-pollution synthetic SWE tasks (`cache-refactor`, `journal-migration`, `build-log-triage`), `N = 12` paired repeats per task (`36` trials per arm, `252` total events in `bench/results/handoff_events_v1.jsonl`, `origin="synthetic"`, `execution_mode="synthetic_harness"`, `usage_kind="synthetic_token_model"`):
 
