@@ -171,7 +171,7 @@ class DistPackagingContractTests(unittest.TestCase):
             self.assertEqual(t1_res.returncode, 0, t1_res.stderr or t1_res.stdout)
             t1_out = json.loads(t1_res.stdout)
             self.assertTrue(t1_out["continue"])
-            self.assertEqual(t1_out["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertNotIn("permissionDecision", t1_out["hookSpecificOutput"])
             self.assertIn("Large read advisory", t1_out["hookSpecificOutput"]["additionalContext"])
 
             # Unpacked universal t2_loop.py --dry-run must also resolve baton_core from scripts/baton.pyz

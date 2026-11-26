@@ -19,6 +19,8 @@ Every task is executed across `12` deterministic paired seeds (`base_seed = 2026
 - **Main arms**: `relay` (full Baton Relay: plan + lookahead + focus + digest verification), `manual_relay` (late manual cut without plan or focus), `native_compact` (single thread with in-thread compaction), `continuous` (single thread without compaction or reset).
 - **Ablation arms**: `ablation_no_plan` (removes stage plan & terminal review gate), `ablation_no_lookahead` (removes slope lookahead, hitting `120k` hard stop), `ablation_no_focus` (removes `--focus` bounded slicing).
 
+> **Methodological Note (`legacy-120k` Programmed Scenario)**: The synthetic benchmark suite uses the `legacy-120k` programmed scenario (`75,000 / 100,000 / 120,000` deterministic token trajectory) to stress-test clean-window relay against in-thread compaction under a controlled quality budget. That ceiling matches the default `Q = 120,000` cognitive budget in the unified `Q / I / C / M` gate policy across modern large-context hosts (`U >= 132,001` tokens, such as `claude-200k`, `claude-1m`, `codex-272k`, `codex-400k`, `codex-1m`, `gemini-1m`, and provisional `antigravity-1m`), while tighter shared-window hosts (`shared-128k`, `shared-64k`) scale thresholds downward automatically. All historical `bench/results/*` logs and summary figures remain strictly unaltered.
+
 ## 2. Aggregate Results (`bench/results/summary_v1.json`)
 
 <div align="center">

@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import secrets
 from pathlib import Path
 from typing import Any
@@ -20,6 +22,7 @@ from .constants import (
     MAX_OPEN_ISSUES,
     MAX_SNAPSHOT_BYTES,
     SCHEMA_VERSION,
+    SIGNAL_SCHEMA_VERSION,
 )
 from .errors import DriftError, ValidationError
 from .fence import fence_untrusted_data, sanitize_untrusted_text, truncate_utf8_bytes
@@ -249,6 +252,41 @@ def build_canonical_snapshot(
     return rendered, stats
 
 
+def _write_t2_handoff_signal(
+    state_dir: Path,
+    workspace_key: str,
+    *,
+    run_id: str,
+    handoff_id: str,
+    cost_usd: float = 0.0,
+) -> tuple[Path, str]:
+    target = state_dir.resolve() / "signals" / workspace_key / ".handoff_ready.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    signal_id = f"sig_{secrets.token_hex(8)}"
+    payload = {
+        "schema": SIGNAL_SCHEMA_VERSION,
+        "signal_id": signal_id,
+        "run_id": run_id,
+        "workspace_key": workspace_key,
+        "handoff_id": handoff_id,
+        "cost_usd": float(cost_usd),
+        "cancelled": False,
+        "created_at": utc_now_iso(),
+    }
+    raw = (json.dumps(payload, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
+    tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb", closefd=False) as fh:
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+    finally:
+        os.close(fd)
+    os.replace(str(tmp), str(target))
+    return target, signal_id
+
+
 def pack_handoff(
     store: BatonStore,
     worktree_root: Path,
@@ -258,10 +296,22 @@ def pack_handoff(
     baton_done: str | None = None,
     awaiting_review: bool = False,
     terminal_state: str | None = None,
+    emit_t2_signal: bool = False,
+    t2_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Pack a verified, immutable <=4096B handoff snapshot into user-local state."""
     if not isinstance(payload, dict) or not payload:
         raise ValidationError("EMPTY_HANDOFF", "Pack input payload cannot be empty.")
+
+    resolved_t2_run_id = str(
+        t2_run_id or payload.get("t2_run_id") or os.environ.get("BATON_T2_RUN_ID") or ""
+    ).strip()
+    t2_signal_active = bool(emit_t2_signal or resolved_t2_run_id)
+    if t2_signal_active and not resolved_t2_run_id:
+        raise ValidationError(
+            "MISSING_T2_RUN_ID",
+            "Emitting a T2 readiness signal requires --t2-run-id or BATON_T2_RUN_ID.",
+        )
 
     ws_key = store.ensure_worktree(worktree_root)
     git_base = capture_git_baseline(worktree_root)
@@ -379,6 +429,15 @@ def pack_handoff(
     saved["git_baseline"] = git_base.to_dict()
     saved["artifacts"] = artifacts_meta
     saved["focus"] = focus_meta
+    if t2_signal_active:
+        sig_path, sig_id = _write_t2_handoff_signal(
+            store.state_dir,
+            ws_key,
+            run_id=resolved_t2_run_id,
+            handoff_id=handoff_id,
+        )
+        saved["t2_signal_path"] = str(sig_path)
+        saved["t2_signal_id"] = sig_id
     return saved
 
 

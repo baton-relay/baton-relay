@@ -7,6 +7,7 @@ VERSION = "0.1.0"
 SCHEMA_VERSION = "baton/v1"
 MANIFEST_SCHEMA_VERSION = "baton-manifest/v1"
 PLAN_SCHEMA_VERSION = "baton-plan/v1"
+SIGNAL_SCHEMA_VERSION = "baton-signal/v1"
 STATE_DB_SCHEMA_VERSION = 1
 
 # Hard protocol bounds
@@ -24,11 +25,17 @@ MAX_FOCUS_LINES = 60
 MAX_FOCUS_SCAN_BYTES = 2 * 1024 * 1024  # 2 MiB max bytes scanned from start of file
 MAX_FOCUS_LINE_BYTES = 4096             # 4 KiB max per single line
 
-# Context gate bounds
+# Context gate bounds and default policy budget
 MAX_GATE_TAIL_BYTES = 256 * 1024        # 256 KiB bounded tail read
 MAX_GATE_LINE_BYTES = 65536             # 64 KiB max single JSONL record
 CONTEXT_RESET_DROP_THRESHOLD = 10000    # Drop >= 10,000 tokens triggers window reset
 CONTEXT_HORIZON_ALERT_STEPS = 3.0       # Unrounded H <= 3.0 triggers pre-handoff alert
+DEFAULT_QUALITY_BUDGET = 120_000
+DEFAULT_PACK_HEADROOM = 12_000
+DEFAULT_HARD_LIMIT = 120_000
+DEFAULT_SOFT_LIMIT = 100_000
+DEFAULT_LOOKAHEAD_START = 75_000
+WINDOW_MODES = frozenset({"shared", "separate_input"})
 
 # Canonical English six-section snapshot order
 CANONICAL_SECTIONS = (

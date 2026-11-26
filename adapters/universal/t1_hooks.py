@@ -6,10 +6,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import secrets
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 
 def _ensure_core_path() -> None:
@@ -33,13 +36,28 @@ def _ensure_core_path() -> None:
 
 _ensure_core_path()
 
-from baton_core.constants import CACHE_SEMANTICS, EXIT_OK, EXIT_VALIDATION, USAGE_SCOPES
-from baton_core.context_gate import UsageObservation, evaluate_context_gate
-from baton_core.storage import BatonStore
+from baton_core.constants import (
+    CACHE_SEMANTICS,
+    EXIT_OK,
+    EXIT_VALIDATION,
+    MAX_GATE_LINE_BYTES,
+    MAX_GATE_TAIL_BYTES,
+    USAGE_SCOPES,
+)
+from baton_core.context_gate import (
+    UsageObservation,
+    evaluate_context_gate,
+    extract_event_metadata,
+    extract_usage_mapping,
+    read_claude_transcript_observations,
+)
+from baton_core.gate_policy import resolve_gate_policy
+from baton_core.storage import BatonStore, default_state_dir, utc_now_iso
 
 LARGE_READ_BYTES_THRESHOLD = 48 * 1024
 LARGE_READ_LINES_THRESHOLD = 500
 _READ_TOOL_NAMES = frozenset({"read", "read_file", "view", "view_file", "cat", "grep", "search"})
+_CACHE_KEYS = ("cached_tokens", "cache_read_input_tokens", "cache_creation_tokens", "cache_creation_input_tokens")
 
 
 def _to_int(val: Any) -> int | None:
@@ -50,88 +68,123 @@ def _to_int(val: Any) -> int | None:
     return None
 
 
-def normalize_usage_event(host: str, event: dict[str, Any]) -> dict[str, Any]:
-    """Normalize host telemetry into a strict context occupancy reading.
-
-    Distinguishes context_exact, context_estimated, and unknown without
-    ever guessing cumulative totals as single-turn context occupancy.
-    """
+def _extract_observation(host: str, event: Mapping[str, Any]) -> tuple[UsageObservation | None, dict[str, Any]]:
+    """Parse exact single-turn usage before estimated_tokens; demote byte counts."""
     host_norm = (host or "unknown").strip().lower() or "unknown"
-    usage = event.get("usage") if isinstance(event.get("usage"), dict) else event
+    usage, envelope = extract_usage_mapping(event)
 
-    raw_scope = str(event.get("usage_scope") or usage.get("usage_scope") or "unknown").strip()
-    usage_scope = raw_scope if raw_scope in USAGE_SCOPES else "unknown"
+    raw_scope = str(event.get("usage_scope") or usage.get("usage_scope") or "").strip()
+    if raw_scope not in USAGE_SCOPES:
+        raw_scope = "single_turn" if (host_norm == "claude" and envelope in ("context_window", "message_usage")) else "unknown"
 
     raw_cache = str(event.get("cache_semantics") or usage.get("cache_semantics") or "").strip()
     if raw_cache not in CACHE_SEMANTICS:
-        if host_norm == "claude" and ("cache_read_input_tokens" in usage or "cache_creation_input_tokens" in usage):
+        if host_norm == "claude" and (any(k in usage for k in _CACHE_KEYS) or envelope in ("context_window", "message_usage")):
             raw_cache = "excluded_from_input"
         else:
             raw_cache = "unknown"
 
-    est_tokens = _to_int(event.get("estimated_tokens") or usage.get("estimated_tokens"))
-    if est_tokens is None and event.get("confidence") == "context_estimated":
-        est_tokens = _to_int(event.get("value") or usage.get("context_tokens"))
-    if est_tokens is not None and est_tokens >= 0:
-        est_scope = usage_scope if usage_scope != "unknown" else "single_turn"
-        if est_scope == "single_turn":
-            return {
-                "value": est_tokens,
-                "unit": "tokens",
-                "source": str(event.get("source") or f"{host_norm}_estimated"),
-                "confidence": "context_estimated",
-                "cache_semantics": raw_cache,
-                "usage_scope": est_scope,
-            }
+    step_idx, parent_id, _ = extract_event_metadata(event)
+    msg = event.get("message") if isinstance(event.get("message"), Mapping) else {}
+    raw_model = msg.get("model") or event.get("model") or usage.get("model")
+    model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
+    raw_req = event.get("requestId") or event.get("request_id") or msg.get("id") or event.get("uuid")
+    req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
 
     char_count = _to_int(event.get("char_count") or event.get("transcript_bytes"))
-    if char_count is not None and char_count > 0:
-        return {
-            "value": max(1, char_count // 4),
-            "unit": "tokens",
-            "source": str(event.get("source") or f"{host_norm}_char_estimate"),
-            "confidence": "context_estimated",
-            "cache_semantics": "unknown",
-            "usage_scope": "single_turn",
-        }
-
     inp = _to_int(usage.get("input_tokens") if "input_tokens" in usage else usage.get("prompt_tokens"))
-    cached = _to_int(
-        usage.get("cached_tokens")
-        if "cached_tokens" in usage
-        else usage.get("cache_read_input_tokens")
+    cached = _to_int(usage.get("cached_tokens") if "cached_tokens" in usage else usage.get("cache_read_input_tokens"))
+    cache_create = _to_int(
+        usage.get("cache_creation_tokens")
+        if "cache_creation_tokens" in usage
+        else usage.get("cache_creation_input_tokens")
     )
     out = _to_int(usage.get("output_tokens") if "output_tokens" in usage else usage.get("completion_tokens"))
+    if (
+        host_norm == "claude"
+        and envelope in ("message_usage", "context_window")
+        and cached is None
+        and cache_create is None
+    ):
+        cached = 0
 
-    if inp is not None and usage_scope == "single_turn" and raw_cache in ("included_in_input", "excluded_from_input"):
+    if inp is not None and raw_scope == "single_turn" and raw_cache in ("included_in_input", "excluded_from_input"):
         obs = UsageObservation(
             input_tokens=inp,
             cached_tokens=cached,
             output_tokens=out,
             cache_semantics=raw_cache,
-            usage_scope=usage_scope,
+            usage_scope=raw_scope,
             confidence="context_estimated" if event.get("estimated") else "context_exact",
             source=str(event.get("source") or f"{host_norm}_usage"),
+            step_idx=step_idx,
+            parent_conversation_id=parent_id,
+            cache_creation_tokens=cache_create,
+            request_id=req_id,
+            model=model,
         )
         eff = obs.effective_context_tokens()
         if eff is not None:
-            return {
+            norm: dict[str, Any] = {
                 "value": eff,
                 "unit": "tokens",
                 "source": obs.source,
                 "confidence": obs.confidence,
                 "cache_semantics": raw_cache,
-                "usage_scope": usage_scope,
+                "usage_scope": raw_scope,
             }
+            if char_count is not None and char_count >= 0:
+                norm["advisory_read_bytes"] = char_count
+            return obs, norm
 
-    return {
+    est_tokens = _to_int(event.get("estimated_tokens") or usage.get("estimated_tokens"))
+    if est_tokens is None and event.get("confidence") == "context_estimated":
+        est_tokens = _to_int(event.get("value") or usage.get("context_tokens"))
+    if est_tokens is not None and est_tokens >= 0:
+        est_scope = raw_scope if raw_scope != "unknown" else "single_turn"
+        if est_scope == "single_turn":
+            obs = UsageObservation(
+                input_tokens=est_tokens,
+                cached_tokens=0,
+                output_tokens=out,
+                cache_semantics="included_in_input",
+                usage_scope="single_turn",
+                confidence="context_estimated",
+                source=str(event.get("source") or f"{host_norm}_estimated"),
+                step_idx=step_idx,
+                parent_conversation_id=parent_id,
+                request_id=req_id,
+                model=model,
+            )
+            norm = {
+                "value": est_tokens,
+                "unit": "tokens",
+                "source": obs.source,
+                "confidence": "context_estimated",
+                "cache_semantics": raw_cache,
+                "usage_scope": "single_turn",
+            }
+            if char_count is not None and char_count >= 0:
+                norm["advisory_read_bytes"] = char_count
+            return obs, norm
+
+    unknown_norm: dict[str, Any] = {
         "value": None,
         "unit": "unknown",
-        "source": str(event.get("source") or f"{host_norm}_unknown"),
+        "source": str(event.get("source") or (f"{host_norm}_advisory_bytes" if char_count is not None else f"{host_norm}_unknown")),
         "confidence": "unknown",
         "cache_semantics": raw_cache,
-        "usage_scope": usage_scope,
+        "usage_scope": raw_scope,
     }
+    if char_count is not None and char_count >= 0:
+        unknown_norm["advisory_read_bytes"] = char_count
+    return None, unknown_norm
+
+
+def normalize_usage_event(host: str, event: dict[str, Any]) -> dict[str, Any]:
+    """Normalize host telemetry into a strict context occupancy reading."""
+    _, norm = _extract_observation(host, event)
+    return norm
 
 
 def _build_read_advisory(payload: dict[str, Any], worktree: Path | None) -> str | None:
@@ -179,30 +232,190 @@ def _build_read_advisory(payload: dict[str, Any], worktree: Path | None) -> str 
     return None
 
 
-def _evaluate_usage_advisory(host: str, payload: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], str | None]:
-    norm = normalize_usage_event(host, payload)
-    observations: list[UsageObservation] = []
-    if norm["value"] is not None and norm["usage_scope"] == "single_turn":
-        observations.append(
-            UsageObservation(
-                input_tokens=int(norm["value"]),
-                cached_tokens=0,
-                output_tokens=None,
-                cache_semantics="included_in_input",
-                usage_scope="single_turn",
-                confidence=norm["confidence"],
-                source=norm["source"],
-            )
-        )
-    gate = evaluate_context_gate(observations, event=payload).to_dict()
-    warn: str | None = None
-    action = gate.get("action")
+def _state_dir_for_hook(store: BatonStore | None) -> Path:
+    return store.state_dir if store is not None else default_state_dir()
+
+
+def _safe_session_hash(payload: Mapping[str, Any], default_key: str) -> str:
+    raw = (
+        payload.get("session_id")
+        or payload.get("sessionId")
+        or payload.get("conversationId")
+        or payload.get("conversation_id")
+        or default_key
+    )
+    key = str(raw).strip() or default_key
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
+
+
+def _resolve_hook_policy(payload: Mapping[str, Any], store: BatonStore | None):
+    session_meta = payload.get("session_metadata") if isinstance(payload.get("session_metadata"), Mapping) else payload
+    return resolve_gate_policy(
+        state_dir=_state_dir_for_hook(store),
+        session_metadata=session_meta,
+    )
+
+
+def _format_gate_warning(action: str, norm: Mapping[str, Any], gate: Mapping[str, Any]) -> str | None:
     if action in ("soft_warn", "soft_handoff", "hard_stop"):
-        warn = (
+        return (
             f"Context gate advisory ({action}, confidence={norm['confidence']}, "
             f"tokens={gate.get('effective_tokens')}): pack a baton snapshot before context exhaustion."
         )
+    return None
+
+
+def _norm_from_obs(obs: UsageObservation) -> dict[str, Any]:
+    eff = obs.effective_context_tokens()
+    return {
+        "value": eff,
+        "unit": "tokens" if eff is not None else "unknown",
+        "source": obs.source,
+        "confidence": obs.confidence if eff is not None else "unknown",
+        "cache_semantics": obs.cache_semantics,
+        "usage_scope": obs.usage_scope,
+    }
+
+
+def _evaluate_usage_advisory(
+    host: str,
+    payload: dict[str, Any],
+    *,
+    store: BatonStore | None = None,
+    extra_observations: list[UsageObservation] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], str | None]:
+    policy = _resolve_hook_policy(payload, store)
+    cur_obs, norm = _extract_observation(host, payload)
+    observations: list[UsageObservation] = list(extra_observations or [])
+    raw_series = payload.get("observations")
+    if not observations and isinstance(raw_series, list):
+        for item in raw_series:
+            if isinstance(item, Mapping):
+                parsed_obs, _ = _extract_observation(host, item)
+                if parsed_obs is not None:
+                    observations.append(parsed_obs)
+    if cur_obs is not None:
+        if not observations or not cur_obs.request_id or cur_obs.request_id != observations[-1].request_id:
+            observations.append(cur_obs)
+    if observations and norm.get("value") is None and "advisory_read_bytes" not in norm:
+        norm = _norm_from_obs(observations[-1])
+    observations = observations[-8:]
+
+    gate = evaluate_context_gate(
+        observations,
+        event=payload,
+        soft_limit=policy.soft_limit,
+        hard_limit=policy.hard_limit,
+        lookahead_start=policy.lookahead_start,
+    ).to_dict()
+    gate["policy"] = policy.to_dict()
+    warn = _format_gate_warning(str(gate.get("action") or ""), norm, gate)
     return norm, gate, warn
+
+
+def _gemini_usage_log_path(store: BatonStore | None, payload: Mapping[str, Any]) -> Path:
+    base = _state_dir_for_hook(store) / "gemini"
+    return base / f"usage_{_safe_session_hash(payload, '_default_gemini')}.jsonl"
+
+
+def _extract_gemini_after_model(payload: Mapping[str, Any]) -> tuple[UsageObservation | None, dict[str, Any] | None]:
+    llm_resp = (
+        payload.get("llm_response")
+        if isinstance(payload.get("llm_response"), Mapping)
+        else payload.get("llmResponse")
+        if isinstance(payload.get("llmResponse"), Mapping)
+        else {}
+    )
+    um = (
+        llm_resp.get("usageMetadata")
+        if isinstance(llm_resp.get("usageMetadata"), Mapping)
+        else llm_resp.get("usage_metadata")
+        if isinstance(llm_resp.get("usage_metadata"), Mapping)
+        else payload.get("usageMetadata")
+        if isinstance(payload.get("usageMetadata"), Mapping)
+        else payload.get("usage_metadata")
+        if isinstance(payload.get("usage_metadata"), Mapping)
+        else {}
+    )
+    prompt_toks = _to_int(um.get("promptTokenCount") if "promptTokenCount" in um else um.get("prompt_token_count"))
+    if prompt_toks is None or prompt_toks < 0:
+        return None, None
+    out_toks = _to_int(um.get("candidatesTokenCount") if "candidatesTokenCount" in um else um.get("candidates_token_count"))
+    step_idx, parent_id, _ = extract_event_metadata(payload)
+    raw_req = (
+        payload.get("requestId")
+        or payload.get("request_id")
+        or llm_resp.get("responseId")
+        or llm_resp.get("response_id")
+        or payload.get("turn_id")
+        or payload.get("turnId")
+    )
+    req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
+    raw_model = llm_resp.get("modelVersion") or llm_resp.get("model") or payload.get("model")
+    model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
+    obs = UsageObservation(
+        input_tokens=prompt_toks,
+        cached_tokens=0,
+        output_tokens=out_toks,
+        cache_semantics="included_in_input",
+        usage_scope="single_turn",
+        confidence="context_exact",
+        source="gemini_after_model",
+        step_idx=step_idx,
+        parent_conversation_id=parent_id,
+        request_id=req_id,
+        model=model,
+    )
+    return obs, _norm_from_obs(obs)
+
+
+def _read_gemini_observations(log_path: Path, *, max_points: int = 8) -> list[UsageObservation]:
+    if not log_path.is_file():
+        return []
+    size = log_path.stat().st_size
+    if size <= 0:
+        return []
+    start_offset = max(0, size - MAX_GATE_TAIL_BYTES)
+    with log_path.open("rb") as fh:
+        if start_offset > 0:
+            fh.seek(start_offset)
+            fh.readline(MAX_GATE_LINE_BYTES)
+        raw_tail = fh.read(MAX_GATE_TAIL_BYTES)
+
+    dedup: dict[str, UsageObservation] = {}
+    anon = 0
+    for raw_line in raw_tail.splitlines():
+        if not raw_line or len(raw_line) > MAX_GATE_LINE_BYTES:
+            continue
+        try:
+            obj = json.loads(raw_line.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(obj, dict):
+            continue
+        inp = _to_int(obj.get("input_tokens"))
+        if inp is None:
+            continue
+        req_id = str(obj.get("request_id")).strip() if obj.get("request_id") else None
+        obs = UsageObservation(
+            input_tokens=inp,
+            cached_tokens=0,
+            output_tokens=_to_int(obj.get("output_tokens")),
+            cache_semantics="included_in_input",
+            usage_scope="single_turn",
+            confidence="context_exact",
+            source=str(obj.get("source") or "gemini_after_model"),
+            step_idx=_to_int(obj.get("stepIdx")),
+            request_id=req_id,
+            model=str(obj.get("model")).strip() if obj.get("model") else None,
+        )
+        if req_id:
+            dedup.pop(req_id, None)
+            dedup[req_id] = obs
+        else:
+            anon += 1
+            dedup[f"__g_{anon}"] = obs
+    return list(dedup.values())[-max_points:]
 
 
 def handle_claude_hook(
@@ -212,15 +425,23 @@ def handle_claude_hook(
     worktree: Path | None = None,
 ) -> dict[str, Any]:
     """Handle Claude Code T1 hooks (PreToolUse, Stop) without blocking or hard-killing."""
-    _ = store  # Reserved for read-only inspection; T1 never acquires T2 automation locks.
-    norm, gate, usage_warn = _evaluate_usage_advisory("claude", payload)
+    transcript_obs: list[UsageObservation] = []
+    raw_tp = payload.get("transcript_path") or payload.get("transcriptPath")
+    if isinstance(raw_tp, str) and raw_tp.strip():
+        sid = payload.get("session_id") or payload.get("sessionId")
+        transcript_obs = read_claude_transcript_observations(
+            Path(raw_tp.strip()),
+            session_id=str(sid).strip() if isinstance(sid, str) and sid.strip() else None,
+            max_points=8,
+        )
+
+    norm, gate, usage_warn = _evaluate_usage_advisory(
+        "claude", payload, store=store, extra_observations=transcript_obs
+    )
 
     if event_name == "PreToolUse":
         warnings = [w for w in (_build_read_advisory(payload, worktree), usage_warn) if w]
-        hook_out: dict[str, Any] = {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "allow",
-        }
+        hook_out: dict[str, Any] = {"hookEventName": "PreToolUse"}
         if warnings:
             hook_out["additionalContext"] = " | ".join(warnings)
         return {
@@ -266,21 +487,74 @@ def handle_gemini_hook(
     store: BatonStore | None = None,
     worktree: Path | None = None,
 ) -> dict[str, Any]:
-    """Handle Gemini CLI T1 hooks (BeforeTool, AfterAgent) distinguishing model response vs exit."""
-    _ = store
-    norm, gate, usage_warn = _evaluate_usage_advisory("gemini", payload)
+    """Handle Gemini CLI T1 hooks (BeforeTool, AfterModel, AfterTool, BeforeAgent, AfterAgent)."""
+    log_path = _gemini_usage_log_path(store, payload)
+    _, _, is_sub = extract_event_metadata(payload)
 
-    if event_name == "BeforeTool":
-        warnings = [w for w in (_build_read_advisory(payload, worktree), usage_warn) if w]
-        hook_out: dict[str, Any] = {"hookEventName": "BeforeTool"}
+    if event_name == "AfterModel":
+        obs, obs_norm = _extract_gemini_after_model(payload)
+        stored = _read_gemini_observations(log_path)
+        persisted = False
+        if obs is not None and not is_sub:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            rec = {
+                "recorded_at": utc_now_iso(),
+                "stepIdx": obs.step_idx,
+                "request_id": obs.request_id,
+                "model": obs.model,
+                "input_tokens": obs.input_tokens,
+                "output_tokens": obs.output_tokens,
+                "source": obs.source,
+            }
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=True) + "\n")
+            persisted = True
+            if not stored or not obs.request_id or obs.request_id != stored[-1].request_id:
+                stored.append(obs)
+            else:
+                stored[-1] = obs
+            stored = stored[-8:]
+        policy = _resolve_hook_policy(payload, store)
+        gate = evaluate_context_gate(
+            stored,
+            event=payload,
+            soft_limit=policy.soft_limit,
+            hard_limit=policy.hard_limit,
+            lookahead_start=policy.lookahead_start,
+        ).to_dict()
+        gate["policy"] = policy.to_dict()
+        norm = obs_norm if obs_norm is not None else (
+            _norm_from_obs(stored[-1]) if stored else _extract_observation("gemini", payload)[1]
+        )
+        warn = _format_gate_warning(str(gate.get("action") or ""), norm, gate)
+        return {
+            "decision": "allow",
+            "hook_event": "AfterModel",
+            "persisted": persisted,
+            "usage": norm,
+            "advisory": {"warnings": [warn] if warn else [], "gate": gate},
+        }
+
+    stored_obs = _read_gemini_observations(log_path)
+    norm, gate, usage_warn = _evaluate_usage_advisory(
+        "gemini", payload, store=store, extra_observations=stored_obs
+    )
+
+    if event_name in ("BeforeTool", "AfterTool", "BeforeAgent"):
+        read_adv = _build_read_advisory(payload, worktree) if event_name in ("BeforeTool", "AfterTool") else None
+        warnings = [w for w in (read_adv, usage_warn) if w]
+        hook_out: dict[str, Any] = {"hookEventName": event_name}
         if warnings:
             hook_out["additionalContext"] = " | ".join(warnings)
-        return {
+        resp: dict[str, Any] = {
             "decision": "allow",
             "hookSpecificOutput": hook_out,
             "usage": norm,
             "advisory": {"warnings": warnings, "gate": gate},
         }
+        if event_name in ("AfterTool", "BeforeAgent"):
+            resp["model_visible_injection"] = True
+        return resp
 
     if event_name == "AfterAgent":
         warnings = [usage_warn] if usage_warn else []
@@ -290,6 +564,7 @@ def handle_gemini_hook(
             "lifecycle_boundary": "final_model_response",
             "is_process_exit": False,
             "auto_relay_triggered": False,
+            "model_visible_injection": False,
             "stop_hook_active": bool(payload.get("stop_hook_active")),
             "usage": norm,
             "advisory": {"warnings": warnings, "gate": gate},

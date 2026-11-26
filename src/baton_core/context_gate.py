@@ -9,18 +9,29 @@ import json
 import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from .constants import (
     CACHE_SEMANTICS,
     CONTEXT_HORIZON_ALERT_STEPS,
     CONTEXT_RESET_DROP_THRESHOLD,
+    DEFAULT_HARD_LIMIT,
+    DEFAULT_LOOKAHEAD_START,
+    DEFAULT_SOFT_LIMIT,
     MAX_GATE_LINE_BYTES,
     MAX_GATE_TAIL_BYTES,
     USAGE_CONFIDENCE,
     USAGE_SCOPES,
 )
 from .errors import ValidationError
+
+
+def _to_int(val: Any) -> int | None:
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        return int(val)
+    return None
 
 
 @dataclass(frozen=True)
@@ -36,6 +47,10 @@ class UsageObservation:
     source: str = "unknown"
     step_idx: int | None = None
     parent_conversation_id: str | None = None
+    cache_creation_tokens: int | None = None
+    request_id: str | None = None
+    model: str | None = None
+    compaction_epoch: int = 0
 
     def effective_context_tokens(self) -> int | None:
         """Compute effective context occupancy without double-counting cached tokens.
@@ -55,9 +70,14 @@ class UsageObservation:
         if self.cache_semantics == "included_in_input":
             return max(0, int(self.input_tokens))
         if self.cache_semantics == "excluded_from_input":
-            if self.cached_tokens is None:
+            if self.cached_tokens is None and self.cache_creation_tokens is None:
                 return None
-            return max(0, int(self.input_tokens) + int(self.cached_tokens))
+            return max(
+                0,
+                int(self.input_tokens)
+                + int(self.cached_tokens or 0)
+                + int(self.cache_creation_tokens or 0),
+            )
         # cache_semantics == "unknown" -> do not guess
         return None
 
@@ -80,7 +100,7 @@ class GateEvaluation:
         return asdict(self)
 
 
-def extract_event_metadata(event: dict[str, Any]) -> tuple[int | None, str | None, bool]:
+def extract_event_metadata(event: Mapping[str, Any]) -> tuple[int | None, str | None, bool]:
     """Align official stepIdx and top-level parentConversationId metadata."""
     step_raw = event.get("stepIdx")
     if step_raw is None:
@@ -93,8 +113,66 @@ def extract_event_metadata(event: dict[str, Any]) -> tuple[int | None, str | Non
     parent_str = str(parent).strip() if parent else None
 
     nesting = event.get("nesting_depth")
-    is_subagent = bool(parent_str) or (isinstance(nesting, int) and nesting >= 1)
+    is_subagent = (
+        bool(parent_str)
+        or bool(event.get("isSidechain"))
+        or (isinstance(nesting, int) and not isinstance(nesting, bool) and nesting >= 1)
+    )
     return step_idx, parent_str, is_subagent
+
+
+def extract_usage_mapping(obj: Mapping[str, Any]) -> tuple[Mapping[str, Any], str]:
+    """Resolve nested usage envelopes (context_window.current_usage, message.usage, usage)."""
+    cw = obj.get("context_window")
+    if isinstance(cw, Mapping) and isinstance(cw.get("current_usage"), Mapping):
+        return cw["current_usage"], "context_window"
+    msg = obj.get("message")
+    if isinstance(msg, Mapping) and isinstance(msg.get("usage"), Mapping):
+        return msg["usage"], "message_usage"
+    if isinstance(obj.get("usage"), Mapping):
+        return obj["usage"], "usage"
+    return obj, "top_level"
+
+
+def _read_tail_raw_records(
+    log_path: Path,
+    *,
+    max_tail_bytes: int = MAX_GATE_TAIL_BYTES,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+) -> list[dict[str, Any]]:
+    if not log_path.exists() or not log_path.is_file():
+        return []
+    file_size = log_path.stat().st_size
+    if file_size <= 0:
+        return []
+
+    start_offset = max(0, file_size - max_tail_bytes)
+    with log_path.open("rb") as fh:
+        if start_offset > 0:
+            fh.seek(start_offset)
+            fh.readline(max_line_bytes)
+        raw_tail = fh.read(max_tail_bytes)
+
+    records: list[dict[str, Any]] = []
+    for raw_line in raw_tail.splitlines():
+        if not raw_line or len(raw_line) > max_line_bytes:
+            continue
+        try:
+            obj = json.loads(raw_line.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if isinstance(obj, dict):
+            records.append(obj)
+    return records
+
+
+def _extract_model_and_req_id(obj: Mapping[str, Any], usage: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    msg = obj.get("message") if isinstance(obj.get("message"), Mapping) else {}
+    raw_model = msg.get("model") or obj.get("model") or usage.get("model")
+    model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
+    raw_req = obj.get("requestId") or obj.get("request_id") or msg.get("id") or obj.get("uuid")
+    req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
+    return model, req_id
 
 
 def read_tail_jsonl_observations(
@@ -108,75 +186,148 @@ def read_tail_jsonl_observations(
     max_points: int = 8,
 ) -> list[UsageObservation]:
     """Bounded tail-read of JSONL usage records. Missing/corrupt data yields empty list (unknown)."""
-    if not log_path.exists() or not log_path.is_file():
-        return []
-
-    file_size = log_path.stat().st_size
-    if file_size <= 0:
-        return []
-
-    start_offset = max(0, file_size - max_tail_bytes)
-    with log_path.open("rb") as fh:
-        if start_offset > 0:
-            fh.seek(start_offset)
-            # Discard partial first line after seeking into the middle of the file
-            fh.readline(max_line_bytes)
-        raw_tail = fh.read(max_tail_bytes)
-
+    records = _read_tail_raw_records(
+        log_path, max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes
+    )
     observations: list[UsageObservation] = []
-    for raw_line in raw_tail.splitlines():
-        if not raw_line or len(raw_line) > max_line_bytes:
-            continue
-        try:
-            obj = json.loads(raw_line.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        if not isinstance(obj, dict):
-            continue
-
-        usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else obj
-        inp = usage.get("input_tokens")
-        if inp is None:
-            inp = usage.get("prompt_tokens")
-        cached = usage.get("cached_tokens")
-        if cached is None:
-            cached = usage.get("cache_read_input_tokens")
-        out = usage.get("output_tokens")
-        if out is None:
-            out = usage.get("completion_tokens")
-
+    for obj in records:
+        usage, _ = extract_usage_mapping(obj)
+        inp = _to_int(usage.get("input_tokens") if "input_tokens" in usage else usage.get("prompt_tokens"))
         if inp is None:
             continue
-
+        cached = _to_int(
+            usage.get("cached_tokens") if "cached_tokens" in usage else usage.get("cache_read_input_tokens")
+        )
+        cache_create = _to_int(
+            usage.get("cache_creation_tokens")
+            if "cache_creation_tokens" in usage
+            else usage.get("cache_creation_input_tokens")
+        )
+        out = _to_int(usage.get("output_tokens") if "output_tokens" in usage else usage.get("completion_tokens"))
         step_idx, parent_id, _ = extract_event_metadata(obj)
+        model, req_id = _extract_model_and_req_id(obj, usage)
         conf = "context_exact" if (usage_scope == "single_turn" and cache_semantics != "unknown") else "unknown"
         observations.append(
             UsageObservation(
-                input_tokens=int(inp),
-                cached_tokens=int(cached) if cached is not None else None,
-                output_tokens=int(out) if out is not None else None,
+                input_tokens=inp,
+                cached_tokens=cached,
+                output_tokens=out,
                 cache_semantics=cache_semantics,
                 usage_scope=usage_scope,
                 confidence=conf,
                 source=source,
                 step_idx=step_idx,
                 parent_conversation_id=parent_id,
+                cache_creation_tokens=cache_create,
+                request_id=req_id,
+                model=model,
             )
         )
-
     return observations[-max_points:]
+
+
+def read_claude_transcript_observations(
+    log_path: Path,
+    session_id: str | None = None,
+    *,
+    max_tail_bytes: int = MAX_GATE_TAIL_BYTES,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+    max_points: int = 8,
+) -> list[UsageObservation]:
+    """Bounded tail-read of Claude transcript JSONL with dedup, sidechain skip, and compact resets."""
+    records = _read_tail_raw_records(
+        log_path, max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes
+    )
+    if not records:
+        return []
+
+    target_sid = session_id.strip() if isinstance(session_id, str) and session_id.strip() else None
+    compaction_epoch = 0
+    last_usage_epoch = -1
+    dedup: dict[str, UsageObservation] = {}
+    anon_seq = 0
+
+    for obj in records:
+        raw_sid = obj.get("sessionId") or obj.get("session_id")
+        if target_sid and isinstance(raw_sid, str) and raw_sid.strip() and raw_sid.strip() != target_sid:
+            continue
+
+        if (
+            obj.get("type") == "compact_boundary"
+            or obj.get("subtype") == "compact_boundary"
+            or bool(obj.get("isCompactSummary"))
+        ):
+            compaction_epoch += 1
+            continue
+
+        step_idx, parent_id, is_sub = extract_event_metadata(obj)
+        if is_sub:
+            continue
+
+        usage, envelope = extract_usage_mapping(obj)
+        inp = _to_int(usage.get("input_tokens") if "input_tokens" in usage else usage.get("prompt_tokens"))
+        if inp is None:
+            continue
+
+        has_cached = "cached_tokens" in usage or "cache_read_input_tokens" in usage
+        has_create = "cache_creation_tokens" in usage or "cache_creation_input_tokens" in usage
+        cached = _to_int(
+            usage.get("cached_tokens") if "cached_tokens" in usage else usage.get("cache_read_input_tokens")
+        )
+        cache_create = _to_int(
+            usage.get("cache_creation_tokens")
+            if "cache_creation_tokens" in usage
+            else usage.get("cache_creation_input_tokens")
+        )
+        if not has_cached and not has_create and envelope == "message_usage":
+            cached = 0
+
+        out = _to_int(usage.get("output_tokens") if "output_tokens" in usage else usage.get("completion_tokens"))
+        model, req_id = _extract_model_and_req_id(obj, usage)
+        raw_scope = str(obj.get("usage_scope") or usage.get("usage_scope") or "single_turn").strip()
+        usage_scope = raw_scope if raw_scope in USAGE_SCOPES else "single_turn"
+        raw_cache = str(obj.get("cache_semantics") or usage.get("cache_semantics") or "excluded_from_input").strip()
+        cache_sem = raw_cache if raw_cache in CACHE_SEMANTICS else "excluded_from_input"
+
+        conf = "context_exact" if (usage_scope == "single_turn" and cache_sem != "unknown") else "unknown"
+        obs = UsageObservation(
+            input_tokens=inp,
+            cached_tokens=cached,
+            output_tokens=out,
+            cache_semantics=cache_sem,
+            usage_scope=usage_scope,
+            confidence=conf,
+            source="claude_transcript",
+            step_idx=step_idx,
+            parent_conversation_id=parent_id,
+            cache_creation_tokens=cache_create,
+            request_id=req_id,
+            model=model,
+            compaction_epoch=compaction_epoch,
+        )
+        if req_id:
+            dedup.pop(req_id, None)
+            dedup[req_id] = obs
+        else:
+            anon_seq += 1
+            dedup[f"__anon_{anon_seq}"] = obs
+        last_usage_epoch = compaction_epoch
+
+    if last_usage_epoch < compaction_epoch:
+        return []
+    return list(dedup.values())[-max_points:]
 
 
 def evaluate_context_gate(
     observations: list[UsageObservation],
     *,
     event: dict[str, Any] | None = None,
-    soft_limit: int = 100_000,
-    hard_limit: int = 120_000,
-    lookahead_start: int = 75_000,
+    soft_limit: int = DEFAULT_SOFT_LIMIT,
+    hard_limit: int = DEFAULT_HARD_LIMIT,
+    lookahead_start: int = DEFAULT_LOOKAHEAD_START,
     horizon_steps_threshold: float = CONTEXT_HORIZON_ALERT_STEPS,
 ) -> GateEvaluation:
-    """Evaluate context pressure using unrounded horizon H and >=10,000 drop reset."""
+    """Evaluate context pressure using unrounded horizon H and >=10,000 drop / epoch / model reset."""
     step_idx: int | None = None
     is_subagent = False
     if event:
@@ -199,13 +350,13 @@ def evaluate_context_gate(
             reason="subagent_exempt_from_top_level_gate",
         )
 
-    effective_series: list[tuple[int, str]] = []
+    valid_obs: list[tuple[UsageObservation, int]] = []
     for obs in observations:
         eff = obs.effective_context_tokens()
         if eff is not None:
-            effective_series.append((eff, obs.confidence))
+            valid_obs.append((obs, eff))
 
-    if not effective_series:
+    if not valid_obs:
         return GateEvaluation(
             action="unknown",
             confidence="unknown",
@@ -218,21 +369,36 @@ def evaluate_context_gate(
             reason="no_verified_single_turn_usage",
         )
 
-    # Detect window reset when drop >= CONTEXT_RESET_DROP_THRESHOLD (inclusive!)
+    # Detect window reset on >=10,000 token drop, compaction epoch advance, or model change
     window_reset = False
     reset_idx = 0
-    for i in range(1, len(effective_series)):
-        prev_val = effective_series[i - 1][0]
-        cur_val = effective_series[i][0]
-        if (prev_val - cur_val) >= CONTEXT_RESET_DROP_THRESHOLD:
+    for i in range(1, len(valid_obs)):
+        prev_obs, prev_val = valid_obs[i - 1]
+        cur_obs, cur_val = valid_obs[i]
+        model_changed = bool(prev_obs.model and cur_obs.model and prev_obs.model != cur_obs.model)
+        epoch_changed = cur_obs.compaction_epoch != prev_obs.compaction_epoch
+        if (prev_val - cur_val) >= CONTEXT_RESET_DROP_THRESHOLD or epoch_changed or model_changed:
             window_reset = True
             reset_idx = i
 
-    active_series = [val for val, _ in effective_series[reset_idx:]]
+    active_pairs = valid_obs[reset_idx:]
+    active_series = [val for _, val in active_pairs]
     current_tokens = active_series[-1]
-    confidence = effective_series[-1][1]
+    confidence = active_pairs[-1][0].confidence
 
     if current_tokens >= hard_limit:
+        if confidence == "context_estimated":
+            return GateEvaluation(
+                action="soft_handoff",
+                confidence=confidence,
+                effective_tokens=current_tokens,
+                horizon_steps=0.0,
+                avg_growth_per_step=None,
+                window_reset=window_reset,
+                is_subagent=False,
+                step_idx=step_idx,
+                reason="estimated_usage_capped_at_soft_handoff",
+            )
         return GateEvaluation(
             action="hard_stop",
             confidence=confidence,
@@ -260,17 +426,25 @@ def evaluate_context_gate(
 
     avg_growth: float | None = None
     horizon: float | None = None
-    if len(active_series) >= 2:
-        deltas = [
-            active_series[i] - active_series[i - 1]
-            for i in range(1, len(active_series))
-            if active_series[i] > active_series[i - 1]
-        ]
-        if deltas:
-            avg_growth = sum(deltas) / float(len(deltas))
-            if avg_growth > 0.0:
-                # Gate on UNROUNDED floating-point horizon H!
-                horizon = (soft_limit - current_tokens) / avg_growth
+    if len(active_pairs) >= 2:
+        monotonic_steps = True
+        for i in range(1, len(active_pairs)):
+            p_step = active_pairs[i - 1][0].step_idx
+            c_step = active_pairs[i][0].step_idx
+            if p_step is not None and c_step is not None and c_step <= p_step:
+                monotonic_steps = False
+                break
+        if monotonic_steps:
+            deltas = [
+                active_series[i] - active_series[i - 1]
+                for i in range(1, len(active_series))
+                if active_series[i] > active_series[i - 1]
+            ]
+            if deltas:
+                avg_growth = sum(deltas) / float(len(deltas))
+                if avg_growth > 0.0:
+                    # Gate on UNROUNDED floating-point horizon H!
+                    horizon = (soft_limit - current_tokens) / avg_growth
 
     if current_tokens >= lookahead_start and horizon is not None and horizon <= horizon_steps_threshold:
         return GateEvaluation(

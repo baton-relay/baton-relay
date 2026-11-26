@@ -184,7 +184,7 @@ class T1HooksContractTests(unittest.TestCase):
                 worktree=wt,
             )
             self.assertTrue(over_lines["continue"])
-            self.assertEqual(over_lines["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertNotIn("permissionDecision", over_lines["hookSpecificOutput"])
             self.assertIn("Large read advisory", over_lines["hookSpecificOutput"]["additionalContext"])
 
             over_bytes = handle_claude_hook(
@@ -193,7 +193,7 @@ class T1HooksContractTests(unittest.TestCase):
                 worktree=wt,
             )
             self.assertTrue(over_bytes["continue"])
-            self.assertEqual(over_bytes["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertNotIn("permissionDecision", over_bytes["hookSpecificOutput"])
             self.assertIn("Large read advisory", over_bytes["hookSpecificOutput"]["additionalContext"])
 
             cum_unknown = handle_claude_hook(
@@ -207,7 +207,7 @@ class T1HooksContractTests(unittest.TestCase):
                 worktree=wt,
             )
             self.assertTrue(cum_unknown["continue"])
-            self.assertEqual(cum_unknown["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertNotIn("permissionDecision", cum_unknown["hookSpecificOutput"])
             self.assertEqual(cum_unknown["usage"]["confidence"], "unknown")
             self.assertEqual(cum_unknown["advisory"]["gate"]["action"], "unknown")
             self.assertNotIn("additionalContext", cum_unknown["hookSpecificOutput"])
@@ -223,7 +223,7 @@ class T1HooksContractTests(unittest.TestCase):
                 worktree=wt,
             )
             self.assertTrue(high_usage["continue"])
-            self.assertEqual(high_usage["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertNotIn("permissionDecision", high_usage["hookSpecificOutput"])
             self.assertEqual(high_usage["advisory"]["gate"]["action"], "hard_stop")
             self.assertIn("Context gate advisory", high_usage["hookSpecificOutput"]["additionalContext"])
 
@@ -311,7 +311,7 @@ class T1HooksContractTests(unittest.TestCase):
             self.assertEqual(p_claude.stderr, "")
             claude_out = json.loads(p_claude.stdout)
             self.assertTrue(claude_out["continue"])
-            self.assertEqual(claude_out["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertNotIn("permissionDecision", claude_out["hookSpecificOutput"])
             self.assertIn("Large read advisory", claude_out["hookSpecificOutput"]["additionalContext"])
 
             p_gemini = subprocess.run(

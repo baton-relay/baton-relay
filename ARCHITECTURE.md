@@ -8,7 +8,7 @@ Baton Relay maintains one zero-dependency Python 3.10+ standard-library core (`s
 
 ```text
 baton-relay/
-  src/baton_core/                     # Sole hand-edited core source (13 stdlib modules)
+  src/baton_core/                     # Sole hand-edited core source (14 stdlib modules, incl. gate_policy.py)
   skills/baton-relay/
     SKILL.md                          # Single discoverable Agent Skill definition
     scripts/baton.py                  # Plaintext CLI entrypoint for source checkouts
@@ -28,7 +28,7 @@ baton-relay/
 
 ```mermaid
 flowchart TB
-  Core["src/baton_core/ (13 stdlib modules)"]
+  Core["src/baton_core/ (14 stdlib modules)"]
   Sync["scripts/sync_skill_tree.py (--check)"]
   SkillMirror["skills/baton-relay/scripts/baton_core/"]
   PyzBuilder["scripts/build_pyz.py (deterministic baton.pyz)"]
@@ -104,16 +104,21 @@ The native adapter communicates exclusively via documented local Connect HTTP+JS
 - **Lifecycle Hooks (`hooks.json`)**:
   - `SessionStart`: Injects a single-use claim prompt only for tagged newly dispatched sessions; never duplicates delivery or elevates `--focus` slices into trusted instructions.
   - `PreToolUse`: Emits non-blocking warnings for large un-sliced reads (`> 48 KiB` or `> 500` lines).
-  - `PreInvocation`: Emits deduplicated context-horizon lookahead advice.
-  - `PostInvocation`: Records bounded telemetry observations.
+  - `PreInvocation`: Resolves adaptive thresholds via `gate_policy.py` (defaulting to provisional `antigravity-1m`, `1M / 32K -> 75K / 100K / 120K`) and emits deduplicated context-horizon lookahead advice.
+  - `PostInvocation`: Records bounded telemetry observations when verified usage fields are emitted; degrades safely to `unknown` when optional token fields are absent.
   - `Stop`: Dispatches only for top-level idle sessions (`terminationReason == "NO_TOOL_CALL"`, `fullyIdle == true`, `continuationActive == false`, `auto_relay_allowed == true`) with strict timeout (`<= 2.0 s`), never blocking on remote ACK.
 
 ## 5. Universal Progressive Tiers (`adapters/universal/`)
 
-- **T0 (CLI & Skill)**: Works in any agent or terminal via `scripts/baton.py` or `scripts/baton.pyz`.
-- **T1 (`t1_hooks.py`)**: Translates host hook JSON (Claude Code `PreToolUse`/`Stop`, Gemini CLI `BeforeTool`/`AfterAgent`) into normalized `(value, unit, source, confidence)` metrics; emits non-blocking soft advisories and honors `stop_hook_active`.
-- **T2 (`t2_loop.py`)**: Explicit outer headless runner (`--allow-headless-exec`) using fixed `shell=False` command templates (`claude -p`, `gemini -p`, `codex exec`), user-local `.handoff_ready.json` signals, baton/cost caps, cooldowns, and strict `WORKTREE_DRIVER_MUTEX` enforcement against native plugins.
+- **T0 (CLI & Structural Fallback)**: Works in any agent or terminal via `scripts/baton.py` or `scripts/baton.pyz`, persisting plans at `<state_dir>/plans/<workspace_key>.plan.json` and packing at `exit_gate` OR after `12` top-level tool rounds OR `128 KiB` of delivered tool output when token telemetry is unavailable.
+- **T1 (`t1_hooks.py`)**: Translates host hook JSON into normalized `(value, unit, source, confidence)` metrics under `gate_policy.py` thresholds without altering target repositories:
+  - **Claude Code**: Parses 3-part cache totals (`input_tokens + cached_tokens + cache_creation_tokens`) from nested `message.usage` and `context_window.current_usage`, samples bounded `256 KiB` tails of `transcript_path` for multi-point lookahead, demotes `transcript_bytes` / `char_count` to advisory (`unknown`), keeps `PreToolUse` permission-neutral (omits `permissionDecision: "allow"`), and honors `stop_hook_active` on `Stop`.
+  - **Gemini CLI**: Captures request-level `promptTokenCount` in `AfterModel` (persisted to `state_dir`), injects model-visible `additionalContext` on `AfterTool` and `BeforeAgent`, and retains compatibility handlers for `BeforeTool` and `AfterAgent` (`model_visible_injection: false`).
+  - **Codex CLI**: T1 hooks remain version-dependent/unverified; use T0 CLI or T2 outer loop.
+- **T2 (`t2_loop.py`)**: Explicit outer headless runner (`--allow-headless-exec`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into fixed `shell=False` command templates (`claude -p`, `gemini -p`, `codex exec`), paired with `baton pack --emit-t2-signal` / `--t2-run-id` to atomically persist `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) and return `t2_signal_path` / `t2_signal_id` under baton/cost caps, cooldowns, and `WORKTREE_DRIVER_MUTEX`.
 
-## 6. Context Gate & Core Robustness Guarantees
+## 6. Unified Gate Policy & Context Gate Guarantees
 
-`src/baton_core/context_gate.py` reads at most `256 KiB` from the JSONL tail (`<= 64 KiB`/line), requires explicit `cache_semantics` (`included_in_input` vs. `excluded_from_input`) and `usage_scope` (`single_turn` vs. `cumulative`), resets trend windows on drops `>= 10,000` tokens, evaluates unrounded lookahead `H = (soft_limit - current) / avg_growth <= 3.0`, aligns both `stepIdx` and legacy step keys, skips subagents (`parentConversationId` or `nesting_depth >= 1`), and degrades unknown metrics to `action: "unknown"` with zero false hard-kills.
+`src/baton_core/gate_policy.py` computes `I`, `C`, and `U = min(I, C)` with `DEFAULT_QUALITY_BUDGET Q = 120,000` and `DEFAULT_PACK_HEADROOM M = 12,000`: `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, and `lookahead = K((5 * hard) // 8)` where `K(x) = 1000 * (x // 1000)`. Resolution applies 5-level precedence (CLI flags > `BATON_GATE_*` env > `<state_dir>/gate_policy.json` > trusted session metadata > `GATE_PROFILES`) and validates `U > M` (`INSUFFICIENT_HEADROOM`) and `0 < lookahead < soft < hard` (`INVALID_GATE_THRESHOLDS`). `gate --profile ... --json` emits `{"ok": true, "gate": ..., "policy": ...}`.
+
+`src/baton_core/context_gate.py` reads at most `256 KiB` from JSONL or Claude `transcript_path` tails (`<= 64 KiB`/line), skips sidechains/subagents (`isSidechain`, `parentConversationId`, `nesting_depth >= 1`), deduplicates by `requestId`/`message.id`/`uuid`, resets on `compact_boundary`/`isCompactSummary`/model change or drops `>= 10,000` tokens, evaluates unrounded `H = (soft_limit - current) / avg_growth <= 3.0`, caps `confidence == "context_estimated"` at `soft_handoff`, and degrades unknown or byte-estimated telemetry to `action: "unknown"` with zero false hard-kills.

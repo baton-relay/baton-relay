@@ -126,11 +126,19 @@ def write_handoff_ready_signal(
     return target
 
 
-def _default_executor(cmd: list[str], worktree: Path, _ctx: dict[str, Any]) -> RunnerOutcome:
+def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> RunnerOutcome:
+    env = dict(os.environ)
+    run_id = str(ctx.get("run_id") or "").strip()
+    state_dir = str(ctx.get("state_dir") or "").strip()
+    if run_id:
+        env["BATON_T2_RUN_ID"] = run_id
+    if state_dir:
+        env["BATON_STATE_DIR"] = state_dir
     try:
         proc = subprocess.run(
             cmd,
             cwd=str(worktree),
+            env=env,
             shell=False,
             capture_output=True,
             text=True,
@@ -249,6 +257,7 @@ def run_t2_loop(
         cmd = build_runner_command(runner, resolved_wt, current_prompt)
         ctx = {
             "run_id": active_run_id,
+            "state_dir": str(store.state_dir),
             "workspace_key": ws_key,
             "runner": runner,
             "hop": hop,

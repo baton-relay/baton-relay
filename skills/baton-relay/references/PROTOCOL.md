@@ -37,6 +37,11 @@ Key fields:
 
 Both files are written via `O_CREAT | O_EXCL` temp file + `fsync` + atomic link/replace, and verified against full SHA-256 digests stored in SQLite before any resume render or claim.
 
+### Plan & T2 Signal State Files
+
+- **Baton plans**: Stored at `<state_dir>/plans/<workspace_key>.plan.json` (`schema: baton-plan/v1`). Stage boundaries define explicit `exit_gate` stops and terminal lifecycle states (`complete`, `awaiting_review`, `cancelled`).
+- **T2 readiness signals**: When `baton pack --emit-t2-signal` is invoked (explicitly via `--t2-run-id <run_id>` or implicitly when `BATON_T2_RUN_ID` is injected by `t2_loop.py`), Baton Relay atomically writes `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`schema: baton-signal/v1`) and includes `t2_signal_path` and `t2_signal_id` in the `pack` result.
+
 ## 3. Dual-End Git Baseline & Artifact Verification
 
 During `pack` and `resume`, Baton Relay evaluates:
@@ -77,14 +82,42 @@ SQLite WAL store (`<state_dir>/baton_state.sqlite3`) separates four domains:
 3. **Lease (`leases`)**: Short-transaction CAS lock with `owner_token`, monotonic `generation`, `expires_at`, `last_seen_epoch`, and `pending_handoff_id`. Rejects backward clock jumps (`CLOCK_REGRESSION`, `exit 5`), active leases (`LEASE_HELD`, `exit 5`), and unresolved expired pending dispatches (`UNKNOWN_EFFECT`, `exit 6`). External RPCs or child processes never execute inside SQLite write transactions.
 4. **Handoff & Dispatch Effect (`handoffs`, `dispatch_intents`)**: `claim_handoff_atomic` uses `BEGIN IMMEDIATE` and `WHERE status = 'ready'` to transition `ready -> in_progress` exactly once (`ALREADY_CLAIMED`, `exit 7` on duplicates). `reserve_dispatch_intent` persists an immutable `creation_tag` prior to external spawn.
 
-## 7. Context Gate Semantics
+## 7. Unified Gate Policy & Context Gate Semantics
 
-`gate` performs a bounded tail read (`<= 256 KiB`, `<= 64 KiB` per JSONL line) and avoids double-counting cached tokens:
-- `usage_scope`: `single_turn`, `cumulative`, or `unknown` (only `single_turn` yields an exact occupancy reading).
-- `cache_semantics`: `included_in_input`, `excluded_from_input` (`input + cached`), or `unknown`.
-- Window reset: occupancy drop `>= 10,000` tokens resets the growth trend window.
-- Lookahead: above `75,000` tokens, unrounded `H = (soft_limit - current) / avg_growth <= 3.0` emits `soft_warn`; `>= 100,000` emits `soft_handoff`; `>= 120,000` emits `hard_stop`.
-- Subagents (`parentConversationId` or `nesting_depth >= 1`) return `skip_subagent`. Missing/ambiguous metrics return `unknown` and never hard-kill.
+### Adaptive Threshold Formula (`Q / I / C / M`)
+
+Baton Relay separates the cognitive quality budget (`DEFAULT_QUALITY_BUDGET Q = 120,000`) from host physical limits and compaction boundaries using mandatory pack headroom (`DEFAULT_PACK_HEADROOM M = 12,000`) and floor-to-thousand rounding `K(x) = 1000 * (x // 1000)`:
+
+- **Available input window (`I`)**: `I = context_window` when `window_mode == "separate_input"`, or `I = context_window - output_reserve` when `window_mode == "shared"`.
+- **Host compaction ceiling (`C`)**: `C = None` if `compact_disabled` is true, else `compact_limit`.
+- **Effective guardrail (`U`)**: `U = min(non-None of I, C)`. If `U is not None` and (`U <= M` or `K(U - M - 1) < 3000`), resolution fails closed with `ValidationError("INSUFFICIENT_HEADROOM")`.
+- **Derived thresholds**:
+  - `hard = min(Q, K(U - M - 1))` (strictly guarantees `hard + M < U`; e.g., `U = 132,000 -> 119,000`, `U >= 132,001 -> 120,000`)
+  - `soft = K((5 * hard) // 6)` (`derived_soft`)
+  - `lookahead = K((5 * hard) // 8)` (`derived_lookahead`; if an explicit `soft_limit < derived_lookahead` and `lookahead_start` is unset, `lookahead_start = K((3 * soft_limit) // 4)`)
+  - Enforces `0 < lookahead_start < soft_limit < hard_limit`, raising `ValidationError("INVALID_GATE_THRESHOLDS")` otherwise.
+
+Any large-context profile with `U >= 132,001` (`default`, `legacy-120k`, `claude-200k`, `claude-1m`, `codex-272k`, `codex-400k`, `codex-1m`, `gemini-1m`, provisional `antigravity-1m`) resolves to the standard `75K / 100K / 120K` cadence. Tighter shared windows automatically downscale proportionally (`shared-128k` `128K/32K -> 51K / 69K / 83K`; `shared-64k` `64K/16K -> 21K / 29K / 35K`).
+
+### Five-Level Policy Precedence
+
+Gate configuration resolves in strict order (highest priority first):
+1. Explicit CLI flags (`--profile`, `--lookahead-start`, `--soft-limit`, `--hard-limit`, `--context-window`, `--output-reserve`, `--compact-limit`, `--headroom`, `--window-mode`; `None` when unset)
+2. `BATON_GATE_*` environment variables (`PROFILE`, `HARD_LIMIT`, `SOFT_LIMIT`, `LOOKAHEAD_START`, `CONTEXT_WINDOW`, `OUTPUT_RESERVE`, `COMPACT_LIMIT`, `HEADROOM`, `WINDOW_MODE`, `COMPACT_DISABLED`, `CONFIG`)
+3. User config file (`<state_dir>/gate_policy.json`, or `BATON_GATE_CONFIG`)
+4. Trusted session metadata
+5. Named profiles (`GATE_PROFILES`)
+
+`baton gate --profile <name> --json` emits `{"ok": true, "gate": ..., "policy": ...}` with effective thresholds, source provenance, and clamping reason.
+
+### Telemetry Tail Evaluation & Guardrails
+
+`gate` performs a bounded tail read (`<= 256 KiB`, `<= 64 KiB` per JSONL line) and avoids double-counting or stale trend drift:
+- `usage_scope`: `single_turn`, `cumulative`, or `unknown` (only `single_turn` yields an active occupancy reading).
+- `cache_semantics`: `included_in_input`, `excluded_from_input`, or `unknown`. For `excluded_from_input`, whenever any cache field is present, occupancy sums `input_tokens + (cached_tokens or 0) + (cache_creation_tokens or 0)` (supporting nested `message.usage` and `context_window.current_usage`).
+- **Claude transcript tail sampling**: `read_claude_transcript_observations` scans up to `256 KiB` from the tail of `transcript_path` (`max_points=8`), skips sidechains and subagents (`isSidechain`, `parentConversationId`, `nesting_depth >= 1`), deduplicates by `requestId` / `message.id` / `uuid` (keeping latest), and resets on `compact_boundary`, `isCompactSummary`, or model change.
+- **Window reset & lookahead**: Occupancy drop `>= 10,000` tokens resets the growth trend window. Above `lookahead_start`, unrounded `H = (soft_limit - current) / avg_growth <= 3.0` emits `soft_warn`; `>= soft_limit` emits `soft_handoff`; `>= hard_limit` emits `hard_stop`.
+- **Estimation guardrails & T0 structural fallback**: Subagents (`parentConversationId` or `nesting_depth >= 1`) return `skip_subagent`. Raw `transcript_bytes` / `char_count` values are demoted to advisory (`value: null`, `confidence: "unknown"`, `advisory_read_bytes`) and never drive numeric token gates; `confidence: "context_estimated"` is capped at `soft_handoff` and never triggers `hard_stop`. When telemetry is unavailable (`unknown`), T0 hosts fall back to packing at stage `exit_gate` OR after `12` top-level tool rounds OR `128 KiB` of delivered tool output.
 
 ## 8. Stable Exit Codes
 

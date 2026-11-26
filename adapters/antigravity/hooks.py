@@ -47,9 +47,11 @@ from baton_core.context_gate import (  # noqa: E402
     UsageObservation,
     evaluate_context_gate,
     extract_event_metadata,
+    extract_usage_mapping,
     read_tail_jsonl_observations,
 )
 from baton_core.errors import BatonError  # noqa: E402
+from baton_core.gate_policy import resolve_gate_policy  # noqa: E402
 from baton_core.plan import load_plan  # noqa: E402
 from baton_core.storage import BatonStore, utc_now_iso  # noqa: E402
 
@@ -332,7 +334,7 @@ def _observation_from_mapping(
     default_cache: str = "unknown",
     default_scope: str = "unknown",
 ) -> UsageObservation | None:
-    usage = entry.get("usage") if isinstance(entry.get("usage"), Mapping) else entry
+    usage, envelope = extract_usage_mapping(entry)
     raw_cache = str(
         entry.get("cache_semantics")
         or entry.get("cacheSemantics")
@@ -347,12 +349,46 @@ def _observation_from_mapping(
         or entry.get("usageScope")
         or usage.get("usage_scope")
         or usage.get("usageScope")
-        or default_scope
+        or ("single_turn" if envelope in ("message_usage", "context_window") else default_scope)
     ).strip()
     usage_scope = raw_scope if raw_scope in USAGE_SCOPES else "unknown"
 
     step_idx, parent_id, _ = extract_event_metadata(dict(entry))
     out = _to_int(usage.get("output_tokens") if "output_tokens" in usage else usage.get("completion_tokens"))
+    msg = entry.get("message") if isinstance(entry.get("message"), Mapping) else {}
+    raw_model = msg.get("model") or entry.get("model") or usage.get("model")
+    model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
+    raw_req = entry.get("requestId") or entry.get("request_id") or msg.get("id") or entry.get("uuid")
+    req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
+
+    inp = _to_int(usage.get("input_tokens") if "input_tokens" in usage else usage.get("prompt_tokens"))
+    if inp is not None:
+        cached = _to_int(
+            usage.get("cached_tokens") if "cached_tokens" in usage else usage.get("cache_read_input_tokens")
+        )
+        cache_create = _to_int(
+            usage.get("cache_creation_tokens")
+            if "cache_creation_tokens" in usage
+            else usage.get("cache_creation_input_tokens")
+        )
+        conf = "context_exact" if (usage_scope == "single_turn" and cache_sem != "unknown") else "unknown"
+        if conf == "context_exact" or usage_scope == "cumulative" or (
+            usage_scope == "single_turn" and cache_sem == "unknown"
+        ):
+            return UsageObservation(
+                input_tokens=inp,
+                cached_tokens=cached,
+                output_tokens=out,
+                cache_semantics=cache_sem,
+                usage_scope=usage_scope,
+                confidence=conf,
+                source=str(entry.get("source") or "antigravity_usage"),
+                step_idx=step_idx,
+                parent_conversation_id=parent_id,
+                cache_creation_tokens=cache_create,
+                request_id=req_id,
+                model=model,
+            )
 
     est = _to_int(entry.get("estimated_tokens") or usage.get("estimated_tokens"))
     if est is not None and est >= 0 and usage_scope in ("single_turn", "unknown"):
@@ -366,26 +402,10 @@ def _observation_from_mapping(
             source=str(entry.get("source") or "antigravity_estimated"),
             step_idx=step_idx,
             parent_conversation_id=parent_id,
+            request_id=req_id,
+            model=model,
         )
-
-    inp = _to_int(usage.get("input_tokens") if "input_tokens" in usage else usage.get("prompt_tokens"))
-    if inp is None:
-        return None
-    cached = _to_int(
-        usage.get("cached_tokens") if "cached_tokens" in usage else usage.get("cache_read_input_tokens")
-    )
-    conf = "context_exact" if (usage_scope == "single_turn" and cache_sem != "unknown") else "unknown"
-    return UsageObservation(
-        input_tokens=inp,
-        cached_tokens=cached,
-        output_tokens=out,
-        cache_semantics=cache_sem,
-        usage_scope=usage_scope,
-        confidence=conf,
-        source=str(entry.get("source") or "antigravity_usage"),
-        step_idx=step_idx,
-        parent_conversation_id=parent_id,
-    )
+    return None
 
 
 def _telemetry_dir(store: BatonStore) -> Path:
@@ -480,7 +500,19 @@ def handle_pre_invocation(
     resolved_store = _resolve_store(store)
     conv_id = _conversation_id(payload)
     observations = _collect_observations(payload, resolved_store, conv_id)
-    gate = evaluate_context_gate(observations, event=dict(payload))
+    session_meta = payload.get("session_metadata") if isinstance(payload.get("session_metadata"), Mapping) else payload
+    policy = resolve_gate_policy(
+        state_dir=resolved_store.state_dir,
+        session_metadata=session_meta,
+        default_profile="antigravity-1m",
+    )
+    gate = evaluate_context_gate(
+        observations,
+        event=dict(payload),
+        soft_limit=policy.soft_limit,
+        hard_limit=policy.hard_limit,
+        lookahead_start=policy.lookahead_start,
+    )
 
     if gate.action not in ("soft_warn", "soft_handoff", "hard_stop"):
         return default_resp

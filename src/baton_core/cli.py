@@ -15,6 +15,7 @@ from .constants import EXIT_ERROR, EXIT_OK, VERSION
 from .context_gate import UsageObservation, evaluate_context_gate, read_tail_jsonl_observations
 from .demo import run_offline_demo
 from .errors import BatonError, ValidationError
+from .gate_policy import resolve_gate_policy
 from .plan import init_plan, load_plan, mark_baton_done, set_plan_lifecycle_state
 from .snapshot import pack_handoff, resume_handoff
 from .storage import BatonStore
@@ -83,6 +84,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--baton-done", default=None)
     p_pack.add_argument("--awaiting-review", action="store_true")
     p_pack.add_argument("--terminal-state", default=None, choices=["complete", "awaiting_review", "cancelled"])
+    p_pack.add_argument("--emit-t2-signal", action="store_true")
+    p_pack.add_argument("--t2-run-id", default=None)
 
     p_resume = sub.add_parser("resume", help="Verify digests/Git baseline and atomically claim handoff")
     p_resume.add_argument("--id", dest="handoff_id", default=None, help="Explicit handoff ID")
@@ -94,8 +97,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_gate.add_argument("--log-file", type=Path, required=True)
     p_gate.add_argument("--cache-semantics", required=True, choices=["included_in_input", "excluded_from_input", "unknown"])
     p_gate.add_argument("--usage-scope", required=True, choices=["single_turn", "cumulative", "unknown"])
-    p_gate.add_argument("--soft-limit", type=int, default=100_000)
-    p_gate.add_argument("--hard-limit", type=int, default=120_000)
+    p_gate.add_argument("--profile", default=None)
+    p_gate.add_argument("--soft-limit", type=int, default=None)
+    p_gate.add_argument("--hard-limit", type=int, default=None)
+    p_gate.add_argument("--lookahead-start", type=int, default=None)
+    p_gate.add_argument("--context-window", type=int, default=None)
+    p_gate.add_argument("--output-reserve", type=int, default=None)
+    p_gate.add_argument("--compact-limit", type=int, default=None)
+    p_gate.add_argument("--headroom", type=int, default=None)
+    p_gate.add_argument("--window-mode", default=None, choices=["shared", "separate_input"])
+    p_gate.add_argument("--compact-disabled", action="store_true", default=None)
 
     return parser
 
@@ -116,13 +127,31 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_OK
 
         if args.command == "gate":
+            policy = resolve_gate_policy(
+                profile=args.profile,
+                hard_limit=args.hard_limit,
+                soft_limit=args.soft_limit,
+                lookahead_start=args.lookahead_start,
+                context_window=args.context_window,
+                output_reserve=args.output_reserve,
+                compact_limit=args.compact_limit,
+                headroom=args.headroom,
+                window_mode=args.window_mode,
+                compact_disabled=args.compact_disabled,
+                state_dir=args.state_dir,
+            )
             obs: list[UsageObservation] = read_tail_jsonl_observations(
                 args.log_file,
                 cache_semantics=args.cache_semantics,
                 usage_scope=args.usage_scope,
             )
-            ev = evaluate_context_gate(obs, soft_limit=args.soft_limit, hard_limit=args.hard_limit)
-            _emit({"ok": True, "gate": ev.to_dict()}, as_json=True)
+            ev = evaluate_context_gate(
+                obs,
+                soft_limit=policy.soft_limit,
+                hard_limit=policy.hard_limit,
+                lookahead_start=policy.lookahead_start,
+            )
+            _emit({"ok": True, "gate": ev.to_dict(), "policy": policy.to_dict()}, as_json=True)
             return EXIT_OK
 
         store = BatonStore(state_dir=args.state_dir)
@@ -160,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
                 baton_done=args.baton_done,
                 awaiting_review=bool(args.awaiting_review),
                 terminal_state=args.terminal_state,
+                emit_t2_signal=bool(args.emit_t2_signal),
+                t2_run_id=args.t2_run_id,
             )
             _emit({"ok": True, **res}, as_json=True)
             return EXIT_OK
@@ -192,3 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             sys.stderr.write(f"[ERROR:INTERNAL_ERROR] {exc}\n")
         return EXIT_ERROR
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

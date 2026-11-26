@@ -35,7 +35,7 @@ The demo packs a canonical snapshot with a tracked file digest and `file#L1-L10`
 
 ### 1. Plan Multi-Baton Stages (Optional)
 
-Define phase-boundary batons so terminal states override automatic relay requests:
+Define phase-boundary batons persisted outside the worktree at `<state_dir>/plans/<workspace_key>.plan.json` so terminal states override automatic relay requests:
 
 ```bash
 python3 -B scripts/baton.py --worktree . --json plan init --input-json '{
@@ -64,7 +64,7 @@ python3 -B scripts/baton.py --worktree . --json pack --input-json '{
 }'
 ```
 
-Use `--baton-done <id>` to advance a plan, or `--awaiting-review` / `--terminal-state <complete|awaiting_review|cancelled>` to enforce human review stops (`auto_relay_allowed: false`).
+Use `--baton-done <id>` to advance a plan, or `--awaiting-review` / `--terminal-state <complete|awaiting_review|cancelled>` to enforce human review stops (`auto_relay_allowed: false`). When coordinating with the T2 outer loop, pass `--emit-t2-signal` (and `--t2-run-id <run_id>`, or rely on injected `BATON_T2_RUN_ID`) to atomically write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) and return `t2_signal_path` and `t2_signal_id`.
 
 ### 3. Inspect or Atomically Claim on Resume
 
@@ -77,24 +77,33 @@ python3 -B scripts/baton.py --worktree . --json resume --id <handoff_id> --claim
 
 By default, both `GIT_HEAD_DRIFT` and `GIT_WORKTREE_DRIFT` block claim (`exit 4`). Pass `--allow-worktree-drift` only when unstaged edits between `pack` and `resume` are intentional and tracked artifacts remain intact or updated cleanly.
 
-### 4. Evaluate Context Lookahead Gate
+### 4. Evaluate Unified Context Lookahead Gate (`Q / I / C / M`)
 
-Check bounded JSONL tail usage with explicit cache and scope semantics:
+Baton Relay decouples the default cognitive quality budget (`Q = 120,000`) from the physical/compaction ceiling `U = min(I, C)` and mandatory pack headroom (`M = 12,000`), deriving `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, and `lookahead = K((5 * hard) // 8)` where `K(x) = 1000 * (x // 1000)`. Hosts with `U >= 132,001` (`claude-200k`, `claude-1m`, `codex-272k`, `codex-400k`, `codex-1m`, `gemini-1m`, provisional `antigravity-1m`) keep the `75K / 100K / 120K` cadence, while tighter shared windows downscale automatically (`shared-128k -> 51K / 69K / 83K`, `shared-64k -> 21K / 29K / 35K`):
 
 ```bash
 python3 -B scripts/baton.py --json gate \
+  --profile claude-200k \
   --log-file usage.jsonl \
-  --cache-semantics included_in_input \
+  --cache-semantics excluded_from_input \
   --usage-scope single_turn
 ```
 
-Unknown token semantics return `action: "unknown"` and never trigger hard-kill decisions.
+`gate --profile ... --json` emits `{"ok": true, "gate": ..., "policy": ...}`. Policy precedence resolves as: CLI flags > `BATON_GATE_*` env vars > `<state_dir>/gate_policy.json` > trusted session metadata > `GATE_PROFILES`. Raw `transcript_bytes` / `char_count` telemetry is demoted to advisory (`confidence: "unknown"`), `context_estimated` is capped at `soft_handoff`, and unknown token semantics never trigger numeric `hard_stop`.
+
+### 5. T0 Structural Fallback (Prompt-Only / No-Telemetry Hosts)
+
+When host token telemetry is unavailable (`confidence: "unknown"` or prompt-only T0 clients such as Cursor, OpenCode, or Cline), trigger `baton pack` at the earliest structural boundary:
+
+- The planned stage `exit_gate` boundary (persisted at `<state_dir>/plans/<workspace_key>.plan.json`), **OR**
+- After **`12` top-level tool rounds**, **OR**
+- After **`128 KiB` of delivered tool output**.
 
 ## Automation Tiers (T0 / T1 / T2)
 
-- **T0 (Manual CLI)**: Explicit `plan`, `pack`, `resume`, and `gate` commands in any terminal or host.
-- **T1 (Hook Advisory)**: Non-blocking lifecycle hooks (`adapters/universal/t1_hooks.py`) normalize usage metrics and emit soft read-size or context-horizon advisories without touching target repositories.
-- **T2 (Headless Loop Runner)**: Explicit external CLI coordinator (`python3 -B adapters/universal/t2_loop.py --runner <claude|gemini|codex> --allow-headless-exec ...`) with fixed argument templates, worktree mutex against `native` drivers, state-dir `.handoff_ready.json` deduplication, budget/baton caps, and cooldown guards.
+- **T0 (Manual CLI & Structural Fallback)**: Explicit `plan`, `pack`, `resume`, and `gate` commands in any terminal or host, governed by the `exit_gate` / `12`-round / `128 KiB` fallback rule when token telemetry is absent.
+- **T1 (Hook Advisory)**: Non-blocking lifecycle hooks (`adapters/universal/t1_hooks.py`) normalize telemetry across Claude Code (3-part cache accounting, nested `message.usage` / `context_window.current_usage`, permission-neutral `PreToolUse`, bounded `256 KiB` `transcript_path` tail sampling) and Gemini CLI (`AfterModel` `promptTokenCount` persistence, `AfterTool` / `BeforeAgent` model-visible `additionalContext`, compatibility `BeforeTool` / `AfterAgent` with `model_visible_injection: false`).
+- **T2 (Headless Loop Runner)**: Explicit external CLI coordinator (`python3 -B adapters/universal/t2_loop.py --runner <claude|gemini|codex> --allow-headless-exec ...`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR`, paired with `baton pack --emit-t2-signal` to write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) under worktree mutex, budget, and cooldown guards.
 
 ## Security & Hygiene Boundary
 

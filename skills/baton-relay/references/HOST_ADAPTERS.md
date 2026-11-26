@@ -1,34 +1,46 @@
 # Host Adapters & Capability Matrix
 
-Baton Relay separates host integration into three progressive tiers so repositories stay clean and untrusted environments never receive accidental auto-restarts.
+Baton Relay separates host integration into progressive tiers (`T0` / `T1` / `T2` / Native) so target repositories stay clean, untrusted environments never receive accidental auto-restarts, and context thresholds adapt honestly to each host's window and telemetry limits.
 
-## Capability Matrix
+## Honest Host Capability Matrix
 
-| Host / Client | T0 (Manual CLI) | T1 (Lifecycle Hook Advisor) | T2 (Outer Headless Runner) | Notes |
-| --- | --- | --- | --- | --- |
-| **Claude Code** | Supported | Supported (`PreToolUse`, `Stop`) | Supported (`["claude", "-p", <prompt>]`) | `Stop` honors `stop_hook_active` to prevent hook loops; never blocks |
-| **Gemini CLI** | Supported | Supported (`BeforeTool`, `AfterAgent`) | Supported (`["gemini", "-p", <prompt>]`) | `AfterAgent` marks `final_model_response` (`is_process_exit: false`) |
-| **Codex CLI** | Supported | Version-dependent (pending verification) | Supported (`["codex", "exec", "-C", <worktree>, <prompt>]`) | Use T0 or T2 until local hook version contract is verified |
-| **Cursor** | Supported | Unverified | Unverified | Use T0 CLI (`scripts/baton.py` / `baton.pyz`) |
-| **OpenCode** | Supported | Unverified | Unverified | Use T0 CLI (`scripts/baton.py` / `baton.pyz`) |
-| **Cline** | Supported | Unverified | Unverified | Use T0 CLI (`scripts/baton.py` / `baton.pyz`) |
+| Host / Client | Telemetry Accuracy | Hook Visibility | Automation Tier | Default Profile (`lookahead / soft / hard`) | Known Caveats |
+| --- | --- | --- | --- | --- | --- |
+| **Antigravity (`agy`)** | Exact single-turn JSONL when emitted by host (`unknown` if omitted) | `PreInvocation` / `PreToolUse` / `SessionStart` visible; `PostInvocation` / `Stop` lifecycle | Native Connect RPC + 5 hooks (T0 compatible) | `antigravity-1m` provisional (`1M / 32K -> 75K / 100K / 120K`) | Public `PostInvocation` contract does not guarantee token fields on all builds; host auto-compaction ceiling is undocumented |
+| **Claude Code** | Exact 3-part occupancy (`input + cached + cache_creation`) via `message.usage` tail or `context_window.current_usage` | `PreToolUse` emits model-visible `additionalContext` (permission-neutral); `Stop` respects `stop_hook_active` | T0 CLI + T1 (`PreToolUse`, `Stop`) + T2 (`claude -p`) | `claude-200k` (`200K / 32K -> 75K / 100K / 120K`) or `claude-1m` (`1M / 32K`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers `C` (pass `--compact-limit` / `BATON_GATE_COMPACT_LIMIT`); raw `transcript_bytes` is advisory only |
+| **Codex CLI** | `codex exec --json` emits cumulative multi-turn `usage.total` at exit only (no mid-run single-turn hook stream) | T1 hooks version-dependent / unverified | T0 CLI + T2 (`codex exec -C <worktree>`) | `codex-272k` / `codex-400k` / `codex-1m` (`75K / 100K / 120K`) | Real-time `app-server` token streaming (`thread/tokenUsage/updated`) is deferred beyond `v0.1.0`; `128K` endpoints must select `shared-128k` (`51K / 69K / 83K`) |
+| **Gemini CLI** | Exact request-level `promptTokenCount` persisted via `AfterModel` to user-local `state_dir` | `AfterTool` & `BeforeAgent` inject model-visible `additionalContext`; `AfterAgent` is diagnostic only (`model_visible_injection: false`) | T0 CLI + T1 + T2 (`gemini -p`) | `gemini-1m` (`1048576 / 0 / C=524288`, `separate_input -> 75K / 100K / 120K`) | Legacy `BeforeTool`/`AfterAgent`-only configs lack `promptTokenCount` persistence and model-visible post-turn nudges |
+| **Cursor / OpenCode / Cline (T0 Hosts)** | No verified external single-turn token telemetry (`confidence: "unknown"`) | None verified (`N/A`) | T0 Manual CLI + Structural Fallback (`baton.py` / `baton.pyz`) | `shared-128k` (`51K / 69K / 83K`), `shared-64k` (`21K / 29K / 35K`), or `default` | Host-internal compaction is opaque; relies on T0 structural triggers (`exit_gate`, `12` rounds, or `128 KiB` output) |
+
+## Unified Gate Policy (`Q / I / C / M`) & Profiles
+
+`src/baton_core/gate_policy.py` decouples the cognitive quality budget (`DEFAULT_QUALITY_BUDGET Q = 120,000`) from the physical/compaction ceiling `U = min(non-None of I, C)` and mandatory pack headroom (`DEFAULT_PACK_HEADROOM M = 12,000`), using `K(x) = 1000 * (x // 1000)`:
+
+- `I = context_window` (`separate_input`) or `context_window - output_reserve` (`shared`); `C = None` if `compact_disabled`, else `compact_limit`.
+- `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, `lookahead = K((5 * hard) // 8)`.
+- Effective ceilings `U >= 132,001` preserve `75K / 100K / 120K`, while tighter shared windows downscale automatically (`shared-128k`: `96K -> 51K / 69K / 83K`; `shared-64k`: `48K -> 21K / 29K / 35K`).
+
+Named profiles (`GATE_PROFILES`): `default`, `antigravity-1m` (`1M/32K`, provisional), `legacy-120k`, `claude-200k` (`200K/32K`), `claude-1m` (`1M/32K`), `codex-272k` (`272K/32K/C=244800`), `codex-400k` (`400K/128K/C=360000`), `codex-1m` (`1M/32K/C=900000`), `gemini-1m` (`1048576/0/C=524288`, `separate_input`), `shared-128k` (`128K/32K -> 51K/69K/83K`), `shared-64k` (`64K/16K -> 21K/29K/35K`).
+
+Precedence order: **CLI flags** > **`BATON_GATE_*` env vars** > **`<state_dir>/gate_policy.json`** > **trusted session metadata** > **named profile**. Run `baton gate --profile <name> --json` to inspect `{"ok": true, "gate": ..., "policy": ...}`.
 
 ## T1 Non-Invasive Hook Integration
 
-T1 adapters (`adapters/universal/t1_hooks.py`) read JSON on stdin, write strict hook JSON on stdout, and log diagnostics only to stderr:
+T1 adapters (`adapters/universal/t1_hooks.py`) read JSON on stdin, write strict hook JSON on stdout, resolve adaptive thresholds through `gate_policy.py`, and log diagnostics only to stderr:
 
-- **Claude Code snippet**: `adapters/universal/claude_settings_snippet.json`
-  - `PreToolUse`: emits non-blocking `additionalContext` read-size warnings for un-sliced reads `> 48 KiB` or `> 500` lines, plus soft lookahead warnings when context telemetry is provided.
-  - `Stop`: strictly checks `stop_hook_active == True` and returns immediately without blocking.
-- **Gemini CLI snippet**: `adapters/universal/gemini_settings_snippet.json`
-  - `BeforeTool`: emits non-blocking read-size or context lookahead advice.
-  - `AfterAgent`: distinguishes final model response (`lifecycle_boundary: "final_model_response"`, `is_process_exit: false`, `auto_relay_triggered: false`) from process exit.
+- **Claude Code (`adapters/universal/claude_settings_snippet.json`)**:
+  - **3-part cache & nested usage**: `excluded_from_input` sums `input_tokens + (cached_tokens or 0) + (cache_creation_tokens or 0)` whenever any cache field is present (capturing cache-write-only turns), supporting nested `message.usage` and `context_window.current_usage`.
+  - **Bounded `transcript_path` tail sampling**: Reads up to `256 KiB` from the tail of `transcript_path` (`max_points=8`), skipping sidechains/subagents (`isSidechain`, `parentConversationId`, `nesting_depth >= 1`), deduplicating by `requestId` / `message.id` / `uuid`, and resetting on `compact_boundary`, `isCompactSummary`, or model change so multi-point slope lookahead (e.g., `76K -> 84K`) triggers `soft_warn` (`H = 2.0`).
+  - **`PreToolUse` permission neutrality**: Never returns `"permissionDecision": "allow"`; emits only `hookEventName` and optional `additionalContext` (large-read advisories `> 48 KiB` or `> 500` lines plus context warnings) so user permission prompts remain intact.
+  - **`Stop` & estimation guardrails**: Checks `stop_hook_active == True` and exits immediately without blocking. Raw `transcript_bytes` / `char_count` is demoted to advisory (`value: null`, `confidence: "unknown"`, `advisory_read_bytes`), exact `usage` is always parsed before `estimated_tokens`, and `confidence == "context_estimated"` is capped at `soft_handoff` (never numeric `hard_stop`).
+- **Gemini CLI (`adapters/universal/gemini_settings_snippet.json`)**:
+  - **`AfterModel`**: Captures request-level `promptTokenCount` and persists observations under `<state_dir>` for cross-hook gate evaluation.
+  - **`AfterTool` & `BeforeAgent`**: Inject model-visible `additionalContext` advisories into the active turn.
+  - **`BeforeTool` & `AfterAgent` (compatibility)**: Retained for existing hook layouts; `AfterAgent` explicitly records `lifecycle_boundary: "final_model_response"`, `is_process_exit: false`, `auto_relay_triggered: false`, and **`model_visible_injection: false`** (diagnostic-only, not injected into the model context).
 
-Usage events with missing or cumulative-only tokens normalize to `confidence: "unknown"` and never trigger hard-kill decisions.
+## T2 Headless Loop Runner & Signal Contract
 
-## T2 Headless Loop Runner
-
-`adapters/universal/t2_loop.py` is an explicit outer coordinator (`--allow-headless-exec` required) that uses fixed argument templates (`shell=False`) and never executes arbitrary commands from snapshot payloads:
+`adapters/universal/t2_loop.py` is an explicit outer coordinator (`--allow-headless-exec` required) that uses fixed argument templates (`shell=False`) and injects `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into subprocess environments:
 
 ```bash
 python3 -B adapters/universal/t2_loop.py \
@@ -41,7 +53,15 @@ python3 -B adapters/universal/t2_loop.py \
   --cooldown-seconds 5
 ```
 
-All T2 signals live strictly inside `<state_dir>/signals/<workspace_key>/.handoff_ready.json`, never in the target repository. Any non-zero exit, user cancellation, missing/duplicate signal, budget overrun, baton cap, `auto_relay_allowed == false`, or concurrent `native` driver ownership stops automatic restarts immediately.
+Inside a T2-managed run (or when invoked explicitly with `--emit-t2-signal` / `--t2-run-id`, falling back to `BATON_T2_RUN_ID`), `baton pack` atomically writes `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`schema: "baton-signal/v1"`) and returns `t2_signal_path` and `t2_signal_id`. Any non-zero exit, user cancellation, missing/duplicate signal, budget overrun, baton cap, `auto_relay_allowed == false`, or concurrent `native` driver ownership stops automatic restarts immediately.
+
+## T0 Structural Fallback (Prompt-Only / No-Telemetry Hosts)
+
+When host token telemetry is unavailable (`confidence: "unknown"` or T0-only hosts without verified hooks), store baton plans at `<state_dir>/plans/<workspace_key>.plan.json` and trigger `baton pack` at whichever structural boundary occurs first:
+
+1. The planned baton stage `exit_gate` boundary, **OR**
+2. After **`12` top-level tool rounds**, **OR**
+3. After **`128 KiB` of delivered tool output**.
 
 ## Same-Machine Dual-Install Deduplication
 
