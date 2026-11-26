@@ -86,7 +86,7 @@ def run_sentinel(repo_root: Path, *, pyz_path: Path | None, extra_blocklist: Pat
                 pyz_members += 1
                 if info.filename.endswith(".pyc") or "__pycache__" in info.filename:
                     findings.append({"target": f"pyz:{info.filename}", "rule": "BYTECODE_IN_PYZ"})
-                if info.date_time != (2026, 1, 1, 0, 0, 0):
+                if info.date_time != (1980, 1, 1, 0, 0, 0):
                     findings.append({"target": f"pyz:{info.filename}", "rule": "NON_DETERMINISTIC_ZIP_TIMESTAMP"})
                 data = zf.read(info.filename).decode("utf-8", errors="replace")
                 _scan_text(f"pyz:{info.filename}", data, extra_terms, findings)
