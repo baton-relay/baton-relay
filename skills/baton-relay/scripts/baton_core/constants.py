@@ -48,7 +48,7 @@ CANONICAL_SECTIONS = (
 )
 
 # Lifecycle and coordination enums
-TERMINAL_BATON_STATES = frozenset({"complete", "awaiting_review", "cancelled"})
+TERMINAL_BATON_STATES = frozenset({"complete", "awaiting_review", "cancelled", "blocked", "needs_review"})
 HANDOFF_STATUSES = frozenset(
     {"ready", "in_progress", "consumed", "superseded", "unknown", "failed", "cancelled"}
 )
@@ -65,7 +65,7 @@ CACHE_SEMANTICS = frozenset(
     {"included_in_input", "excluded_from_input", "inclusive", "exclusive", "unknown"}
 )
 USAGE_SCOPES = frozenset({"single_turn", "cumulative", "unknown"})
-USAGE_CONFIDENCE = frozenset({"context_exact", "context_estimated", "unknown"})
+USAGE_CONFIDENCE = frozenset({"context_exact", "context_estimated", "billing_cumulative", "unknown"})
 
 # Stable CLI exit codes
 EXIT_OK = 0

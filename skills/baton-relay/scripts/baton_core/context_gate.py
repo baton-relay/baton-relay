@@ -9,7 +9,7 @@ import json
 import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from .constants import (
     CACHE_SEMANTICS,
@@ -51,6 +51,7 @@ class UsageObservation:
     request_id: str | None = None
     model: str | None = None
     compaction_epoch: int = 0
+    model_context_window: int | None = None
 
     def effective_context_tokens(self) -> int | None:
         """Compute effective context occupancy without double-counting cached tokens.
@@ -65,7 +66,7 @@ class UsageObservation:
         if self.confidence not in USAGE_CONFIDENCE:
             raise ValidationError("INVALID_CONFIDENCE", f"Unknown confidence: {self.confidence!r}")
 
-        if self.input_tokens is None or self.usage_scope != "single_turn":
+        if self.confidence == "billing_cumulative" or self.input_tokens is None or self.usage_scope != "single_turn":
             return None
         if self.cache_semantics in ("included_in_input", "inclusive"):
             return max(0, int(self.input_tokens))
@@ -319,27 +320,33 @@ def read_claude_transcript_observations(
 
 
 def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservation | None:
-    """Extract single-turn Codex usage with inclusive cache semantics (never sum cached)."""
+    """Extract Codex usage; rollout/app-server are single_turn, turn.completed is billing_cumulative."""
     if str(event.get("usage_scope") or "").strip() == "cumulative":
         return None
     u_map: Mapping[str, Any] | None = None
     source = "codex"
+    usage_scope = "single_turn"
+    confidence = "context_exact"
+    model_ctx_window: int | None = None
     ev_type = str(event.get("type") or "").strip()
     method = str(event.get("method") or "").strip()
+    payload_map = event.get("payload") if isinstance(event.get("payload"), Mapping) else None
 
-    if ev_type == "event_msg" and isinstance(event.get("payload"), Mapping):
-        payload = event["payload"]
-        if payload.get("type") not in (None, "token_count"):
+    if payload_map is not None and (ev_type == "event_msg" or (not ev_type and payload_map.get("type") == "token_count")):
+        if payload_map.get("type") not in (None, "token_count"):
             return None
-        info = payload.get("info") if isinstance(payload.get("info"), Mapping) else payload
+        info = payload_map.get("info")
         if isinstance(info, Mapping) and isinstance(info.get("last_token_usage"), Mapping):
             u_map = info["last_token_usage"]
+            model_ctx_window = _to_int(info.get("model_context_window"))
             source = "codex_rollout"
         else:
             return None
     elif isinstance(event.get("info"), Mapping):
-        if isinstance(event["info"].get("last_token_usage"), Mapping):
-            u_map = event["info"]["last_token_usage"]
+        info = event["info"]
+        if isinstance(info.get("last_token_usage"), Mapping):
+            u_map = info["last_token_usage"]
+            model_ctx_window = _to_int(info.get("model_context_window"))
             source = "codex_rollout"
         else:
             return None
@@ -366,7 +373,9 @@ def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservatio
             if isinstance(cand.get("total"), Mapping) and "input_tokens" not in cand and "inputTokens" not in cand:
                 return None
             u_map = cand
-            source = "codex_exec"
+            source = "codex_exec_billing"
+            usage_scope = "cumulative"
+            confidence = "billing_cumulative"
         else:
             cand = event.get("usage") if isinstance(event.get("usage"), Mapping) else event
             if any(k in event for k in ("total_token_usage", "total")) or any(
@@ -404,6 +413,11 @@ def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservatio
             else (u_map.get("cached_tokens") if "cached_tokens" in u_map else u_map.get("cachedTokens"))
         )
     )
+    cache_write = _to_int(
+        u_map.get("cache_write_input_tokens")
+        if "cache_write_input_tokens" in u_map
+        else u_map.get("cacheWriteInputTokens")
+    )
     out = _to_int(u_map.get("output_tokens") if "output_tokens" in u_map else u_map.get("outputTokens"))
     step_idx, parent_id, _ = extract_event_metadata(event)
     model, req_id = _extract_model_and_req_id(event, u_map)
@@ -412,14 +426,15 @@ def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservatio
         cached_tokens=cached,
         output_tokens=out,
         cache_semantics="inclusive",
-        usage_scope="single_turn",
-        confidence="context_exact",
+        usage_scope=usage_scope,
+        confidence=confidence,
         source=source,
         step_idx=step_idx,
         parent_conversation_id=parent_id,
-        cache_creation_tokens=None,
+        cache_creation_tokens=cache_write,
         request_id=req_id,
         model=model,
+        model_context_window=model_ctx_window,
     )
 
 
@@ -510,17 +525,75 @@ def extract_dsh_usage_observation(event: Mapping[str, Any]) -> UsageObservation 
     )
 
 
-def read_codex_rollout_observations(
-    log_path: Path | str,
+def _coerce_codex_records(
+    source: Path | str | Iterable[Mapping[str, Any]],
     *,
-    max_tail_bytes: int = MAX_GATE_TAIL_BYTES,
-    max_line_bytes: int = MAX_GATE_LINE_BYTES,
-    max_points: int = 8,
-) -> list[UsageObservation]:
-    """Bounded tail-read of Codex rollout / app-server JSONL with compaction resets."""
-    records = _read_tail_raw_records(
-        Path(log_path), max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes
+    max_tail_bytes: int,
+    max_line_bytes: int,
+) -> list[Mapping[str, Any]]:
+    if isinstance(source, (Path, str)):
+        return _read_tail_raw_records(
+            Path(source), max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes
+        )
+    return [obj for obj in source if isinstance(obj, Mapping)]
+
+
+def extract_codex_billing_from_event(event: Mapping[str, Any]) -> dict[str, int] | None:
+    """Extract cumulative billing token totals from Codex turn.completed or rollout total_token_usage."""
+    u_map: Mapping[str, Any] | None = None
+    ev_type = str(event.get("type") or "").strip()
+    if ev_type == "turn.completed" and isinstance(event.get("usage"), Mapping):
+        u_map = event["usage"]
+    else:
+        payload = event.get("payload") if isinstance(event.get("payload"), Mapping) else {}
+        info = payload.get("info") if isinstance(payload.get("info"), Mapping) else (
+            event.get("info") if isinstance(event.get("info"), Mapping) else {}
+        )
+        if isinstance(info.get("total_token_usage"), Mapping):
+            u_map = info["total_token_usage"]
+    if not isinstance(u_map, Mapping):
+        return None
+    inp = _to_int(u_map.get("input_tokens") if "input_tokens" in u_map else u_map.get("inputTokens"))
+    if inp is None or inp < 0:
+        return None
+    cached = _to_int(
+        u_map.get("cached_input_tokens")
+        if "cached_input_tokens" in u_map
+        else u_map.get("cachedInputTokens")
     )
+    out = _to_int(u_map.get("output_tokens") if "output_tokens" in u_map else u_map.get("outputTokens"))
+    return {
+        "billing_input_tokens": inp,
+        "billing_cached_input_tokens": int(cached or 0),
+        "billing_output_tokens": int(out or 0),
+    }
+
+
+def extract_codex_rollout_billing(
+    source: Path | str | Iterable[Mapping[str, Any]],
+    *,
+    max_tail_bytes: int = 2 * 1024 * 1024,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+) -> dict[str, int] | None:
+    """Return cumulative billing summary from the latest rollout total_token_usage entry."""
+    records = _coerce_codex_records(source, max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes)
+    latest: dict[str, int] | None = None
+    for obj in records:
+        parsed = extract_codex_billing_from_event(obj)
+        if parsed is not None:
+            latest = parsed
+    return latest
+
+
+def extract_codex_rollout_observations(
+    source: Path | str | Iterable[Mapping[str, Any]],
+    *,
+    max_tail_bytes: int = 2 * 1024 * 1024,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+    max_points: int | None = None,
+) -> list[UsageObservation]:
+    """Extract deduplicated single-turn context observations from Codex rollout JSONL."""
+    records = _coerce_codex_records(source, max_tail_bytes=max_tail_bytes, max_line_bytes=max_line_bytes)
     if not records:
         return []
     compaction_epoch = 0
@@ -528,6 +601,9 @@ def read_codex_rollout_observations(
     current_model: str | None = None
     dedup: dict[str, UsageObservation] = {}
     anon_seq = 0
+    seen_total_keys: set[tuple[Any, ...]] = set()
+    prev_last_key: tuple[Any, ...] | None = None
+
     for obj in records:
         ev_type = str(obj.get("type") or "").strip()
         payload = obj.get("payload") if isinstance(obj.get("payload"), Mapping) else {}
@@ -538,6 +614,7 @@ def read_codex_rollout_observations(
             or obj.get("method") == "thread/compacted"
         ):
             compaction_epoch += 1
+            prev_last_key = None
             continue
         if ev_type in ("turn_context", "session_meta") and isinstance(payload.get("model"), str):
             current_model = payload["model"].strip() or current_model
@@ -545,8 +622,48 @@ def read_codex_rollout_observations(
         if is_sub:
             continue
         obs = extract_codex_usage_observation(obj)
-        if obs is None:
+        if obs is None or obs.usage_scope != "single_turn":
             continue
+
+        info = payload.get("info") if isinstance(payload.get("info"), Mapping) else (
+            obj.get("info") if isinstance(obj.get("info"), Mapping) else {}
+        )
+        total_u = info.get("total_token_usage") if isinstance(info.get("total_token_usage"), Mapping) else None
+        if isinstance(total_u, Mapping) and any(
+            k in total_u for k in ("input_tokens", "inputTokens", "total_tokens")
+        ):
+            tot_key = (
+                "total",
+                compaction_epoch,
+                _to_int(total_u.get("input_tokens") if "input_tokens" in total_u else total_u.get("inputTokens")),
+                _to_int(
+                    total_u.get("cached_input_tokens")
+                    if "cached_input_tokens" in total_u
+                    else total_u.get("cachedInputTokens")
+                ),
+                _to_int(total_u.get("output_tokens") if "output_tokens" in total_u else total_u.get("outputTokens")),
+                _to_int(total_u.get("reasoning_output_tokens")),
+                obs.input_tokens,
+                obs.cached_tokens,
+                obs.output_tokens,
+            )
+            if tot_key in seen_total_keys:
+                continue
+            seen_total_keys.add(tot_key)
+        else:
+            last_key = (
+                "last",
+                compaction_epoch,
+                obs.step_idx,
+                obs.request_id,
+                obs.input_tokens,
+                obs.cached_tokens,
+                obs.output_tokens,
+            )
+            if last_key == prev_last_key:
+                continue
+            prev_last_key = last_key
+
         resolved_model = obs.model or current_model
         if resolved_model != obs.model or compaction_epoch != obs.compaction_epoch:
             obs = UsageObservation(
@@ -563,6 +680,7 @@ def read_codex_rollout_observations(
                 request_id=obs.request_id,
                 model=resolved_model,
                 compaction_epoch=compaction_epoch,
+                model_context_window=obs.model_context_window,
             )
         if obs.request_id:
             dedup.pop(obs.request_id, None)
@@ -571,9 +689,27 @@ def read_codex_rollout_observations(
             anon_seq += 1
             dedup[f"__anon_{anon_seq}"] = obs
         last_usage_epoch = compaction_epoch
+
     if last_usage_epoch < compaction_epoch:
         return []
-    return list(dedup.values())[-max_points:]
+    values = list(dedup.values())
+    return values[-max_points:] if max_points is not None else values
+
+
+def read_codex_rollout_observations(
+    log_path: Path | str,
+    *,
+    max_tail_bytes: int = MAX_GATE_TAIL_BYTES,
+    max_line_bytes: int = MAX_GATE_LINE_BYTES,
+    max_points: int = 8,
+) -> list[UsageObservation]:
+    """Bounded tail-read of Codex rollout / app-server JSONL with compaction resets."""
+    return extract_codex_rollout_observations(
+        Path(log_path),
+        max_tail_bytes=max_tail_bytes,
+        max_line_bytes=max_line_bytes,
+        max_points=max_points,
+    )
 
 
 def read_dsh_session_observations(

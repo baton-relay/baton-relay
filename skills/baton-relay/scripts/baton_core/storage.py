@@ -18,6 +18,7 @@ from typing import Any
 
 from .constants import (
     DRIVER_PRIORITY,
+    HANDOFF_STATUSES,
     MAX_MANIFEST_BYTES,
     STATE_DB_SCHEMA_VERSION,
     VALID_DRIVERS,
@@ -635,6 +636,31 @@ class BatonStore:
             conn.close()
 
     # --- Domain 4: Handoff Effect & Immutable Snapshots ---
+    def get_latest_handoff_record(self, *, workspace_key: str) -> dict[str, Any] | None:
+        """Return the most recently created handoff record within workspace_key."""
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM handoffs WHERE workspace_key = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (workspace_key,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+        finally:
+            conn.close()
+
+    def get_active_in_progress_handoff(self, *, workspace_key: str) -> dict[str, Any] | None:
+        """Return the newest active status='in_progress' handoff within workspace_key."""
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM handoffs WHERE workspace_key = ? AND status = 'in_progress' "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (workspace_key,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+        finally:
+            conn.close()
+
     def save_handoff(
         self,
         *,
@@ -644,8 +670,12 @@ class BatonStore:
         relay_seq: int,
         snapshot_markdown: str,
         manifest: dict[str, Any],
+        status: str = "ready",
+        supersede_handoff_id: str | None = None,
     ) -> dict[str, Any]:
-        """Persist immutable snapshot + manifest exclusively and register status='ready'."""
+        """Persist immutable snapshot + manifest exclusively and register status."""
+        if status not in HANDOFF_STATUSES:
+            raise ValidationError("INVALID_HANDOFF_STATUS", f"Unsupported handoff status: {status!r}")
         snap_bytes = snapshot_markdown.encode("utf-8")
         manifest_bytes = json.dumps(manifest, ensure_ascii=True, indent=2, sort_keys=True).encode("utf-8")
         if len(manifest_bytes) > MAX_MANIFEST_BYTES:
@@ -676,13 +706,14 @@ class BatonStore:
                     handoff_id, workspace_key, chain_id, relay_seq, status,
                     snapshot_rel_path, manifest_rel_path, snapshot_sha256, manifest_sha256,
                     snapshot_bytes, created_at
-                ) VALUES(?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?)
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     handoff_id,
                     workspace_key,
                     chain_id,
                     relay_seq,
+                    status,
                     snap_rel,
                     manifest_rel,
                     snap_sha,
@@ -691,6 +722,15 @@ class BatonStore:
                     now_iso,
                 ),
             )
+            if supersede_handoff_id:
+                conn.execute(
+                    """
+                    UPDATE handoffs
+                    SET status = 'superseded', superseded_by = ?
+                    WHERE handoff_id = ? AND workspace_key = ? AND status = 'in_progress'
+                    """,
+                    (handoff_id, supersede_handoff_id, workspace_key),
+                )
             conn.execute("COMMIT")
         except Exception:
             if conn.in_transaction:
@@ -702,7 +742,10 @@ class BatonStore:
         return {
             "handoff_id": handoff_id,
             "workspace_key": workspace_key,
-            "status": "ready",
+            "chain_id": chain_id,
+            "relay_seq": relay_seq,
+            "status": status,
+            "superseded_handoff_id": supersede_handoff_id,
             "snapshot_sha256": snap_sha,
             "manifest_sha256": manifest_sha,
             "snapshot_bytes": len(snap_bytes),

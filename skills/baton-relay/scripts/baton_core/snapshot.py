@@ -259,11 +259,12 @@ def _write_t2_handoff_signal(
     run_id: str,
     handoff_id: str,
     cost_usd: float = 0.0,
+    terminal_state: str | None = None,
 ) -> tuple[Path, str]:
     target = state_dir.resolve() / "signals" / workspace_key / ".handoff_ready.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     signal_id = f"sig_{secrets.token_hex(8)}"
-    payload = {
+    payload: dict[str, Any] = {
         "schema": SIGNAL_SCHEMA_VERSION,
         "signal_id": signal_id,
         "run_id": run_id,
@@ -273,6 +274,8 @@ def _write_t2_handoff_signal(
         "cancelled": False,
         "created_at": utc_now_iso(),
     }
+    if terminal_state:
+        payload["terminal_state"] = str(terminal_state)
     raw = (json.dumps(payload, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
     tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
@@ -298,6 +301,8 @@ def pack_handoff(
     terminal_state: str | None = None,
     emit_t2_signal: bool = False,
     t2_run_id: str | None = None,
+    chain_id: str | None = None,
+    relay_seq: int | None = None,
 ) -> dict[str, Any]:
     """Pack a verified, immutable <=4096B handoff snapshot into user-local state."""
     if not isinstance(payload, dict) or not payload:
@@ -366,8 +371,22 @@ def pack_handoff(
         fslice = read_focus_slice(worktree_root, focus_spec)
         focus_meta = fslice.metadata_dict()
 
-    chain_id = str(payload.get("chain_id") or f"chain_{secrets.token_hex(6)}")
-    relay_seq = int(payload.get("relay_seq") or 1)
+    explicit_chain_id = str(chain_id if chain_id is not None else (payload.get("chain_id") or "")).strip()
+    raw_relay_seq = relay_seq if relay_seq is not None else payload.get("relay_seq")
+    prev_active = store.get_active_in_progress_handoff(workspace_key=ws_key)
+    supersede_handoff_id: str | None = None
+    if explicit_chain_id:
+        resolved_chain_id = explicit_chain_id
+        resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else 1
+        if prev_active is not None and str(prev_active["chain_id"]) == explicit_chain_id:
+            supersede_handoff_id = str(prev_active["handoff_id"])
+    elif prev_active is not None:
+        resolved_chain_id = str(prev_active["chain_id"])
+        resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else (int(prev_active["relay_seq"]) + 1)
+        supersede_handoff_id = str(prev_active["handoff_id"])
+    else:
+        resolved_chain_id = f"chain_{secrets.token_hex(6)}"
+        resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else 1
     handoff_id = generate_handoff_id()
 
     prov_lines = [
@@ -380,8 +399,8 @@ def pack_handoff(
 
     snapshot_md, render_stats = build_canonical_snapshot(
         handoff_id=handoff_id,
-        chain_id=chain_id,
-        relay_seq=relay_seq,
+        chain_id=resolved_chain_id,
+        relay_seq=resolved_relay_seq,
         goal=goal,
         checkpoint=checkpoint,
         decisions=decisions,
@@ -395,18 +414,25 @@ def pack_handoff(
     if baton_done:
         plan = mark_baton_done(store, ws_key, baton_done, awaiting_review=awaiting_review)
 
+    effective_terminal_state = terminal_state or ("awaiting_review" if awaiting_review else None)
     allow_relay, relay_reason = resolve_auto_relay_allowed(
         plan,
         requested_auto_relay=auto_relay,
-        explicit_terminal_state=terminal_state or ("awaiting_review" if awaiting_review else None),
+        explicit_terminal_state=effective_terminal_state,
     )
+
+    handoff_status = "ready"
+    if effective_terminal_state == "complete":
+        handoff_status = "consumed"
+    elif effective_terminal_state == "cancelled":
+        handoff_status = "cancelled"
 
     manifest = {
         "schema": MANIFEST_SCHEMA_VERSION,
         "handoff_id": handoff_id,
         "workspace_key": ws_key,
-        "chain_id": chain_id,
-        "relay_seq": relay_seq,
+        "chain_id": resolved_chain_id,
+        "relay_seq": resolved_relay_seq,
         "created_at": utc_now_iso(),
         "git_baseline": git_base.to_dict(),
         "artifacts": artifacts_meta,
@@ -415,26 +441,33 @@ def pack_handoff(
         "auto_relay_reason": relay_reason,
         "render_stats": render_stats,
     }
+    if effective_terminal_state:
+        manifest["terminal_state"] = effective_terminal_state
 
     saved = store.save_handoff(
         handoff_id=handoff_id,
         workspace_key=ws_key,
-        chain_id=chain_id,
-        relay_seq=relay_seq,
+        chain_id=resolved_chain_id,
+        relay_seq=resolved_relay_seq,
         snapshot_markdown=snapshot_md,
         manifest=manifest,
+        status=handoff_status,
+        supersede_handoff_id=supersede_handoff_id,
     )
     saved["auto_relay_allowed"] = allow_relay
     saved["auto_relay_reason"] = relay_reason
     saved["git_baseline"] = git_base.to_dict()
     saved["artifacts"] = artifacts_meta
     saved["focus"] = focus_meta
+    if effective_terminal_state:
+        saved["terminal_state"] = effective_terminal_state
     if t2_signal_active:
         sig_path, sig_id = _write_t2_handoff_signal(
             store.state_dir,
             ws_key,
             run_id=resolved_t2_run_id,
             handoff_id=handoff_id,
+            terminal_state=effective_terminal_state,
         )
         saved["t2_signal_path"] = str(sig_path)
         saved["t2_signal_id"] = sig_id

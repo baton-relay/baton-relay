@@ -86,6 +86,9 @@ class RunnerOutcome:
     gate_action: str = "unknown"
     lease_lost: bool = False
     observations_count: int = 0
+    billing_input_tokens: int | None = None
+    billing_cached_input_tokens: int | None = None
+    billing_output_tokens: int | None = None
 
 
 def resolve_baton_entrypoint(baton_path: Path | str | None = None) -> Path:
@@ -292,11 +295,12 @@ def write_handoff_ready_signal(
     signal_id: str | None = None,
     cost_usd: float = 0.0,
     cancelled: bool = False,
+    terminal_state: str | None = None,
 ) -> Path:
     """Atomically persist .handoff_ready.json inside user-local state_dir."""
     target = signal_file_path(state_dir, workspace_key)
     target.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
+    payload: dict[str, Any] = {
         "schema": "baton-signal/v1",
         "signal_id": signal_id or f"sig_{secrets.token_hex(8)}",
         "run_id": run_id,
@@ -306,6 +310,8 @@ def write_handoff_ready_signal(
         "cancelled": bool(cancelled),
         "created_at": utc_now_iso(),
     }
+    if terminal_state:
+        payload["terminal_state"] = str(terminal_state)
     raw = (json.dumps(payload, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
     tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
@@ -435,17 +441,122 @@ def _terminate_process_tree(proc: subprocess.Popen[bytes]) -> None:
         pass
 
 
+def _tail_text(text: str | None, *, max_chars: int = 2000) -> str:
+    if not text:
+        return ""
+    return text if len(text) <= max_chars else text[-max_chars:]
+
+
+def _latest_handoff_compat(store: BatonStore, workspace_key: str) -> dict[str, Any] | None:
+    fn = getattr(store, "get_latest_handoff_record", None)
+    if callable(fn):
+        return fn(workspace_key=workspace_key)
+    conn = store._connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM handoffs WHERE workspace_key = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (workspace_key,),
+        ).fetchone()
+        return dict(row) if row is not None else None
+    finally:
+        conn.close()
+
+
+def _resolve_codex_sessions_dir(runner: str, codex_sessions_dir: Path | None) -> Path | None:
+    if codex_sessions_dir is not None:
+        return codex_sessions_dir.expanduser()
+    if runner == "codex":
+        codex_home = os.environ.get("CODEX_HOME", "").strip()
+        if codex_home:
+            return Path(codex_home).expanduser() / "sessions"
+        default_dir = Path.home() / ".codex" / "sessions"
+        if default_dir.is_dir():
+            return default_dir
+    return None
+
+
+def _find_codex_rollout_path(
+    sessions_dir: Path | None,
+    *,
+    thread_id: str | None,
+    min_mtime: float,
+) -> Path | None:
+    if sessions_dir is None or not sessions_dir.is_dir():
+        return None
+    if thread_id:
+        cands = [p for p in sessions_dir.rglob(f"*{thread_id}.jsonl") if p.is_file()]
+        if cands:
+            cands.sort(key=lambda p: (p.name.startswith("rollout-"), p.stat().st_mtime), reverse=True)
+            return cands[0]
+    recent: list[tuple[float, Path]] = []
+    threshold = min_mtime - 0.25
+    for p in sessions_dir.rglob("rollout-*.jsonl"):
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        if p.is_file() and st.st_mtime >= threshold:
+            recent.append((st.st_mtime, p))
+    if recent:
+        recent.sort(key=lambda item: item[0], reverse=True)
+        return recent[0][1]
+    return None
+
+
+def _extract_codex_billing_compat(obj: dict[str, Any]) -> dict[str, int] | None:
+    fn = getattr(_cg_mod, "extract_codex_billing_from_event", None)
+    if callable(fn):
+        return fn(obj)
+    if str(obj.get("type") or "").strip() == "turn.completed" and isinstance(obj.get("usage"), dict):
+        u = obj["usage"]
+        inp = u.get("input_tokens") if "input_tokens" in u else u.get("inputTokens")
+        if isinstance(inp, (int, float)) and not isinstance(inp, bool) and int(inp) >= 0:
+            cached = u.get("cached_input_tokens") if "cached_input_tokens" in u else u.get("cachedInputTokens")
+            out = u.get("output_tokens") if "output_tokens" in u else u.get("outputTokens")
+            return {
+                "billing_input_tokens": int(inp),
+                "billing_cached_input_tokens": int(cached or 0) if not isinstance(cached, bool) else 0,
+                "billing_output_tokens": int(out or 0) if not isinstance(out, bool) else 0,
+            }
+    return None
+
+
+def _extract_codex_rollout_obs_compat(rollout_path: Path) -> tuple[list[UsageObservation], dict[str, int] | None]:
+    obs_fn = getattr(_cg_mod, "extract_codex_rollout_observations", None)
+    bill_fn = getattr(_cg_mod, "extract_codex_rollout_billing", None)
+    if callable(obs_fn):
+        obs_list = list(obs_fn(rollout_path))
+        billing = bill_fn(rollout_path) if callable(bill_fn) else None
+        return obs_list, billing
+    t1 = _get_t1_hooks()
+    read_fn = getattr(_cg_mod, "read_codex_rollout_observations", None) or (
+        getattr(t1, "read_codex_rollout_observations", None) if t1 is not None else None
+    )
+    obs_list = list(read_fn(rollout_path)) if callable(read_fn) else []
+    return obs_list, None
+
+
 class _UsageStreamMonitor:
     """Incrementally collect Codex/dsh usage observations during a streaming hop."""
 
-    def __init__(self, runner: str, usage_log_path: Path | None, dsh_sessions_dir: Path | None) -> None:
+    def __init__(
+        self,
+        runner: str,
+        usage_log_path: Path | None,
+        dsh_sessions_dir: Path | None,
+        codex_sessions_dir: Path | None = None,
+        hop_wall_started_at: float | None = None,
+    ) -> None:
         self.runner = runner
         self.usage_log_path = usage_log_path
         self.dsh_sessions_dir = dsh_sessions_dir
+        self.codex_sessions_dir = codex_sessions_dir
+        self.hop_wall_started_at = hop_wall_started_at if hop_wall_started_at is not None else time.time()
         self._active_log: Path | None = usage_log_path
         self._log_offset = 0
         self._observations: list[UsageObservation] = []
         self._seen_req: set[str] = set()
+        self.codex_thread_id: str | None = None
         self.peak_context_tokens: int | None = None
         self.last_context_tokens: int | None = None
         self.uncached_input_tokens: int | None = None
@@ -453,6 +564,29 @@ class _UsageStreamMonitor:
         self.cache_write_tokens: int | None = None
         self.cache_semantics: str = "unknown"
         self.gate_action: str = "unknown"
+        self.billing_input_tokens: int | None = None
+        self.billing_cached_input_tokens: int | None = None
+        self.billing_output_tokens: int | None = None
+
+    def _apply_obs_metrics(self, obs: UsageObservation) -> None:
+        eff = obs.effective_context_tokens()
+        if eff is None:
+            return
+        if self.peak_context_tokens is None or eff > self.peak_context_tokens:
+            self.peak_context_tokens = eff
+        self.last_context_tokens = eff
+        self.cache_semantics = obs.cache_semantics
+        if obs.cache_semantics in ("included_in_input", "inclusive"):
+            cached = int(obs.cached_tokens or 0)
+            self.cache_read_tokens = cached
+            self.cache_write_tokens = int(obs.cache_creation_tokens or 0)
+            self.uncached_input_tokens = max(0, int(obs.input_tokens or 0) - cached)
+        elif obs.cache_semantics in ("excluded_from_input", "exclusive"):
+            self.cache_read_tokens = int(obs.cached_tokens or 0)
+            self.cache_write_tokens = int(obs.cache_creation_tokens or 0)
+            self.uncached_input_tokens = int(obs.input_tokens or 0)
+        ev = evaluate_context_gate(self._observations[-8:])
+        self.gate_action = ev.action
 
     def _record_obs(self, obs: UsageObservation) -> None:
         eff = obs.effective_context_tokens()
@@ -463,21 +597,7 @@ class _UsageStreamMonitor:
                 return
             self._seen_req.add(obs.request_id)
         self._observations.append(obs)
-        if self.peak_context_tokens is None or eff > self.peak_context_tokens:
-            self.peak_context_tokens = eff
-        self.last_context_tokens = eff
-        self.cache_semantics = obs.cache_semantics
-        if obs.cache_semantics in ("included_in_input", "inclusive"):
-            cached = int(obs.cached_tokens or 0)
-            self.cache_read_tokens = cached
-            self.cache_write_tokens = 0
-            self.uncached_input_tokens = max(0, int(obs.input_tokens or 0) - cached)
-        elif obs.cache_semantics in ("excluded_from_input", "exclusive"):
-            self.cache_read_tokens = int(obs.cached_tokens or 0)
-            self.cache_write_tokens = int(obs.cache_creation_tokens or 0)
-            self.uncached_input_tokens = int(obs.input_tokens or 0)
-        ev = evaluate_context_gate(self._observations[-8:])
-        self.gate_action = ev.action
+        self._apply_obs_metrics(obs)
 
     def feed_line(self, line: str) -> None:
         raw = line.strip()
@@ -487,10 +607,47 @@ class _UsageStreamMonitor:
             obj = json.loads(raw)
         except json.JSONDecodeError:
             return
-        if isinstance(obj, dict):
-            obs = _extract_stream_obs(self.runner, obj)
-            if obs is not None:
-                self._record_obs(obs)
+        if not isinstance(obj, dict):
+            return
+        if obj.get("type") == "thread.started" and isinstance(obj.get("thread_id"), str):
+            tid = obj["thread_id"].strip()
+            if tid:
+                self.codex_thread_id = tid
+        billing = _extract_codex_billing_compat(obj)
+        if billing is not None:
+            self.billing_input_tokens = billing["billing_input_tokens"]
+            self.billing_cached_input_tokens = billing["billing_cached_input_tokens"]
+            self.billing_output_tokens = billing["billing_output_tokens"]
+        obs = _extract_stream_obs(self.runner, obj)
+        if obs is not None:
+            self._record_obs(obs)
+
+    def finalize_codex_rollout(self) -> None:
+        if self.runner != "codex" and self.codex_sessions_dir is None:
+            return
+        rollout_path = _find_codex_rollout_path(
+            self.codex_sessions_dir,
+            thread_id=self.codex_thread_id,
+            min_mtime=self.hop_wall_started_at,
+        )
+        if rollout_path is None:
+            return
+        rollout_obs, rollout_billing = _extract_codex_rollout_obs_compat(rollout_path)
+        if rollout_obs:
+            self._observations = []
+            self._seen_req.clear()
+            self.peak_context_tokens = None
+            self.last_context_tokens = None
+            for obs in rollout_obs:
+                if obs.effective_context_tokens() is not None:
+                    self._observations.append(obs)
+            if self._observations:
+                for obs in self._observations:
+                    self._apply_obs_metrics(obs)
+        if self.billing_input_tokens is None and rollout_billing is not None:
+            self.billing_input_tokens = rollout_billing["billing_input_tokens"]
+            self.billing_cached_input_tokens = rollout_billing["billing_cached_input_tokens"]
+            self.billing_output_tokens = rollout_billing["billing_output_tokens"]
 
     def poll_log(self) -> None:
         if self._active_log is None and self.dsh_sessions_dir is not None and self.dsh_sessions_dir.is_dir():
@@ -529,6 +686,8 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
         str(ctx.get("runner") or ""),
         ctx.get("usage_log_path"),
         ctx.get("dsh_sessions_dir"),
+        codex_sessions_dir=ctx.get("codex_sessions_dir"),
+        hop_wall_started_at=ctx.get("hop_wall_started_at"),
     )
     lease_lost_event: threading.Event | None = ctx.get("_lease_lost_event")
     reg_proc = ctx.get("_register_proc")
@@ -617,6 +776,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
         for ln in stdout_lines[parsed_idx:]:
             monitor.feed_line(ln)
     monitor.poll_log()
+    monitor.finalize_codex_rollout()
 
     if lease_lost_event is not None and lease_lost_event.is_set():
         lease_lost = True
@@ -634,6 +794,9 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
         gate_action=monitor.gate_action,
         lease_lost=lease_lost,
         observations_count=len(monitor._observations),
+        billing_input_tokens=monitor.billing_input_tokens,
+        billing_cached_input_tokens=monitor.billing_cached_input_tokens,
+        billing_output_tokens=monitor.billing_output_tokens,
     )
 
 
@@ -662,8 +825,64 @@ def _coerce_outcome(raw: Any) -> RunnerOutcome:
             gate_action=str(raw.get("gate_action", "unknown")),
             lease_lost=bool(raw.get("lease_lost", False)),
             observations_count=int(raw.get("observations_count", 0)),
+            billing_input_tokens=raw.get("billing_input_tokens"),
+            billing_cached_input_tokens=raw.get("billing_cached_input_tokens"),
+            billing_output_tokens=raw.get("billing_output_tokens"),
         )
     raise ValidationError("INVALID_RUNNER_OUTCOME", "Runner executor returned unsupported outcome type.")
+
+
+def _enrich_codex_outcome(
+    outcome: RunnerOutcome,
+    *,
+    runner: str,
+    codex_sessions_dir: Path | None,
+    hop_wall_started_at: float,
+) -> RunnerOutcome:
+    if runner != "codex" and codex_sessions_dir is None:
+        return outcome
+    if outcome.observations_count > 0 and outcome.billing_input_tokens is not None:
+        return outcome
+    monitor = _UsageStreamMonitor(
+        runner,
+        None,
+        None,
+        codex_sessions_dir=codex_sessions_dir,
+        hop_wall_started_at=hop_wall_started_at,
+    )
+    for ln in (outcome.stdout or "").splitlines():
+        monitor.feed_line(ln)
+    monitor.finalize_codex_rollout()
+    use_obs = outcome.observations_count == 0 and len(monitor._observations) > 0
+    return RunnerOutcome(
+        returncode=outcome.returncode,
+        cost_usd=outcome.cost_usd,
+        cancelled=outcome.cancelled,
+        stdout=outcome.stdout,
+        stderr=outcome.stderr,
+        peak_context_tokens=monitor.peak_context_tokens if use_obs else outcome.peak_context_tokens,
+        last_context_tokens=monitor.last_context_tokens if use_obs else outcome.last_context_tokens,
+        uncached_input_tokens=monitor.uncached_input_tokens if use_obs else outcome.uncached_input_tokens,
+        cache_read_tokens=monitor.cache_read_tokens if use_obs else outcome.cache_read_tokens,
+        cache_write_tokens=monitor.cache_write_tokens if use_obs else outcome.cache_write_tokens,
+        cache_semantics=monitor.cache_semantics if use_obs else outcome.cache_semantics,
+        gate_action=monitor.gate_action if use_obs else outcome.gate_action,
+        lease_lost=outcome.lease_lost,
+        observations_count=len(monitor._observations) if use_obs else outcome.observations_count,
+        billing_input_tokens=(
+            outcome.billing_input_tokens if outcome.billing_input_tokens is not None else monitor.billing_input_tokens
+        ),
+        billing_cached_input_tokens=(
+            outcome.billing_cached_input_tokens
+            if outcome.billing_cached_input_tokens is not None
+            else monitor.billing_cached_input_tokens
+        ),
+        billing_output_tokens=(
+            outcome.billing_output_tokens
+            if outcome.billing_output_tokens is not None
+            else monitor.billing_output_tokens
+        ),
+    )
 
 
 def run_t2_loop(
@@ -687,6 +906,7 @@ def run_t2_loop(
     inject_bootstrap_prompt: bool = False,
     usage_log_path: Path | None = None,
     dsh_sessions_dir: Path | None = None,
+    codex_sessions_dir: Path | None = None,
     dry_run: bool = False,
     runner_executor: Callable[[list[str], Path, dict[str, Any]], Any] | None = None,
     clock: Callable[[], float] = time.time,
@@ -776,6 +996,7 @@ def run_t2_loop(
         }
 
     executor = runner_executor or _default_executor
+    effective_codex_sessions_dir = _resolve_codex_sessions_dir(runner, codex_sessions_dir)
     seen_signal_ids: set[str] = set()
     iterations: list[dict[str, Any]] = []
     total_cost_usd = 0.0
@@ -787,6 +1008,9 @@ def run_t2_loop(
 
     while True:
         hop = len(iterations) + 1
+        pre_hop_latest = _latest_handoff_compat(store, ws_key)
+        pre_hop_latest_id = str(pre_hop_latest["handoff_id"]) if pre_hop_latest is not None else None
+        hop_wall_started_at = time.time()
         cmd, stdin_text = prepare_runner_invocation(
             runner,
             resolved_wt,
@@ -823,6 +1047,8 @@ def run_t2_loop(
             "stdin_text": stdin_text,
             "usage_log_path": usage_log_path,
             "dsh_sessions_dir": dsh_sessions_dir,
+            "codex_sessions_dir": effective_codex_sessions_dir,
+            "hop_wall_started_at": hop_wall_started_at,
             "_lease_lost_event": lease_lost_event,
             "_register_proc": _register_proc,
         }
@@ -871,6 +1097,13 @@ def run_t2_loop(
                 stop_hb.set()
                 if hb_thread is not None:
                     hb_thread.join(timeout=2.0)
+
+            outcome = _enrich_codex_outcome(
+                outcome,
+                runner=runner,
+                codex_sessions_dir=effective_codex_sessions_dir,
+                hop_wall_started_at=hop_wall_started_at,
+            )
 
             with hb_lock:
                 lost_exc = lease_box["lost_error"]
@@ -927,6 +1160,10 @@ def run_t2_loop(
                     "cache_semantics": outcome.cache_semantics,
                     "gate_action": outcome.gate_action,
                     "observations_count": outcome.observations_count,
+                    "billing_input_tokens": outcome.billing_input_tokens,
+                    "billing_cached_input_tokens": outcome.billing_cached_input_tokens,
+                    "billing_output_tokens": outcome.billing_output_tokens,
+                    "stderr_tail": _tail_text(outcome.stderr, max_chars=2000),
                 }
             )
             stop_reason = "lease_lost"
@@ -965,6 +1202,10 @@ def run_t2_loop(
                 "cache_semantics": outcome.cache_semantics,
                 "gate_action": outcome.gate_action,
                 "observations_count": outcome.observations_count,
+                "billing_input_tokens": outcome.billing_input_tokens,
+                "billing_cached_input_tokens": outcome.billing_cached_input_tokens,
+                "billing_output_tokens": outcome.billing_output_tokens,
+                "stderr_tail": _tail_text(outcome.stderr, max_chars=2000),
             }
         )
 
@@ -976,7 +1217,31 @@ def run_t2_loop(
             stop_reason = "non_zero_exit"
             break
 
-        # Guard 2: Unique .handoff_ready.json signal must exist in state_dir and validate
+        # Guard 2: Check for terminal closeout in store if no fresh signal was emitted
+        sig_id_candidate = str(sig_data.get("signal_id") or "").strip() if sig_data is not None else ""
+        sig_missing_or_stale = (not sig_path.is_file()) or (bool(sig_id_candidate) and sig_id_candidate in seen_signal_ids)
+        if sig_missing_or_stale:
+            post_hop_latest = _latest_handoff_compat(store, ws_key)
+            if post_hop_latest is not None and str(post_hop_latest["handoff_id"]) != pre_hop_latest_id:
+                try:
+                    _, latest_manifest = store.load_verified_payload(post_hop_latest)
+                except BatonError:
+                    latest_manifest = None
+                if isinstance(latest_manifest, dict):
+                    reason = str(latest_manifest.get("auto_relay_reason") or "")
+                    if latest_manifest.get("auto_relay_allowed") is False and reason.startswith("terminal_override:"):
+                        term_state = reason.split(":", 1)[1].strip()
+                        if re.match(r"^[A-Za-z0-9_.-]{1,32}$", term_state):
+                            iterations[-1]["handoff_id"] = str(post_hop_latest["handoff_id"])
+                            if sig_path.is_file():
+                                try:
+                                    sig_path.unlink(missing_ok=True)
+                                except OSError:
+                                    pass
+                            stop_reason = f"terminal_{term_state}"
+                            break
+
+        # Guard 2b: Unique .handoff_ready.json signal must exist in state_dir and validate
         if not sig_path.is_file():
             stop_reason = "missing_signal"
             break
@@ -1000,12 +1265,29 @@ def run_t2_loop(
             stop_reason = "invalid_signal"
             break
 
-        # Guard 3: Verify handoff exists in 'ready' state and allows auto_relay
+        # Guard 3: Verify handoff exists in 'ready' (or verified terminal) state and allows auto_relay
         try:
             record = store.resolve_handoff_record(workspace_key=ws_key, handoff_id=next_hid)
             _, manifest = store.load_verified_payload(record)
         except BatonError:
             stop_reason = "handoff_not_ready"
+            break
+
+        sig_term = str(sig_data.get("terminal_state") or "").strip()
+        manifest_reason = str(manifest.get("auto_relay_reason") or "")
+        manifest_term = (
+            manifest_reason.split(":", 1)[1].strip()
+            if manifest_reason.startswith("terminal_override:")
+            else ""
+        )
+        term_state = manifest_term or (sig_term if manifest.get("auto_relay_allowed") is False else "")
+        if manifest.get("auto_relay_allowed") is False and term_state and re.match(r"^[A-Za-z0-9_.-]{1,32}$", term_state):
+            iterations[-1]["handoff_id"] = next_hid
+            try:
+                sig_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            stop_reason = f"terminal_{term_state}"
             break
 
         if str(record.get("status")) != "ready":
@@ -1024,6 +1306,10 @@ def run_t2_loop(
             break
 
         seen_signal_ids.add(signal_id)
+        try:
+            sig_path.unlink(missing_ok=True)
+        except OSError:
+            pass
         if cooldown_seconds > 0.0:
             elapsed = max(0.0, float(clock()) - hop_finished_at)
             if elapsed < cooldown_seconds:
@@ -1041,8 +1327,9 @@ def run_t2_loop(
 
     peak_tokens = [it["peak_context_tokens"] for it in iterations if it.get("peak_context_tokens") is not None]
     last_tokens = [it["last_context_tokens"] for it in iterations if it.get("last_context_tokens") is not None]
+    is_clean_stop = stop_reason in clean_stop_reasons or stop_reason.startswith("terminal_")
     return {
-        "ok": stop_reason in clean_stop_reasons,
+        "ok": is_clean_stop,
         "dry_run": False,
         "run_id": active_run_id,
         "workspace_key": ws_key,
@@ -1055,7 +1342,7 @@ def run_t2_loop(
         "last_context_tokens": last_tokens[-1] if last_tokens else None,
         "lease_lost_error": lease_lost_error,
         "stop_reason": stop_reason,
-        "refused_restart": stop_reason not in clean_stop_reasons,
+        "refused_restart": not is_clean_stop,
     }
 
 
@@ -1088,6 +1375,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--inject-bootstrap-prompt", action="store_true")
     parser.add_argument("--usage-log", type=Path, default=None, help="Optional JSONL telemetry log to tail")
     parser.add_argument("--dsh-sessions-dir", type=Path, default=None, help="Optional .dsh/sessions directory")
+    parser.add_argument("--codex-sessions-dir", type=Path, default=None, help="Optional CODEX_HOME/sessions directory")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
@@ -1113,6 +1401,7 @@ def main(argv: list[str] | None = None) -> int:
             inject_bootstrap_prompt=bool(args.inject_bootstrap_prompt),
             usage_log_path=args.usage_log,
             dsh_sessions_dir=args.dsh_sessions_dir,
+            codex_sessions_dir=args.codex_sessions_dir,
             dry_run=bool(args.dry_run),
         )
         sys.stdout.write(json.dumps(res, ensure_ascii=True, indent=2) + "\n")

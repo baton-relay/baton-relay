@@ -158,7 +158,8 @@ class P1AdapterFixesTests(unittest.TestCase):
                         "from pathlib import Path",
                         "prompt = sys.stdin.read()",
                         "assert len(prompt) > 35000, len(prompt)",
-                        "print(json.dumps({'type': 'turn.completed', 'usage': {'input_tokens': 82000, 'cached_input_tokens': 60000, 'output_tokens': 300}}), flush=True)",
+                        "print(json.dumps({'type': 'event_msg', 'payload': {'type': 'token_count', 'info': {'last_token_usage': {'input_tokens': 102000, 'cached_input_tokens': 60000, 'output_tokens': 300}}}}), flush=True)",
+                        "print(json.dumps({'type': 'turn.completed', 'usage': {'input_tokens': 358321, 'cached_input_tokens': 320000, 'output_tokens': 1450}}), flush=True)",
                         "sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2])",
                         "from adapters.universal.t2_loop import write_handoff_ready_signal",
                         "from baton_core.snapshot import pack_handoff",
@@ -184,9 +185,13 @@ class P1AdapterFixesTests(unittest.TestCase):
                 cooldown_seconds=0.0,
             )
             self.assertTrue(res["ok"], res)
-            self.assertEqual(res["peak_context_tokens"], 82000)
-            self.assertEqual(res["iterations"][0]["uncached_input_tokens"], 22000)
+            self.assertEqual(res["peak_context_tokens"], 102000)
+            self.assertEqual(res["iterations"][0]["uncached_input_tokens"], 42000)
             self.assertEqual(res["iterations"][0]["cache_read_tokens"], 60000)
+            self.assertEqual(res["iterations"][0]["billing_input_tokens"], 358321)
+            self.assertEqual(res["iterations"][0]["billing_cached_input_tokens"], 320000)
+            self.assertEqual(res["iterations"][0]["billing_output_tokens"], 1450)
+            self.assertEqual(res["iterations"][0]["gate_action"], "soft_handoff")
             self.assertTrue(res["iterations"][0]["stdin_used"])
 
     def test_b3_heartbeat_renewal_and_lease_lost_abort(self) -> None:

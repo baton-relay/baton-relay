@@ -111,9 +111,11 @@ def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservatio
     if raw_scope == "cumulative":
         return None
 
-    # Locate single-turn usage mapping from app-server, rollout, or turn.completed
+    # Locate single-turn usage mapping from app-server, rollout, or cumulative turn.completed
     usage: Mapping[str, Any] | None = None
     source = "codex_usage"
+    usage_scope = "single_turn"
+    confidence = "context_estimated" if event.get("estimated") else "context_exact"
     params = event.get("params") if isinstance(event.get("params"), Mapping) else {}
     tok_usage = (
         params.get("tokenUsage")
@@ -157,7 +159,12 @@ def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservatio
         source = "codex_rollout"
     elif isinstance(event.get("usage"), Mapping):
         usage = event["usage"]
-        source = "codex_turn_completed" if event.get("type") == "turn.completed" else "codex_usage"
+        if event.get("type") == "turn.completed":
+            source = "codex_exec_billing"
+            usage_scope = "cumulative"
+            confidence = "billing_cumulative"
+        else:
+            source = "codex_usage"
     elif any(k in event for k in ("input_tokens", "inputTokens")):
         usage = event
 
@@ -193,8 +200,8 @@ def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservatio
         cached_tokens=cached if cached is not None else 0,
         output_tokens=out,
         cache_semantics="included_in_input",
-        usage_scope="single_turn",
-        confidence="context_estimated" if event.get("estimated") else "context_exact",
+        usage_scope=usage_scope,
+        confidence=confidence,
         source=str(event.get("source") or source),
         step_idx=step_idx,
         parent_conversation_id=parent_id,
@@ -428,6 +435,21 @@ def _extract_observation(host: str, event: Mapping[str, Any]) -> tuple[UsageObse
             if char_count is not None and char_count >= 0:
                 norm["advisory_read_bytes"] = char_count
             return obs, norm
+        if obs is not None and (obs.confidence == "billing_cumulative" or obs.usage_scope == "cumulative"):
+            billing_norm: dict[str, Any] = {
+                "value": None,
+                "unit": "unknown",
+                "source": obs.source,
+                "confidence": obs.confidence,
+                "cache_semantics": "included_in_input",
+                "usage_scope": "cumulative",
+                "billing_input_tokens": obs.input_tokens,
+                "billing_cached_input_tokens": int(obs.cached_tokens or 0),
+                "billing_output_tokens": int(obs.output_tokens or 0),
+            }
+            if char_count is not None and char_count >= 0:
+                billing_norm["advisory_read_bytes"] = char_count
+            return None, billing_norm
         raw_scope = str(event.get("usage_scope") or "").strip()
         has_total_only = (
             (

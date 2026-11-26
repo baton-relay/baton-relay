@@ -130,9 +130,15 @@ class P1CoreFixesTests(unittest.TestCase):
         # Codex cumulative-only event must never be treated as single-turn occupancy
         cum_only = {"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 500_000}}}}
         self.assertIsNone(extract_codex_usage_observation(cum_only))
-        self.assertIsNotNone(
-            extract_codex_usage_observation({"type": "turn.completed", "usage": {"input_tokens": 42_000, "cached_input_tokens": 30_000}})
+        turn_obs = extract_codex_usage_observation(
+            {"type": "turn.completed", "usage": {"input_tokens": 358_321, "cached_input_tokens": 320_000, "output_tokens": 1_450}}
         )
+        self.assertIsNotNone(turn_obs)
+        assert turn_obs is not None
+        self.assertEqual(turn_obs.usage_scope, "cumulative")
+        self.assertEqual(turn_obs.confidence, "billing_cumulative")
+        self.assertIsNone(turn_obs.effective_context_tokens())
+        self.assertEqual(evaluate_context_gate([turn_obs]).action, "unknown")
 
         # dsh camelCase variants (data.usage, usage, tokenUsage, message.usage, top-level): exclusive sum
         dsh_variants = [

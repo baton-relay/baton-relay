@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .constants import EXIT_ERROR, EXIT_OK, VERSION
+from .constants import EXIT_ERROR, EXIT_OK, TERMINAL_BATON_STATES, VERSION
 from .context_gate import UsageObservation, evaluate_context_gate, read_tail_jsonl_observations
 from .demo import run_offline_demo
 from .errors import BatonError, ValidationError
@@ -83,9 +83,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--auto-relay", action="store_true")
     p_pack.add_argument("--baton-done", default=None)
     p_pack.add_argument("--awaiting-review", action="store_true")
-    p_pack.add_argument("--terminal-state", default=None, choices=["complete", "awaiting_review", "cancelled"])
+    p_pack.add_argument("--terminal-state", default=None, choices=sorted(TERMINAL_BATON_STATES))
     p_pack.add_argument("--emit-t2-signal", action="store_true")
     p_pack.add_argument("--t2-run-id", default=None)
+    p_pack.add_argument("--chain-id", default=None)
+    p_pack.add_argument("--relay-seq", type=int, default=None)
 
     p_resume = sub.add_parser("resume", help="Verify digests/Git baseline and atomically claim handoff")
     p_resume.add_argument("--id", dest="handoff_id", default=None, help="Explicit handoff ID")
@@ -197,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
                 terminal_state=args.terminal_state,
                 emit_t2_signal=bool(args.emit_t2_signal),
                 t2_run_id=args.t2_run_id,
+                chain_id=args.chain_id,
+                relay_seq=args.relay_seq,
             )
             _emit({"ok": True, **res}, as_json=True)
             return EXIT_OK

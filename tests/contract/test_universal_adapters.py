@@ -644,7 +644,7 @@ class T2LoopContractTests(unittest.TestCase):
             )
             self.assertTrue(rev_res["ok"])
             self.assertFalse(rev_res["refused_restart"])
-            self.assertEqual(rev_res["stop_reason"], "auto_relay_disallowed")
+            self.assertEqual(rev_res["stop_reason"], "terminal_awaiting_review")
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -708,7 +708,7 @@ class T2LoopContractTests(unittest.TestCase):
             self.assertTrue(res["refused_restart"])
             self.assertEqual(res["stop_reason"], "missing_signal")
 
-        # 2) Duplicate signal (stale signal_id left on disk) and already-claimed handoff_id
+        # 2) Duplicate signal (replayed seen signal_id) and already-claimed handoff_id
         for fresh_sig_id, expected_reason in ((False, "duplicate_signal"), (True, "handoff_not_ready")):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -740,15 +740,15 @@ class T2LoopContractTests(unittest.TestCase):
                             signal_id="sig_fixed_1",
                         )
                     else:
+                        self.assertFalse(Path(ctx["signal_path"]).exists())
                         resume_handoff(store, target_wt, handoff_id=ctx["handoff_id"])
-                        if fresh_sig_id:
-                            write_handoff_ready_signal(
-                                store.state_dir,
-                                ctx["workspace_key"],
-                                run_id=ctx["run_id"],
-                                handoff_id=held_hid[0],
-                                signal_id="sig_fixed_2",
-                            )
+                        write_handoff_ready_signal(
+                            store.state_dir,
+                            ctx["workspace_key"],
+                            run_id=ctx["run_id"],
+                            handoff_id=held_hid[0],
+                            signal_id="sig_fixed_2" if fresh_sig_id else "sig_fixed_1",
+                        )
                     return RunnerOutcome(returncode=0, cost_usd=0.05)
 
                 dup_res = run_t2_loop(
