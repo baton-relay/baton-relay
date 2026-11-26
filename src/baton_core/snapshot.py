@@ -1,0 +1,487 @@
+# Copyright 2026 Baton Relay Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Canonical six-section English snapshot contract, pack, verify, and atomic resume."""
+
+from __future__ import annotations
+
+import secrets
+from pathlib import Path
+from typing import Any
+
+from .constants import (
+    CANONICAL_SECTIONS,
+    MANIFEST_SCHEMA_VERSION,
+    MAX_ARTIFACTS,
+    MAX_DECISIONS,
+    MAX_FIELD_BYTES,
+    MAX_NEXT_ACTION_BYTES,
+    MAX_NEXT_ACTIONS,
+    MAX_OPEN_ISSUES,
+    MAX_SNAPSHOT_BYTES,
+    SCHEMA_VERSION,
+)
+from .errors import DriftError, ValidationError
+from .fence import fence_untrusted_data, sanitize_untrusted_text, truncate_utf8_bytes
+from .focus import hash_worktree_file, read_focus_slice, verify_focus_slice
+from .git_baseline import GitBaseline, capture_git_baseline, compare_git_baselines
+from .plan import (
+    load_plan,
+    mark_baton_done,
+    mark_next_baton_in_progress,
+    resolve_auto_relay_allowed,
+)
+from .storage import BatonStore, generate_handoff_id, utc_now_iso
+
+_PLACEHOLDER_STRINGS = frozenset(
+    {
+        "",
+        "-",
+        "...",
+        "tbd",
+        "todo",
+        "none",
+        "n/a",
+        "na",
+        "placeholder",
+        "continue",
+        "continue task",
+        "continue previous task",
+        "resume work",
+    }
+)
+
+
+def _is_substantive(text: str) -> bool:
+    cleaned = sanitize_untrusted_text(text, single_line=True)
+    if len(cleaned) < 4:
+        return False
+    return cleaned.lower().strip(" .!?:;-_") not in _PLACEHOLDER_STRINGS
+
+
+def _normalize_list(
+    raw: Any,
+    *,
+    max_items: int,
+    max_item_bytes: int,
+    field_name: str,
+) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValidationError("SCHEMA_ERROR", f"Field {field_name!r} must be a list of strings.")
+    items: list[str] = []
+    for entry in raw:
+        if not isinstance(entry, str):
+            raise ValidationError("SCHEMA_ERROR", f"Entries in {field_name!r} must be strings.")
+        cleaned = sanitize_untrusted_text(entry, single_line=True)
+        if not cleaned:
+            continue
+        trimmed, _ = truncate_utf8_bytes(cleaned, max_item_bytes)
+        if trimmed:
+            items.append(trimmed)
+        if len(items) >= max_items:
+            break
+    return items
+
+
+def _render_snapshot_markdown(
+    *,
+    handoff_id: str,
+    chain_id: str,
+    relay_seq: int,
+    goal: str,
+    checkpoint: str,
+    decisions: list[str],
+    artifacts: list[dict[str, Any]],
+    open_issues: list[str],
+    next_actions: list[str],
+    provenance_lines: list[str],
+) -> str:
+    """Render canonical six-section English snapshot in deterministic order."""
+    lines: list[str] = [
+        f"# Baton Handoff Snapshot ({handoff_id})",
+        "",
+        f"## 1. {CANONICAL_SECTIONS[0]}",
+        f"- Goal: {goal}",
+        f"- Checkpoint: {checkpoint}",
+        "",
+        f"## 2. {CANONICAL_SECTIONS[1]}",
+    ]
+    if decisions:
+        lines.extend(f"- {item}" for item in decisions)
+    else:
+        lines.append("- None recorded.")
+
+    lines.extend(["", f"## 3. {CANONICAL_SECTIONS[2]}"])
+    if artifacts:
+        for art in artifacts:
+            # Never truncate SHA-256 digests in snapshots
+            lines.append(f"- `{art['rel_path']}` | {art['bytes']} B | sha256:{art['sha256']}")
+    else:
+        lines.append("- None tracked.")
+
+    lines.extend(["", f"## 4. {CANONICAL_SECTIONS[3]}"])
+    if open_issues:
+        lines.extend(f"- {item}" for item in open_issues)
+    else:
+        lines.append("- None open.")
+
+    lines.extend(["", f"## 5. {CANONICAL_SECTIONS[4]}"])
+    for idx, act in enumerate(next_actions, start=1):
+        lines.append(f"{idx}. {act}")
+
+    lines.extend(["", f"## 6. {CANONICAL_SECTIONS[5]}"])
+    lines.append(f"- schema: {SCHEMA_VERSION} | chain_id: {chain_id} | relay_seq: {relay_seq}")
+    for pline in provenance_lines:
+        lines.append(f"- {pline}")
+
+    return "\n".join(lines) + "\n"
+
+
+def build_canonical_snapshot(
+    *,
+    handoff_id: str,
+    chain_id: str,
+    relay_seq: int,
+    goal: str,
+    checkpoint: str,
+    decisions: list[str],
+    artifacts: list[dict[str, Any]],
+    open_issues: list[str],
+    next_actions: list[str],
+    provenance_lines: list[str],
+) -> tuple[str, dict[str, Any]]:
+    """Deterministically trim and validate serialized snapshot <= 4096 UTF-8 bytes.
+
+    Validates the final serialized artifact to prevent empty-shell bypasses
+    (e.g., --input-json '{}') and guarantees next_actions[0] and full SHA-256
+    digests are never silently dropped or truncated.
+    """
+    norm_goal, _ = truncate_utf8_bytes(sanitize_untrusted_text(goal, single_line=True), MAX_FIELD_BYTES)
+    norm_ckpt, _ = truncate_utf8_bytes(sanitize_untrusted_text(checkpoint, single_line=True), MAX_FIELD_BYTES)
+
+    valid_actions = [a for a in next_actions if _is_substantive(a)]
+    if not _is_substantive(norm_goal):
+        raise ValidationError("EMPTY_HANDOFF", "Snapshot goal must be substantive and non-empty.")
+    if not _is_substantive(norm_ckpt):
+        raise ValidationError("EMPTY_HANDOFF", "Snapshot checkpoint summary must be substantive and non-empty.")
+    if not valid_actions:
+        raise ValidationError(
+            "EMPTY_HANDOFF",
+            "Snapshot must include at least one substantive executable next action.",
+        )
+
+    cur_decisions = list(decisions)
+    cur_issues = list(open_issues)
+    cur_actions = list(valid_actions[:MAX_NEXT_ACTIONS])
+    cur_artifacts = list(artifacts[:MAX_ARTIFACTS])
+    cur_prov = list(provenance_lines)
+    trimmed_fields: list[str] = []
+
+    def _render() -> str:
+        return _render_snapshot_markdown(
+            handoff_id=handoff_id,
+            chain_id=chain_id,
+            relay_seq=relay_seq,
+            goal=norm_goal,
+            checkpoint=norm_ckpt,
+            decisions=cur_decisions,
+            artifacts=cur_artifacts,
+            open_issues=cur_issues,
+            next_actions=cur_actions,
+            provenance_lines=cur_prov,
+        )
+
+    rendered = _render()
+    # Deterministic trimming order preserving next_actions[0] and full SHA-256 digests
+    while len(rendered.encode("utf-8")) > MAX_SNAPSHOT_BYTES:
+        if cur_issues:
+            cur_issues.pop()
+            trimmed_fields.append("open_issues")
+        elif cur_decisions:
+            cur_decisions.pop()
+            trimmed_fields.append("decisions")
+        elif len(cur_actions) > 1:
+            cur_actions.pop()
+            trimmed_fields.append("next_actions")
+        elif len(cur_prov) > 1:
+            cur_prov.pop()
+            trimmed_fields.append("provenance")
+        elif len(norm_ckpt.encode("utf-8")) > 160:
+            norm_ckpt, _ = truncate_utf8_bytes(norm_ckpt, max(120, len(norm_ckpt.encode("utf-8")) - 80))
+            trimmed_fields.append("checkpoint")
+        elif len(norm_goal.encode("utf-8")) > 160:
+            norm_goal, _ = truncate_utf8_bytes(norm_goal, max(120, len(norm_goal.encode("utf-8")) - 80))
+            trimmed_fields.append("goal")
+        elif len(cur_artifacts) > 1:
+            # Drop trailing artifact entry rather than ever truncating a SHA-256 digest
+            cur_artifacts.pop()
+            trimmed_fields.append("artifacts")
+        else:
+            break
+        rendered = _render()
+
+    final_bytes = len(rendered.encode("utf-8"))
+    if final_bytes > MAX_SNAPSHOT_BYTES:
+        raise ValidationError(
+            "SNAPSHOT_TOO_LARGE",
+            f"Final serialized snapshot ({final_bytes} B) exceeds {MAX_SNAPSHOT_BYTES} B hard limit.",
+            {"bytes": final_bytes, "limit": MAX_SNAPSHOT_BYTES},
+        )
+
+    # Final post-serialization anti-empty-shell check
+    for section in CANONICAL_SECTIONS:
+        if section not in rendered:
+            raise ValidationError("EMPTY_HANDOFF", f"Serialized snapshot missing canonical section: {section}")
+    if not cur_actions or not _is_substantive(cur_actions[0]) or f"1. {cur_actions[0]}" not in rendered:
+        raise ValidationError(
+            "EMPTY_HANDOFF",
+            "Final serialized snapshot lost substantive first next action.",
+        )
+
+    stats = {
+        "snapshot_bytes": final_bytes,
+        "trimmed_fields": sorted(set(trimmed_fields)),
+        "kept_artifacts": len(cur_artifacts),
+        "kept_next_actions": len(cur_actions),
+    }
+    return rendered, stats
+
+
+def pack_handoff(
+    store: BatonStore,
+    worktree_root: Path,
+    payload: dict[str, Any],
+    *,
+    auto_relay: bool = False,
+    baton_done: str | None = None,
+    awaiting_review: bool = False,
+    terminal_state: str | None = None,
+) -> dict[str, Any]:
+    """Pack a verified, immutable <=4096B handoff snapshot into user-local state."""
+    if not isinstance(payload, dict) or not payload:
+        raise ValidationError("EMPTY_HANDOFF", "Pack input payload cannot be empty.")
+
+    ws_key = store.ensure_worktree(worktree_root)
+    git_base = capture_git_baseline(worktree_root)
+
+    goal = str(payload.get("goal") or "")
+    checkpoint = str(payload.get("checkpoint") or payload.get("summary") or "")
+    decisions = _normalize_list(
+        payload.get("decisions"), max_items=MAX_DECISIONS, max_item_bytes=MAX_FIELD_BYTES, field_name="decisions"
+    )
+    open_issues = _normalize_list(
+        payload.get("open_issues"), max_items=MAX_OPEN_ISSUES, max_item_bytes=MAX_FIELD_BYTES, field_name="open_issues"
+    )
+    next_actions = _normalize_list(
+        payload.get("next_actions"),
+        max_items=MAX_NEXT_ACTIONS,
+        max_item_bytes=MAX_NEXT_ACTION_BYTES,
+        field_name="next_actions",
+    )
+
+    raw_artifacts = payload.get("artifacts") or []
+    if not isinstance(raw_artifacts, list):
+        raise ValidationError("SCHEMA_ERROR", "Field 'artifacts' must be a list of worktree-relative paths.")
+    if len(raw_artifacts) > MAX_ARTIFACTS:
+        raise ValidationError(
+            "TOO_MANY_ARTIFACTS",
+            f"Artifacts count ({len(raw_artifacts)}) exceeds hard limit ({MAX_ARTIFACTS}).",
+        )
+
+    artifacts_meta: list[dict[str, Any]] = []
+    seen_rel: set[str] = set()
+    for item in raw_artifacts:
+        if not isinstance(item, str) or not item.strip():
+            raise ValidationError("SCHEMA_ERROR", "Each artifact entry must be a non-empty relative path.")
+        canonical_rel, digest, size_bytes = hash_worktree_file(worktree_root, item)
+        if canonical_rel in seen_rel:
+            continue
+        seen_rel.add(canonical_rel)
+        artifacts_meta.append(
+            {
+                "rel_path": canonical_rel,
+                "sha256": digest,
+                "bytes": size_bytes,
+                "scope": "full_file",
+            }
+        )
+
+    focus_meta: dict[str, Any] | None = None
+    focus_spec = payload.get("focus")
+    if focus_spec:
+        if not isinstance(focus_spec, str):
+            raise ValidationError("SCHEMA_ERROR", "Field 'focus' must be a string spec.")
+        fslice = read_focus_slice(worktree_root, focus_spec)
+        focus_meta = fslice.metadata_dict()
+
+    chain_id = str(payload.get("chain_id") or f"chain_{secrets.token_hex(6)}")
+    relay_seq = int(payload.get("relay_seq") or 1)
+    handoff_id = generate_handoff_id()
+
+    prov_lines = [
+        f"git_head: {git_base.head_oid} | branch: {git_base.branch or 'none'} | dirty: {str(git_base.dirty).lower()}",
+    ]
+    if focus_meta:
+        prov_lines.append(
+            f"focus: {focus_meta['rel_path']} ({focus_meta['scope']}) sha256:{focus_meta['slice_sha256']}"
+        )
+
+    snapshot_md, render_stats = build_canonical_snapshot(
+        handoff_id=handoff_id,
+        chain_id=chain_id,
+        relay_seq=relay_seq,
+        goal=goal,
+        checkpoint=checkpoint,
+        decisions=decisions,
+        artifacts=artifacts_meta,
+        open_issues=open_issues,
+        next_actions=next_actions,
+        provenance_lines=prov_lines,
+    )
+
+    plan = load_plan(store, ws_key)
+    if baton_done:
+        plan = mark_baton_done(store, ws_key, baton_done, awaiting_review=awaiting_review)
+
+    allow_relay, relay_reason = resolve_auto_relay_allowed(
+        plan,
+        requested_auto_relay=auto_relay,
+        explicit_terminal_state=terminal_state or ("awaiting_review" if awaiting_review else None),
+    )
+
+    manifest = {
+        "schema": MANIFEST_SCHEMA_VERSION,
+        "handoff_id": handoff_id,
+        "workspace_key": ws_key,
+        "chain_id": chain_id,
+        "relay_seq": relay_seq,
+        "created_at": utc_now_iso(),
+        "git_baseline": git_base.to_dict(),
+        "artifacts": artifacts_meta,
+        "focus": focus_meta,
+        "auto_relay_allowed": allow_relay,
+        "auto_relay_reason": relay_reason,
+        "render_stats": render_stats,
+    }
+
+    saved = store.save_handoff(
+        handoff_id=handoff_id,
+        workspace_key=ws_key,
+        chain_id=chain_id,
+        relay_seq=relay_seq,
+        snapshot_markdown=snapshot_md,
+        manifest=manifest,
+    )
+    saved["auto_relay_allowed"] = allow_relay
+    saved["auto_relay_reason"] = relay_reason
+    saved["git_baseline"] = git_base.to_dict()
+    saved["artifacts"] = artifacts_meta
+    saved["focus"] = focus_meta
+    return saved
+
+
+def resume_handoff(
+    store: BatonStore,
+    worktree_root: Path,
+    *,
+    handoff_id: str | None = None,
+    inspect_only: bool = False,
+    claimer_id: str | None = None,
+    allow_git_worktree_drift: bool = False,
+) -> dict[str, Any]:
+    """Verify full digests and Git baseline, render fenced data, and atomically claim."""
+    ws_key = store.ensure_worktree(worktree_root)
+    record = store.resolve_handoff_record(workspace_key=ws_key, handoff_id=handoff_id)
+    snapshot_md, manifest = store.load_verified_payload(record)
+
+    # 1. Verify all tracked artifacts with full SHA-256 (always checked before claim)
+    artifact_checks: list[dict[str, Any]] = []
+    for art in manifest.get("artifacts") or []:
+        rel_path = str(art["rel_path"])
+        expected_sha = str(art["sha256"])
+        try:
+            canonical_rel, actual_sha, actual_size = hash_worktree_file(worktree_root, rel_path)
+        except ValidationError as exc:
+            raise DriftError(
+                "ARTIFACT_DRIFT",
+                f"Tracked artifact missing or inaccessible: {rel_path}",
+                {"rel_path": rel_path, "expected_sha256": expected_sha, "cause": exc.code},
+            ) from exc
+
+        if actual_sha != expected_sha:
+            raise DriftError(
+                "ARTIFACT_DRIFT",
+                f"Artifact SHA-256 mismatch for {canonical_rel}; claim blocked.",
+                {
+                    "rel_path": canonical_rel,
+                    "expected_sha256": expected_sha,
+                    "actual_sha256": actual_sha,
+                    "expected_bytes": int(art["bytes"]),
+                    "actual_bytes": actual_size,
+                },
+            )
+        artifact_checks.append(
+            {"rel_path": canonical_rel, "sha256": actual_sha, "bytes": actual_size, "status": "verified"}
+        )
+
+    # 2. Verify focus slice digest if present and render with fresh random nonce fence
+    fenced_focus = None
+    focus_meta = manifest.get("focus")
+    if focus_meta:
+        verified_slice = verify_focus_slice(worktree_root, focus_meta)
+        fenced_focus = verified_slice.render_fenced(ref_id=str(record["handoff_id"]))
+
+    # 3. Verify pack-time vs resume-time Git baseline
+    expected_git = GitBaseline.from_dict(manifest.get("git_baseline") or {})
+    current_git = capture_git_baseline(worktree_root)
+    git_drift_code, git_drift_details = compare_git_baselines(expected_git, current_git)
+    if git_drift_code == "GIT_HEAD_DRIFT":
+        raise DriftError(
+            "GIT_HEAD_DRIFT",
+            "Repository HEAD moved since handoff was packed; claim blocked.",
+            git_drift_details,
+        )
+    if git_drift_code == "GIT_WORKTREE_DRIFT" and not allow_git_worktree_drift:
+        raise DriftError(
+            "GIT_WORKTREE_DRIFT",
+            "Working tree state changed since handoff was packed; claim blocked.",
+            git_drift_details,
+        )
+
+    # 4. Wrap snapshot text itself inside a fresh random untrusted data fence
+    fenced_snapshot = fence_untrusted_data(
+        snapshot_md,
+        source="snapshot_text",
+        ref_id=str(record["handoff_id"]),
+    )
+
+    claim_result: dict[str, Any] | None = None
+    if not inspect_only:
+        actor = claimer_id or f"session_{secrets.token_hex(6)}"
+        claim_result = store.claim_handoff_atomic(
+            handoff_id=str(record["handoff_id"]),
+            workspace_key=ws_key,
+            claimer_id=actor,
+        )
+        mark_next_baton_in_progress(store, ws_key)
+
+    emitted_bytes = fenced_snapshot.byte_length + (fenced_focus.byte_length if fenced_focus else 0)
+    return {
+        "ok": True,
+        "mode": "inspect" if inspect_only else "claimed",
+        "handoff_id": str(record["handoff_id"]),
+        "workspace_key": ws_key,
+        "status": str(record["status"]) if inspect_only else "in_progress",
+        "claim": claim_result,
+        "snapshot_sha256": str(record["snapshot_sha256"]),
+        "snapshot_bytes": int(record["snapshot_bytes"]),
+        "emitted_fenced_bytes": emitted_bytes,
+        "verified_artifacts": artifact_checks,
+        "git_baseline": current_git.to_dict(),
+        "fenced_snapshot": fenced_snapshot.rendered,
+        "snapshot_nonce": fenced_snapshot.nonce,
+        "fenced_focus": fenced_focus.rendered if fenced_focus else None,
+        "focus_nonce": fenced_focus.nonce if fenced_focus else None,
+    }
