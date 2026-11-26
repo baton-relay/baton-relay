@@ -1,0 +1,59 @@
+# Security Model & Threat Boundaries
+
+This document defines Baton Relay's trust boundaries, untrusted data fencing, cryptographic integrity checks, local RPC hardening, and public release hygiene controls.
+
+## 1. Core Security Boundary
+
+Baton Relay **verifies digests, renders bounded fenced snapshots, and manages atomic single-claim state transitions**. It **never implicitly executes commands, tools, or instructions found inside snapshot text**.
+
+- Every cross-session string is treated as **untrusted passive data** -- including workspace file slices (`--focus`), Git branch names, commit subjects, error logs, and agent-authored `Decisions`, `Next actions`, and `Provenance` fields from prior sessions.
+- Ownership, worktree binding, driver precedence, and lease transitions are controlled exclusively by the trusted local SQLite coordinator (`baton_state.sqlite3`) and typed versioned schemas -- never inferred from Markdown prose.
+- Downstream model behavior after reading a resumed snapshot remains fully governed by the active host's permission model and explicit user authorization. Snapshot fields cannot specify shell commands, runner binaries, permission levels, or dispatch targets.
+
+## 2. 128-Bit Random Untrusted Data Fence & Sanitization
+
+Whenever `resume` emits snapshot text or a `--focus` slice, `src/baton_core/fence.py` applies four defenses:
+
+1. **Control & BiDi Stripping**: Removes ANSI CSI/OSC terminal escape sequences and Unicode bidirectional override characters (`U+202A..U+202E`, `U+2066..U+2069`, `U+200E`, `U+200F`, `U+061C`), and escapes ASCII/C1 control bytes (`< 0x20`, `0x7F`, `0x80..0x9F`).
+2. **Fresh Per-Render 128-Bit Nonce**: Generates a collision-checked `secrets.token_hex(16)` delimiter *after* bounding payload content, regenerating if the nonce ever appears in the body:
+   ```text
+   <<<BATON_UNTRUSTED_DATA:<32-hex-nonce> source="focus_slice" id="<handoff_id>">>>
+   ...sanitized passive payload...
+   <<<END_BATON_UNTRUSTED_DATA:<32-hex-nonce>>>>
+   ```
+3. **Closed Attribute Enum**: Fence metadata attributes allow only fixed source enums (`focus_slice`, `git_metadata`, `snapshot_text`, `workspace_data`, `diagnostics`) and regex-validated identifiers. Variable file paths stay inside the fenced body.
+4. **UTF-8 Boundary Budgeting**: Byte truncation aligns strictly on UTF-8 character boundaries and reserves closing delimiter bytes. The random nonce is render-only and excluded from canonical snapshot digests; benchmark telemetry reports both raw `snapshot_bytes` and post-fencing `emitted_fenced_bytes`.
+
+## 3. Integrity Verification & Anti-Tamper Controls
+
+- **Full SHA-256 Only**: Snapshots (`<= 4096 B`), manifests (`<= 16 KiB`), up to 16 tracked artifacts, and `--focus` slices store full 64-hex SHA-256 digests. Digests are never truncated under budget pressure.
+- **Protected Reference Digests**: `resume` verifies on-disk snapshot and manifest bytes against full SHA-256 digests recorded in the user-local SQLite coordinator before parsing, preventing simultaneous tampering of workspace files and expected hashes.
+- **Dual-End Read-Only Git Baseline**: Captures `head_oid`, branch, and dirty status via read-only Git invocations (disabling interactive prompts and optional index writes). Any artifact mismatch (`ARTIFACT_DRIFT`), `HEAD` movement (`GIT_HEAD_DRIFT`), or unexpected worktree modification (`GIT_WORKTREE_DRIFT`) blocks claim with `exit 4` while leaving the handoff `ready`.
+- **Single-Handle Path & Symlink Containment**: Tracked artifacts and `--focus` targets resolve strictly inside `worktree_root`, rejecting parent traversal (`..`), out-of-root symlinks, oversized scans (`> 2 MiB`), oversized lines (`> 4 KiB`), and `> 60` focus lines.
+
+## 4. Antigravity Loopback RPC & Hook Hardening
+
+`adapters/antigravity/rpc_client.py` and `hooks.py` enforce strict local-only transport and fail-closed state transitions:
+
+- **Loopback-Only Transport**: Accepts only plain `http://` targeting `localhost`, `127.0.0.1`, or `::1` with a valid TCP port; rejects userinfo, paths, queries, fragments, non-loopback IPs, HTTP redirects, and environment proxies (`ProxyHandler({})`).
+- **Credential Hygiene**: `ANTIGRAVITY_CSRF_TOKEN` is transmitted solely in the `x-antigravity-csrf-token` header and is never logged, persisted to SQLite, or included in error payloads.
+- **Fail-Closed Dispatch**: Unmapped target models fail closed (`MODEL_MAPPING_MISSING`); ambiguous RPC timeouts mark dispatch intents `unknown` for paginated `ListConversations` reconciliation (`parentConversationId: ""`, `includeArchived: true`); duplicate hits halt for manual resolution; `Stop` hooks bound dispatch attempts (`<= 2.0 s`) and never block on target ACK.
+- **Hook Channel Discipline**: Hook stdout emits strict protocol JSON only; diagnostics go exclusively to stderr. `SessionStart` injects at most a fixed validated handoff ID claim hint once per conversation.
+
+## 5. Target Repository Zero-Pollution & T2 Execution Bounds
+
+- All runtime artifacts (SQLite WAL files, immutable snapshots, manifests, plans, leases, and T2 `.handoff_ready.json` signals) are stored exclusively in `BATON_STATE_DIR` or `PLUGIN_DATA`.
+- Running Python with `-B` prevents `__pycache__` writes in source checkouts.
+- `adapters/universal/t2_loop.py` requires explicit `--allow-headless-exec`, uses fixed argument arrays (`shell=False`) for allowed runners (`claude`, `gemini`, `codex`), and stops immediately on non-zero exit, missing/duplicate signal, budget overrun, baton cap, terminal plan state, or `WORKTREE_DRIVER_MUTEX` conflict.
+
+## 6. Release Hygiene & Leak Sentinel
+
+CI and Release workflows (`ci.yml`, `release.yml`, `.gitleaksignore`) run `python3 -B scripts/leak_sentinel.py` across the full source tree, Git commit history, Git tags, `dist/baton.pyz`, and both release zip archives to enforce:
+
+- Zero tracked `.pyz` files in Git
+- Deterministic `1980-01-01 00:00:00` ZIP timestamps and zero `.pyc` entries in all archives
+- Zero secret token patterns, non-ASCII/CJK characters, local user-home paths, Windows absolute paths, or raw production handoff IDs
+
+## 7. Reporting a Vulnerability
+
+Please report suspected security issues privately through GitHub Security Advisories on the repository rather than opening a public issue. Include reproduction steps, affected version/commit SHA, and expected vs. observed exit codes or payloads.

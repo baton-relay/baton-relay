@@ -1,0 +1,244 @@
+# Baton Relay
+
+Deterministic session handoff, full SHA-256 artifact verification, and bounded context-horizon relay for long-running software engineering agents.
+
+Baton Relay replaces lossy in-thread summarization with explicit, immutable checkpoints (`<= 4096 B`) handed off into a clean top-level context window. All state, leases, and snapshots stay outside target repositories in a user-local state directory (`BATON_STATE_DIR` or `PLUGIN_DATA`).
+
+## Prerequisites
+
+- Python `3.10+` (standard library only; zero third-party runtime dependencies)
+- Git `2.30+` available on `PATH`
+
+## 60-Second Offline Tamper-Guard Demo
+
+Run the self-contained verification demo inside an isolated temporary directory (zero API keys, zero model calls, zero edits to your current repository):
+
+```bash
+# From a source checkout
+python3 -B skills/baton-relay/scripts/baton.py demo
+
+# From a release zipapp bundle (Linux / macOS)
+python3 -B baton.pyz demo
+
+# From a release zipapp bundle (Windows)
+py -3 -B baton.pyz demo
+```
+
+What this verifies end to end:
+
+1. Initializes an isolated Git worktree, creates a two-stage baton plan, and packs a canonical six-section snapshot (`<= 4096 B`) with a tracked file full SHA-256 digest and a streaming `src/cache_keys.py#L1-L10` focus slice.
+2. Mutates `src/cache_keys.py` **without moving Git `HEAD`**, then runs `resume` and asserts explicit `ARTIFACT_DRIFT` rejection (`exit 4`) while keeping the handoff unclaimed (`status: "ready"`).
+3. Restores the exact original bytes, re-runs `resume`, verifies the digest passes and emits a fresh 128-bit randomly fenced focus payload, atomically claims once (`ready -> in_progress`), and confirms a second claim fails with `ALREADY_CLAIMED` (`exit 7`).
+
+Representative JSON summary printed by `baton.py demo`:
+
+```json
+{
+  "ok": true,
+  "demo": "fixed_head_artifact_drift_guard",
+  "snapshot_limit_bytes": 4096,
+  "artifact_rel_path": "src/cache_keys.py",
+  "tamper_check": {
+    "detected_code": "ARTIFACT_DRIFT",
+    "remained_unclaimed": true
+  },
+  "recovery_check": {
+    "claimed_status": "in_progress",
+    "focus_fenced": true,
+    "duplicate_claim_blocked": true
+  }
+}
+```
+
+## Two Suites, One Deterministic Core
+
+Baton Relay publishes two host-ready packages built from the same zero-dependency core (`src/baton_core/`):
+
+- **Antigravity Native Plugin (`dist/antigravity-plugin.zip`)**: Integrates official Connect HTTP+JSON `product.v1.ConversationService` RPCs and five lifecycle hooks (`SessionStart`, `PreToolUse`, `PreInvocation`, `PostInvocation`, `Stop`) with strict loopback transport, four-domain SQLite leasing, and fail-closed reconciliation.
+- **Universal Cross-Platform Skill (`dist/universal-skill/baton-relay.zip`)**: Follows the open Agent Skills specification (`skills/baton-relay/SKILL.md`) with progressive T0 (CLI), T1 (non-blocking lifecycle hooks), and T2 (explicit headless outer loop) adapters.
+
+Git keeps zero `.pyz` binaries. Source checkouts sync readable standard-library modules into `skills/baton-relay/scripts/baton_core/` under CI byte-equality checks, while GitHub Releases embed the byte-identical deterministic `baton.pyz` across both archives and the standalone zipapp.
+
+## Installation (Verified & Locked Paths)
+
+Verify checksums and GitHub Artifact Attestations before running release downloads (see [INSTALL.md](INSTALL.md) for full instructions and dual-install deduplication).
+
+### Antigravity Native Plugin (Verified on `agy 1.5.15`)
+
+```bash
+# Offline verified local bundle install (after extracting dist/antigravity-plugin.zip)
+agy plugin install ./antigravity-plugin
+
+# Repository URL template (enable once published to your GitHub org/repo)
+agy plugin install https://github.com/baton-relay/baton-relay
+```
+
+Validate the unpacked plugin bundle strictly with zero errors and zero warnings:
+
+```bash
+agy plugin validate --strict --json ./dist/antigravity-plugin
+```
+
+### Universal Skill & Multi-Host Templates
+
+```bash
+# Offline verified universal skill bundle (extracts baton-relay/SKILL.md + scripts/baton.pyz)
+unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
+python3 -B ./baton-relay-skill/baton-relay/scripts/baton.pyz --json version
+
+# Version-pinned open skills CLI template (pin CLI_VERSION and FULL_COMMIT_SHA)
+npx skills@<CLI_VERSION> add \
+  https://github.com/baton-relay/baton-relay/tree/<FULL_COMMIT_SHA>/skills/baton-relay \
+  --skill baton-relay --global
+
+# Claude Code plugin marketplace template (offline manifest verified; live host install pending)
+claude plugin marketplace add "baton-relay/baton-relay#v0.1.0"
+claude plugin install baton-relay@baton-relay-tools
+```
+
+> Never pipe remote scripts into a shell. Always verify `SHA256SUMS` or rebuild `baton.pyz` locally from the tagged commit.
+
+## Core Commands
+
+```bash
+# 1. Optional multi-stage baton plan (terminal states override auto-relay)
+python3 -B skills/baton-relay/scripts/baton.py --worktree . --json plan init --input-json '{
+  "goal": "Migrate storage serializer safely",
+  "batons": [
+    {"id": "B1", "title": "Encoder", "exit_gate": "Unit tests green"},
+    {"id": "B2", "title": "Rollout", "exit_gate": "Contract tests green"}
+  ]
+}'
+
+# 2. Pack an immutable <= 4096 B six-section checkpoint snapshot
+python3 -B skills/baton-relay/scripts/baton.py --worktree . --json pack --input-json '{
+  "goal": "Migrate cache keys to v2 prefix",
+  "checkpoint": "Updated key builder and verified baseline unit tests",
+  "decisions": ["Keep v2 prefix immutable across batons"],
+  "artifacts": ["src/cache_keys.py"],
+  "open_issues": ["Add fallback decoder edge test"],
+  "next_actions": ["Run contract suite and verify digests"],
+  "focus": "src/cache_keys.py#L1-L40"
+}'
+
+# 3. Inspect without claiming, or verify + atomically claim once
+python3 -B skills/baton-relay/scripts/baton.py --worktree . --json resume --inspect --id <handoff_id>
+python3 -B skills/baton-relay/scripts/baton.py --worktree . --json resume --id <handoff_id> --claimer-id session_2
+
+# 4. Bounded tail context-gate evaluation
+python3 -B skills/baton-relay/scripts/baton.py --json gate \
+  --log-file usage.jsonl --cache-semantics included_in_input --usage-scope single_turn
+```
+
+## Comparison: Baton Relay vs. `/clear` and `/compact`
+
+| Dimension | `/clear` (Manual Reset) | `/compact` (In-Thread Summary) | Baton Relay (`plan` + `pack` + `resume`) |
+| --- | --- | --- | --- |
+| Context window freshness | Fresh empty window | Same growing thread with lossy summary | Fresh top-level window from bounded `<= 4096 B` snapshot |
+| Constraint retention | Relies on manual re-prompting | Early constraints decay across compactions | Explicit `Decisions` + `Next actions` carried deterministically |
+| Silent file / Git drift detection | None | None | Blocks claim (`exit 4`) on full SHA-256, `HEAD`, or worktree drift |
+| Large-file re-read overhead | Full file re-read in new session | Re-reads after summary drops line detail | Streaming `--focus` slice (`<= 60` lines) verified by slice SHA-256 |
+| Duplicate dispatch prevention | None | N/A | Four-domain SQLite CAS lease + `ready -> in_progress` single claim |
+| Repository hygiene | Clean | Clean | Zero files written inside target repository (`BATON_STATE_DIR`) |
+
+## Snapshot Contract & Stable Exit Codes
+
+Every packed handoff freezes two immutable files inside `$BATON_STATE_DIR/snapshots/<workspace_key>/`:
+
+- **`<handoff_id>.md` (`<= 4096` UTF-8 bytes)**: Canonical six-section order (`Goal and checkpoint`, `Decisions`, `Artifacts`, `Open issues`, `Next actions`, `Provenance`). Deterministic trimming drops lower-priority tails first while guaranteeing `next_actions[0]` remains substantive and full 64-hex SHA-256 digests are never truncated.
+- **`<handoff_id>.manifest.json` (`<= 16 KiB`, `baton-manifest/v1`)**: Records Git `HEAD` OID, branch, worktree dirty status, up to `16` tracked artifact digests, optional `--focus` slice digest (`<= 60` lines, `<= 2 MiB` scan cap), and plan terminal flags (`complete`, `awaiting_review`, `cancelled` always force `auto_relay_allowed: false`).
+
+| Exit Code | Constant | Trigger Condition |
+| ---: | --- | --- |
+| `0` | `EXIT_OK` | Command completed and all verification gates passed |
+| `1` | `EXIT_ERROR` | Unexpected runtime or transport failure |
+| `2` | `EXIT_VALIDATION` | Schema violation, empty-shell snapshot, path escape, or missing record |
+| `3` | `EXIT_AMBIGUOUS` | Multiple `ready` handoffs exist for the worktree; pass `--id` explicitly |
+| `4` | `EXIT_DRIFT` | `ARTIFACT_DRIFT`, `GIT_HEAD_DRIFT`, or `GIT_WORKTREE_DRIFT` blocked claim |
+| `5` | `EXIT_LEASE_CONFLICT` | `WORKTREE_DRIVER_MUTEX`, active lease contention, or clock regression |
+| `6` | `EXIT_UNKNOWN_EFFECT` | Ambiguous external dispatch intent requires reconciliation |
+| `7` | `EXIT_ALREADY_CLAIMED` | Handoff was already claimed (`in_progress`) or superseded |
+
+## Four-Domain Coordination & Failure Degradation
+
+| Ownership Domain | Guarantee & Fail-Closed Behavior |
+| --- | --- |
+| **Worktree** | Maps canonical resolved worktree path 1:1 to a random `workspace_key`; globally forbids concurrent `native` plugin automation and `t2` outer loop execution on the same worktree (`exit 5`). |
+| **Session** | Binds `(workspace_key, host_namespace, host_profile, host_session_id)` with trusted-config precedence `native > t1 > t2`; never preempts an in-flight dispatch. |
+| **Lease** | Uses short-transaction SQLite WAL CAS locks (`owner_token`, monotonic `generation`, `expires_at`); never holds DB locks across RPCs or child processes. Clock regression or expired pending intents halt for inspection rather than auto-spawning duplicates. |
+| **Handoff Effect** | Persists an immutable `creation_tag` before calling `CreateConversation`, reconciles timeouts via paginated `ListConversations(parentConversationId="", includeArchived=true)`, and halts if multiple matches occur. |
+
+## Performance & Latency Tiers
+
+Cold subprocess Python startup and in-process verification are measured and reported separately. Baton Relay **does not claim `< 80 ms` cold CLI startup**.
+
+Measured on Python `3.12.10` (`Windows-11-10.0.26300-SP0`, `AMD64`, fixture: `65,536 B` tracked artifact, `30`-line focus slice, `858 B` canonical snapshot) via `python3 -B scripts/bench_latency.py`:
+
+| Tier | Measurement Scope | Samples (`n`) | `p50` (ms) | `p95` (ms) | `max` (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tier 1 | Pure core `resume_handoff(..., inspect_only=True)` | 30 | 148.55 | 160.20 | 168.67 |
+| Tier 2 | In-process CLI `baton_core.cli.main(["resume", "--inspect"])` | 30 | 149.43 | 163.70 | 184.22 |
+| Tier 3a | Cold Python subprocess (`skills/baton-relay/scripts/baton.py`) | 30 | 275.00 | 306.88 | 325.36 |
+| Tier 3b | Cold Python subprocess (`dist/baton.pyz`) | 30 | 302.76 | 381.21 | 544.12 |
+| Tier 4a | Full offline tamper demo (`baton.py demo`, temp Git repo) | 5 | 1068.58 | 1096.98 | 1101.97 |
+| Tier 4b | Full offline tamper demo (`baton.pyz demo`, temp Git repo) | 5 | 1059.88 | 1074.93 | 1077.56 |
+
+## Synthetic SWE Benchmark Summary
+
+Paired evaluation across 3 zero-pollution synthetic SWE tasks (`cache-refactor`, `journal-migration`, `build-log-triage`), `N = 12` paired repeats per task (`36` trials per arm, `252` total events in `bench/results/handoff_events_v1.jsonl`, `origin="synthetic"`, `execution_mode="synthetic_harness"`, `usage_kind="synthetic_token_model"`):
+
+| Arm | Group | Pass Rate | Constraint Retention | Drift Block | Terminal Gate | Mean Re-Read (B) | Mean Peak Context (tok) | Mean Billed (tok) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `relay` | Main | `1.000` (36/36) | `1.000` | `1.000` | `1.000` | `614` | `92,024` | `110,189` |
+| `manual_relay` | Main | `1.000` (36/36) | `1.000` | `1.000` | `0.000` | `75,411` | `112,081` | `156,933` |
+| `native_compact` | Main | `0.333` (12/36) | `0.667` | `0.000` | `1.000` | `75,411` | `115,009` | `217,861` |
+| `continuous` | Main | `0.306` (11/36) | `0.639` | `0.000` | `0.000` | `75,411` | `154,765` | `206,765` |
+| `ablation_no_plan` | Ablation | `1.000` (36/36) | `1.000` | `1.000` | `0.000` | `614` | `92,069` | `110,257` |
+| `ablation_no_lookahead` | Ablation | `1.000` (36/36) | `1.000` | `1.000` | `1.000` | `614` | `121,383` | `141,537` |
+| `ablation_no_focus` | Ablation | `1.000` (36/36) | `1.000` | `1.000` | `1.000` | `75,411` | `91,891` | `128,689` |
+
+Re-verify every published summary figure offline in seconds from the committed event log:
+
+```bash
+python3 -B bench/harness.py --mode replay
+```
+
+In addition, `bench/telemetry/production_summary_v1.jsonl` publishes only three coarse-binned historical cohort indicators meeting strict privacy gates (`>= 10` observations, `>= 5` projects, `<= 50%` single-project share): observation count `[200, 225)`, snapshot size median `[2560, 3072) B` (`100% <= 4096 B`), and source waterline median `[130000, 140000) tokens`. No per-event production rows or pseudonymous HMAC rows are published. See [BENCHMARKS.md](BENCHMARKS.md) for task breakdowns and methodology.
+
+## Host Compatibility & Verification Matrix
+
+| Host / Client | T0 (Manual CLI) | T1 (Lifecycle Hooks) | T2 (Headless Loop) | Release Verification Status |
+| --- | --- | --- | --- | --- |
+| **Antigravity (`agy 1.5.15`)** | Verified | Native 5-hook plugin | Native RPC dispatch | Strict `agy plugin validate` (`0` errors, `0` warnings) + isolated install verified |
+| **Codex CLI** | Contract verified | Version-dependent (unverified) | Contract verified (`codex exec`) | Package inspected; live CLI execution pending host test |
+| **Claude Code** | Contract verified | Contract verified (`PreToolUse`, `Stop`) | Contract verified (`claude -p`) | Offline manifest/snippets & contract tests green; live host install pending |
+| **Gemini CLI** | Contract verified | Contract verified (`BeforeTool`, `AfterAgent`) | Contract verified (`gemini -p`) | Offline snippets & contract tests green; live host install pending |
+| **Cursor / OpenCode / Cline** | Supported via CLI | Unverified | Unverified | Use T0 CLI only until host hook adapters are live-verified |
+
+## Security Boundary & Supply-Chain Verification
+
+- **Passive data only**: Baton Relay verifies digests, sanitizes ANSI/BiDi/control sequences, wraps snapshot and `--focus` payloads in a fresh per-render 128-bit random fence (`<<<BATON_UNTRUSTED_DATA:<nonce> ...>>>`), and atomically claims handoffs. It **never implicitly executes commands or instructions found inside snapshot text**. Downstream model actions remain strictly governed by the host's permission model and user approval.
+- **Zero repository pollution**: Snapshots, manifests, SQLite leases, and T2 signals live exclusively under `BATON_STATE_DIR` or `PLUGIN_DATA`.
+- **Reproducible builds & provenance**: Rebuild and verify byte-exact release bundles without executing downloaded artifacts:
+
+```bash
+# Offline deterministic zipapp & dual-suite archive verification
+python3 -B scripts/build_pyz.py --verify dist/baton.pyz
+python3 -B scripts/build_dist.py --verify
+
+# GitHub Artifact Attestations provenance check (for tagged GitHub Releases)
+gh attestation verify dist/baton.pyz --owner baton-relay
+```
+
+## Documentation Map
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) -- Single-core design, four-domain coordination store, Antigravity RPC & hooks, T0/T1/T2 tiers
+- [BENCHMARKS.md](BENCHMARKS.md) -- Synthetic SWE harness design, per-task tables, latency methodology, and offline replay
+- [INSTALL.md](INSTALL.md) -- Host installation paths, dual-install deduplication, supply-chain checks, and release topics
+- [SECURITY.md](SECURITY.md) -- Threat model, untrusted data fencing, loopback RPC hardening, and leak sentinel policy
+- [RFC.md](RFC.md) -- One-page technical RFC proposing four native platform primitives for Antigravity
+- [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) -- Wire schemas, trimming rules, and exit codes (`0..7`)
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).
