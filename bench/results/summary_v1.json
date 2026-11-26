@@ -1,0 +1,303 @@
+{
+  "schema": "handoff-benchmark-summary/v1",
+  "origin": "synthetic",
+  "execution_mode": "synthetic_harness",
+  "usage_kind": "synthetic_token_model",
+  "total_events": 252,
+  "pairing_verified": true,
+  "repeats_per_task": {
+    "cache-refactor": 12,
+    "journal-migration": 12,
+    "build-log-triage": 12
+  },
+  "by_arm": {
+    "relay": {
+      "arm_group": "main",
+      "n": 36,
+      "pass_rate": 1.0,
+      "constraint_retention_rate": 1.0,
+      "drift_block_rate": 1.0,
+      "terminal_gate_rate": 1.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": 1.0,
+      "snapshot_bytes_p50": 972.0,
+      "emitted_fenced_bytes_p50": 2007.0,
+      "reread_bytes_mean": 613.667,
+      "peak_context_tokens_mean": 92024.194,
+      "total_billed_tokens_mean": 110189.417,
+      "protocol_core_us_p50": 661347.5,
+      "protocol_core_us_p95": 722030.5,
+      "elapsed_us_p50": 1136156.5,
+      "elapsed_us_p95": 1276980.75
+    },
+    "manual_relay": {
+      "arm_group": "main",
+      "n": 36,
+      "pass_rate": 1.0,
+      "constraint_retention_rate": 1.0,
+      "drift_block_rate": 1.0,
+      "terminal_gate_rate": 0.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": 1.0,
+      "snapshot_bytes_p50": 859.0,
+      "emitted_fenced_bytes_p50": 1047.0,
+      "reread_bytes_mean": 75410.667,
+      "peak_context_tokens_mean": 112080.5,
+      "total_billed_tokens_mean": 156933.167,
+      "protocol_core_us_p50": 627654.5,
+      "protocol_core_us_p95": 720234.75,
+      "elapsed_us_p50": 1099016.0,
+      "elapsed_us_p95": 1263030.5
+    },
+    "native_compact": {
+      "arm_group": "main",
+      "n": 36,
+      "pass_rate": 0.3333,
+      "constraint_retention_rate": 0.6667,
+      "drift_block_rate": 0.0,
+      "terminal_gate_rate": 1.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": null,
+      "snapshot_bytes_p50": 0.0,
+      "emitted_fenced_bytes_p50": 0.0,
+      "reread_bytes_mean": 75410.667,
+      "peak_context_tokens_mean": 115008.75,
+      "total_billed_tokens_mean": 217861.417,
+      "protocol_core_us_p50": 0.0,
+      "protocol_core_us_p95": 0.0,
+      "elapsed_us_p50": 480619.5,
+      "elapsed_us_p95": 566197.0
+    },
+    "continuous": {
+      "arm_group": "main",
+      "n": 36,
+      "pass_rate": 0.3056,
+      "constraint_retention_rate": 0.6389,
+      "drift_block_rate": 0.0,
+      "terminal_gate_rate": 0.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": null,
+      "snapshot_bytes_p50": 0.0,
+      "emitted_fenced_bytes_p50": 0.0,
+      "reread_bytes_mean": 75410.667,
+      "peak_context_tokens_mean": 154765.389,
+      "total_billed_tokens_mean": 206765.389,
+      "protocol_core_us_p50": 0.0,
+      "protocol_core_us_p95": 0.0,
+      "elapsed_us_p50": 478092.0,
+      "elapsed_us_p95": 561315.25
+    },
+    "ablation_no_plan": {
+      "arm_group": "ablation",
+      "n": 36,
+      "pass_rate": 1.0,
+      "constraint_retention_rate": 1.0,
+      "drift_block_rate": 1.0,
+      "terminal_gate_rate": 0.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": 1.0,
+      "snapshot_bytes_p50": 972.0,
+      "emitted_fenced_bytes_p50": 2007.0,
+      "reread_bytes_mean": 613.667,
+      "peak_context_tokens_mean": 92069.167,
+      "total_billed_tokens_mean": 110256.917,
+      "protocol_core_us_p50": 630640.0,
+      "protocol_core_us_p95": 690893.75,
+      "elapsed_us_p50": 1098365.0,
+      "elapsed_us_p95": 1223103.0
+    },
+    "ablation_no_lookahead": {
+      "arm_group": "ablation",
+      "n": 36,
+      "pass_rate": 1.0,
+      "constraint_retention_rate": 1.0,
+      "drift_block_rate": 1.0,
+      "terminal_gate_rate": 1.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": 1.0,
+      "snapshot_bytes_p50": 972.0,
+      "emitted_fenced_bytes_p50": 2007.0,
+      "reread_bytes_mean": 613.667,
+      "peak_context_tokens_mean": 121383.417,
+      "total_billed_tokens_mean": 141536.75,
+      "protocol_core_us_p50": 650895.0,
+      "protocol_core_us_p95": 726968.5,
+      "elapsed_us_p50": 1122839.5,
+      "elapsed_us_p95": 1269705.0
+    },
+    "ablation_no_focus": {
+      "arm_group": "ablation",
+      "n": 36,
+      "pass_rate": 1.0,
+      "constraint_retention_rate": 1.0,
+      "drift_block_rate": 1.0,
+      "terminal_gate_rate": 1.0,
+      "repo_clean_rate": 1.0,
+      "snapshot_within_4096_rate": 1.0,
+      "snapshot_bytes_p50": 859.0,
+      "emitted_fenced_bytes_p50": 1047.0,
+      "reread_bytes_mean": 75410.667,
+      "peak_context_tokens_mean": 91891.056,
+      "total_billed_tokens_mean": 128689.056,
+      "protocol_core_us_p50": 648804.0,
+      "protocol_core_us_p95": 747492.75,
+      "elapsed_us_p50": 1116598.0,
+      "elapsed_us_p95": 1294241.25
+    }
+  },
+  "by_task": {
+    "cache-refactor": {
+      "relay": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 92070.167,
+        "total_billed_tokens_mean": 110230.167
+      },
+      "manual_relay": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 112081.75,
+        "total_billed_tokens_mean": 138206.75
+      },
+      "native_compact": {
+        "n": 12,
+        "pass_rate": 0.5833,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 114863.75,
+        "total_billed_tokens_mean": 198988.75
+      },
+      "continuous": {
+        "n": 12,
+        "pass_rate": 0.3333,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 135840.167,
+        "total_billed_tokens_mean": 187840.167
+      },
+      "ablation_no_plan": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 92155.583,
+        "total_billed_tokens_mean": 110358.25
+      },
+      "ablation_no_lookahead": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 121347.5,
+        "total_billed_tokens_mean": 141472.5
+      },
+      "ablation_no_focus": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 500.0,
+        "peak_context_tokens_mean": 91803.083,
+        "total_billed_tokens_mean": 109829.333
+      }
+    },
+    "journal-migration": {
+      "relay": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 91965.0,
+        "total_billed_tokens_mean": 109977.333
+      },
+      "manual_relay": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 112107.833,
+        "total_billed_tokens_mean": 138137.833
+      },
+      "native_compact": {
+        "n": 12,
+        "pass_rate": 0.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 115174.25,
+        "total_billed_tokens_mean": 199204.25
+      },
+      "continuous": {
+        "n": 12,
+        "pass_rate": 0.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 135907.5,
+        "total_billed_tokens_mean": 187907.5
+      },
+      "ablation_no_plan": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 92222.583,
+        "total_billed_tokens_mean": 110363.75
+      },
+      "ablation_no_lookahead": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 121383.667,
+        "total_billed_tokens_mean": 141413.667
+      },
+      "ablation_no_focus": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 120.0,
+        "peak_context_tokens_mean": 91929.667,
+        "total_billed_tokens_mean": 109924.333
+      }
+    },
+    "build-log-triage": {
+      "relay": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 1221.0,
+        "peak_context_tokens_mean": 92037.417,
+        "total_billed_tokens_mean": 110360.75
+      },
+      "manual_relay": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 225612.0,
+        "peak_context_tokens_mean": 112051.917,
+        "total_billed_tokens_mean": 194454.917
+      },
+      "native_compact": {
+        "n": 12,
+        "pass_rate": 0.4167,
+        "reread_bytes_mean": 225612.0,
+        "peak_context_tokens_mean": 114988.25,
+        "total_billed_tokens_mean": 255391.25
+      },
+      "continuous": {
+        "n": 12,
+        "pass_rate": 0.5833,
+        "reread_bytes_mean": 225612.0,
+        "peak_context_tokens_mean": 192548.5,
+        "total_billed_tokens_mean": 244548.5
+      },
+      "ablation_no_plan": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 1221.0,
+        "peak_context_tokens_mean": 91829.333,
+        "total_billed_tokens_mean": 110048.75
+      },
+      "ablation_no_lookahead": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 1221.0,
+        "peak_context_tokens_mean": 121419.083,
+        "total_billed_tokens_mean": 141724.083
+      },
+      "ablation_no_focus": {
+        "n": 12,
+        "pass_rate": 1.0,
+        "reread_bytes_mean": 225612.0,
+        "peak_context_tokens_mean": 91940.417,
+        "total_billed_tokens_mean": 166313.5
+      }
+    }
+  }
+}

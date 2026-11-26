@@ -1,7 +1,8 @@
+#!/usr/bin/env python3
 # Copyright 2026 Baton Relay Contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Public release hygiene and leak sentinel for source tree, Git history, tags, and archives."""
+"""Public release hygiene and leak sentinel for source tree, Git history, tags, and dist archives."""
 
 from __future__ import annotations
 
@@ -22,16 +23,28 @@ _PRIVATE_HOME_RE = re.compile(r"(?i)(/Users/|/home/|C:\\Users\\|D:\\)")
 _SECRET_TOKEN_RE = re.compile(
     r"(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35})"
 )
+_PRIVATE_PROD_HANDOFF_RE = re.compile(r"\bho_202[0-9]{5}_[0-9]{6}_[0-9a-f]{6}\b")
 _SKIP_DIRS = {".git", "__pycache__", "dist", ".venv", "venv"}
 
 
 def _load_extra_terms(path: Path | None) -> list[str]:
     if not path or not path.exists():
         return []
-    return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
+    return [
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
 
 
-def _scan_text(label: str, text: str, extra_terms: list[str], findings: list[dict[str, Any]], *, allow_sentinel_self: bool = False) -> None:
+def _scan_text(
+    label: str,
+    text: str,
+    extra_terms: list[str],
+    findings: list[dict[str, Any]],
+    *,
+    allow_sentinel_self: bool = False,
+) -> None:
     if _CJK_RE.search(text):
         findings.append({"target": label, "rule": "CJK_OR_FULLWIDTH_CHAR"})
     if not allow_sentinel_self:
@@ -39,15 +52,70 @@ def _scan_text(label: str, text: str, extra_terms: list[str], findings: list[dic
             findings.append({"target": label, "rule": "WINDOWS_ABS_PATH"})
         if _PRIVATE_HOME_RE.search(text):
             findings.append({"target": label, "rule": "LOCAL_HOME_PATH"})
+        if _PRIVATE_PROD_HANDOFF_RE.search(text):
+            findings.append({"target": label, "rule": "PRIVATE_PROD_HANDOFF_ID"})
     if _SECRET_TOKEN_RE.search(text):
         findings.append({"target": label, "rule": "SECRET_TOKEN_PATTERN"})
     low = text.lower()
     for term in extra_terms:
-        if term.lower() in low:
+        t_low = term.lower()
+        if t_low.isdigit():
+            if re.search(rf"(?<![0-9]){re.escape(t_low)}(?![0-9])", low):
+                findings.append({"target": label, "rule": "EXTRA_BLOCKLIST_MATCH"})
+        elif t_low in low:
             findings.append({"target": label, "rule": "EXTRA_BLOCKLIST_MATCH"})
 
 
-def run_sentinel(repo_root: Path, *, pyz_path: Path | None, extra_blocklist: Path | None) -> dict[str, Any]:
+def _scan_zip_archive(
+    zip_path: Path,
+    prefix: str,
+    extra_terms: list[str],
+    findings: list[dict[str, Any]],
+) -> int:
+    members = 0
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in zf.infolist():
+            members += 1
+            if info.filename.endswith(".pyc") or "__pycache__" in info.filename:
+                findings.append({"target": f"{prefix}:{info.filename}", "rule": "BYTECODE_IN_ARCHIVE"})
+            if info.date_time != (1980, 1, 1, 0, 0, 0):
+                findings.append(
+                    {"target": f"{prefix}:{info.filename}", "rule": "NON_DETERMINISTIC_ZIP_TIMESTAMP"}
+                )
+            raw = zf.read(info.filename)
+            if info.filename.endswith(".pyz"):
+                # Inspect embedded zipapp deterministically as well
+                import io
+
+                with zipfile.ZipFile(io.BytesIO(raw), "r") as inner:
+                    for iinfo in inner.infolist():
+                        members += 1
+                        if iinfo.filename.endswith(".pyc") or "__pycache__" in iinfo.filename:
+                            findings.append(
+                                {"target": f"{prefix}:{info.filename}!{iinfo.filename}", "rule": "BYTECODE_IN_PYZ"}
+                            )
+                        if iinfo.date_time != (1980, 1, 1, 0, 0, 0):
+                            findings.append(
+                                {
+                                    "target": f"{prefix}:{info.filename}!{iinfo.filename}",
+                                    "rule": "NON_DETERMINISTIC_ZIP_TIMESTAMP",
+                                }
+                            )
+                        data = inner.read(iinfo.filename).decode("utf-8", errors="replace")
+                        _scan_text(f"{prefix}:{info.filename}!{iinfo.filename}", data, extra_terms, findings)
+            else:
+                data = raw.decode("utf-8", errors="replace")
+                _scan_text(f"{prefix}:{info.filename}", data, extra_terms, findings)
+    return members
+
+
+def run_sentinel(
+    repo_root: Path,
+    *,
+    pyz_path: Path | None,
+    dist_dir: Path | None,
+    extra_blocklist: Path | None,
+) -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     extra_terms = _load_extra_terms(extra_blocklist)
     files_scanned = 0
@@ -65,6 +133,17 @@ def run_sentinel(repo_root: Path, *, pyz_path: Path | None, extra_blocklist: Pat
             continue
         _scan_text(rel, text, extra_terms, findings, allow_sentinel_self=(rel == "scripts/leak_sentinel.py"))
 
+    # Verify zero tracked .pyz files in Git
+    tracked = subprocess.run(
+        ["git", "-C", str(repo_root), "ls-files", "*.pyz"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    tracked_pyz = [ln.strip() for ln in tracked.stdout.splitlines() if ln.strip()]
+    for item in tracked_pyz:
+        findings.append({"target": f"git:{item}", "rule": "TRACKED_PYZ_IN_GIT"})
+
     # Scan full Git history, authors, emails, commit messages, and tags
     git_log = subprocess.run(
         ["git", "-C", str(repo_root), "log", "--all", "--format=%H %an <%ae> %cn <%ce> %s %b"],
@@ -74,27 +153,29 @@ def run_sentinel(repo_root: Path, *, pyz_path: Path | None, extra_blocklist: Pat
     )
     if git_log.returncode == 0:
         _scan_text("git:log", git_log.stdout, extra_terms, findings)
-    git_tags = subprocess.run(["git", "-C", str(repo_root), "tag", "-l", "-n9"], capture_output=True, text=True, check=False)
+    git_tags = subprocess.run(
+        ["git", "-C", str(repo_root), "tag", "-l", "-n9"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if git_tags.returncode == 0 and git_tags.stdout:
         _scan_text("git:tags", git_tags.stdout, extra_terms, findings)
 
-    # Scan built zipapp members for leaks, bytecode, and deterministic timestamps
-    pyz_members = 0
+    archive_members = 0
     if pyz_path and pyz_path.exists():
-        with zipfile.ZipFile(pyz_path, "r") as zf:
-            for info in zf.infolist():
-                pyz_members += 1
-                if info.filename.endswith(".pyc") or "__pycache__" in info.filename:
-                    findings.append({"target": f"pyz:{info.filename}", "rule": "BYTECODE_IN_PYZ"})
-                if info.date_time != (1980, 1, 1, 0, 0, 0):
-                    findings.append({"target": f"pyz:{info.filename}", "rule": "NON_DETERMINISTIC_ZIP_TIMESTAMP"})
-                data = zf.read(info.filename).decode("utf-8", errors="replace")
-                _scan_text(f"pyz:{info.filename}", data, extra_terms, findings)
+        archive_members += _scan_zip_archive(pyz_path, "pyz", extra_terms, findings)
+    if dist_dir and dist_dir.exists():
+        for rel_zip in ("antigravity-plugin.zip", "universal-skill/baton-relay.zip"):
+            zp = dist_dir / rel_zip
+            if zp.exists():
+                archive_members += _scan_zip_archive(zp, f"dist/{rel_zip}", extra_terms, findings)
 
     return {
         "ok": len(findings) == 0,
         "files_scanned": files_scanned,
-        "pyz_members_scanned": pyz_members,
+        "tracked_pyz_count": len(tracked_pyz),
+        "archive_members_scanned": archive_members,
         "finding_count": len(findings),
         "findings": findings,
     }
@@ -104,10 +185,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run public release leak and hygiene sentinel")
     parser.add_argument("--repo", type=Path, default=REPO_ROOT)
     parser.add_argument("--pyz", type=Path, default=REPO_ROOT / "dist" / "baton.pyz")
+    parser.add_argument("--dist-dir", type=Path, default=REPO_ROOT / "dist")
     parser.add_argument("--extra-blocklist", type=Path, default=None)
     args = parser.parse_args()
 
-    result = run_sentinel(args.repo.resolve(), pyz_path=args.pyz, extra_blocklist=args.extra_blocklist)
+    result = run_sentinel(
+        args.repo.resolve(),
+        pyz_path=args.pyz,
+        dist_dir=args.dist_dir,
+        extra_blocklist=args.extra_blocklist,
+    )
     sys.stdout.write(json.dumps(result, ensure_ascii=True, indent=2) + "\n")
     return 0 if result["ok"] else 1
 
