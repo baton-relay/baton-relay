@@ -57,6 +57,7 @@ UNIVERSAL_WHITELIST: dict[str, str] = {
     "adapters/universal/gemini_settings_snippet.json": "adapters/universal/gemini_settings_snippet.json",
     "adapters/universal/t1_hooks.py": "adapters/universal/t1_hooks.py",
     "adapters/universal/t2_loop.py": "adapters/universal/t2_loop.py",
+    "adapters/universal/t2_watchdog.py": "adapters/universal/t2_watchdog.py",
     "references/HOST_ADAPTERS.md": "skills/baton-relay/references/HOST_ADAPTERS.md",
     "references/PROTOCOL.md": "skills/baton-relay/references/PROTOCOL.md",
 }

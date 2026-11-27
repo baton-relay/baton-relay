@@ -44,7 +44,7 @@ Whenever `resume` emits snapshot text or a `--focus` slice, `src/baton_core/fenc
 
 - All runtime artifacts (SQLite WAL files, immutable snapshots, manifests, plans, leases, and T2 `.handoff_ready.json` signals) are stored exclusively in `BATON_STATE_DIR` or `PLUGIN_DATA`.
 - Running Python with `-B` prevents `__pycache__` writes in source checkouts.
-- `adapters/universal/t2_loop.py` requires explicit `--allow-headless-exec`, uses fixed argument arrays (`shell=False`) for allowed runners (`claude`, `gemini`, `codex`), and stops immediately on non-zero exit, missing/duplicate signal, budget overrun, baton cap, terminal plan state, or `WORKTREE_DRIVER_MUTEX` conflict.
+- `adapters/universal/t2_loop.py` and `adapters/universal/t2_watchdog.py` require explicit `--allow-headless-exec`, use fixed argument arrays (`shell=False`) for allowed runners (`claude`, `gemini`, `codex`, `dsh`), isolate each hop into its own process group (`start_new_session=True` on POSIX; `CREATE_NEW_PROCESS_GROUP` on Windows), and enforce pure-stdlib in-hop watchdogs with zero resident daemons (`--hop-timeout-seconds`, `--idle-timeout-seconds`, and `--watermark-early-stop` evaluated against resolved `Q/I/C/M` gate thresholds). On watchdog trip (`hop_timeout`, `idle_timeout`, `watermark_hard_stop`, `watermark_soft_handoff`), lease loss, non-zero exit, missing/duplicate signal, budget overrun, baton cap, terminal plan state, or `WORKTREE_DRIVER_MUTEX` conflict, `t2_loop.py` terminates the full child/grandchild process tree (`taskkill /T [/F]` on Windows; `os.killpg` `SIGTERM -> SIGKILL` on POSIX) within `--terminate-grace-seconds` and halts fail-closed (`refused_restart: true`) without spawning another hop.
 
 ## 6. Release Hygiene & Leak Sentinel
 

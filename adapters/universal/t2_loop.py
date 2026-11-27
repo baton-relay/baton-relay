@@ -49,7 +49,34 @@ import baton_core.storage as _storage_mod
 from baton_core.constants import EXIT_ERROR, EXIT_OK
 from baton_core.context_gate import UsageObservation, evaluate_context_gate
 from baton_core.errors import BatonError, LeaseConflictError, ValidationError
+from baton_core.gate_policy import GatePolicy, resolve_gate_policy
 from baton_core.storage import BatonStore, LeaseHandle, utc_now_iso
+
+
+def _load_t2_watchdog() -> Any:
+    try:
+        from adapters.universal import t2_watchdog as mod
+        return mod
+    except ImportError:
+        pass
+    sibling = Path(__file__).resolve().with_name("t2_watchdog.py")
+    if sibling.is_file():
+        spec = importlib.util.spec_from_file_location("_baton_t2_watchdog_sibling", sibling)
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["_baton_t2_watchdog_sibling"] = mod
+            spec.loader.exec_module(mod)
+            return mod
+    raise ImportError("Unable to locate adapters/universal/t2_watchdog.py")
+
+
+_WD_MOD = _load_t2_watchdog()
+WATCHDOG_EARLY_STOP_MODES = _WD_MOD.WATCHDOG_EARLY_STOP_MODES
+WatchdogConfig = _WD_MOD.WatchdogConfig
+WatchdogTrip = _WD_MOD.WatchdogTrip
+HopWatchdog = _WD_MOD.HopWatchdog
+spawn_kwargs_for_process_tree = _WD_MOD.spawn_kwargs_for_process_tree
+terminate_process_tree = _WD_MOD.terminate_process_tree
 
 _SAFE_HANDOFF_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{4,64}$")
 _SAFE_RUNNER_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,48}$")
@@ -89,6 +116,12 @@ class RunnerOutcome:
     billing_input_tokens: int | None = None
     billing_cached_input_tokens: int | None = None
     billing_output_tokens: int | None = None
+    watchdog_tripped: bool = False
+    watchdog_reason: str | None = None
+    watchdog_detail: str | None = None
+    watchdog_elapsed_seconds: float | None = None
+    watchdog_idle_seconds: float | None = None
+    watchdog: dict[str, Any] | None = None
 
 
 def resolve_baton_entrypoint(baton_path: Path | str | None = None) -> Path:
@@ -422,23 +455,8 @@ def _renew_lease_compat(
         conn.close()
 
 
-def _terminate_process_tree(proc: subprocess.Popen[bytes]) -> None:
-    if proc.poll() is not None:
-        return
-    try:
-        proc.terminate()
-    except OSError:
-        pass
-    try:
-        proc.wait(timeout=1.5)
-        return
-    except subprocess.TimeoutExpired:
-        pass
-    try:
-        proc.kill()
-        proc.wait(timeout=1.5)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+def _terminate_process_tree(proc: subprocess.Popen[bytes], *, grace_seconds: float = 1.5) -> None:
+    terminate_process_tree(proc, grace_seconds=grace_seconds)
 
 
 def _tail_text(text: str | None, *, max_chars: int = 2000) -> str:
@@ -546,12 +564,16 @@ class _UsageStreamMonitor:
         dsh_sessions_dir: Path | None,
         codex_sessions_dir: Path | None = None,
         hop_wall_started_at: float | None = None,
+        gate_policy: GatePolicy | None = None,
+        on_telemetry: Callable[[UsageObservation, int, str], None] | None = None,
     ) -> None:
         self.runner = runner
         self.usage_log_path = usage_log_path
         self.dsh_sessions_dir = dsh_sessions_dir
         self.codex_sessions_dir = codex_sessions_dir
         self.hop_wall_started_at = hop_wall_started_at if hop_wall_started_at is not None else time.time()
+        self.gate_policy = gate_policy
+        self._on_telemetry = on_telemetry
         self._active_log: Path | None = usage_log_path
         self._log_offset = 0
         self._observations: list[UsageObservation] = []
@@ -585,30 +607,42 @@ class _UsageStreamMonitor:
             self.cache_read_tokens = int(obs.cached_tokens or 0)
             self.cache_write_tokens = int(obs.cache_creation_tokens or 0)
             self.uncached_input_tokens = int(obs.input_tokens or 0)
-        ev = evaluate_context_gate(self._observations[-8:])
+        if self.gate_policy is not None:
+            ev = evaluate_context_gate(
+                self._observations[-8:],
+                soft_limit=self.gate_policy.soft_limit,
+                hard_limit=self.gate_policy.hard_limit,
+                lookahead_start=self.gate_policy.lookahead_start,
+            )
+        else:
+            ev = evaluate_context_gate(self._observations[-8:])
         self.gate_action = ev.action
 
-    def _record_obs(self, obs: UsageObservation) -> None:
+    def _record_obs(self, obs: UsageObservation) -> bool:
         eff = obs.effective_context_tokens()
         if eff is None:
-            return
+            return False
         if obs.request_id:
             if obs.request_id in self._seen_req:
-                return
+                return False
             self._seen_req.add(obs.request_id)
         self._observations.append(obs)
         self._apply_obs_metrics(obs)
+        if callable(self._on_telemetry):
+            self._on_telemetry(obs, eff, self.gate_action)
+        return True
 
-    def feed_line(self, line: str) -> None:
+    def feed_line(self, line: str) -> bool:
         raw = line.strip()
         if not raw or not raw.startswith("{"):
-            return
+            return False
         try:
             obj = json.loads(raw)
         except json.JSONDecodeError:
-            return
+            return False
         if not isinstance(obj, dict):
-            return
+            return False
+        updated = False
         if obj.get("type") == "thread.started" and isinstance(obj.get("thread_id"), str):
             tid = obj["thread_id"].strip()
             if tid:
@@ -618,9 +652,11 @@ class _UsageStreamMonitor:
             self.billing_input_tokens = billing["billing_input_tokens"]
             self.billing_cached_input_tokens = billing["billing_cached_input_tokens"]
             self.billing_output_tokens = billing["billing_output_tokens"]
+            updated = True
         obs = _extract_stream_obs(self.runner, obj)
-        if obs is not None:
-            self._record_obs(obs)
+        if obs is not None and self._record_obs(obs):
+            updated = True
+        return updated
 
     def finalize_codex_rollout(self) -> None:
         if self.runner != "codex" and self.codex_sessions_dir is None:
@@ -649,25 +685,34 @@ class _UsageStreamMonitor:
             self.billing_cached_input_tokens = rollout_billing["billing_cached_input_tokens"]
             self.billing_output_tokens = rollout_billing["billing_output_tokens"]
 
-    def poll_log(self) -> None:
+    def poll_log(self) -> bool:
         if self._active_log is None and self.dsh_sessions_dir is not None and self.dsh_sessions_dir.is_dir():
             cands = sorted(self.dsh_sessions_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
             if cands:
                 self._active_log = cands[0]
+        if self._active_log is None and self.codex_sessions_dir is not None:
+            self._active_log = _find_codex_rollout_path(
+                self.codex_sessions_dir,
+                thread_id=self.codex_thread_id,
+                min_mtime=self.hop_wall_started_at,
+            )
         if self._active_log is None or not self._active_log.is_file():
-            return
+            return False
         try:
             size = self._active_log.stat().st_size
             if size <= self._log_offset:
-                return
+                return False
             with self._active_log.open("rb") as fh:
                 fh.seek(self._log_offset)
                 chunk = fh.read()
                 self._log_offset = fh.tell()
         except OSError:
-            return
+            return False
+        updated = False
         for raw_ln in chunk.splitlines():
-            self.feed_line(raw_ln.decode("utf-8", errors="replace"))
+            if self.feed_line(raw_ln.decode("utf-8", errors="replace")):
+                updated = True
+        return updated
 
 
 def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> RunnerOutcome:
@@ -682,12 +727,20 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
 
     stdin_text = ctx.get("stdin_text")
     stdin_bytes = stdin_text.encode("utf-8") if isinstance(stdin_text, str) else None
+    wd_cfg = ctx.get("watchdog_config")
+    if not isinstance(wd_cfg, WatchdogConfig):
+        wd_cfg = WatchdogConfig()
+    gate_policy = ctx.get("gate_policy")
+    mono_clock = ctx.get("_mono_clock") or time.monotonic
+    watchdog = HopWatchdog(wd_cfg, mono_clock=mono_clock)
     monitor = _UsageStreamMonitor(
         str(ctx.get("runner") or ""),
         ctx.get("usage_log_path"),
         ctx.get("dsh_sessions_dir"),
         codex_sessions_dir=ctx.get("codex_sessions_dir"),
         hop_wall_started_at=ctx.get("hop_wall_started_at"),
+        gate_policy=gate_policy if isinstance(gate_policy, GatePolicy) else None,
+        on_telemetry=lambda _obs, _eff, _act: watchdog.note_activity("telemetry"),
     )
     lease_lost_event: threading.Event | None = ctx.get("_lease_lost_event")
     reg_proc = ctx.get("_register_proc")
@@ -701,9 +754,10 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
             stdin=subprocess.PIPE if stdin_bytes is not None else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            **spawn_kwargs_for_process_tree(),
         )
     except OSError as exc:
-        return RunnerOutcome(returncode=127, stderr=str(exc))
+        return RunnerOutcome(returncode=127, stderr=str(exc), watchdog=watchdog.snapshot())
 
     if callable(reg_proc):
         reg_proc(proc)
@@ -713,7 +767,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
     line_lock = threading.Lock()
     parsed_idx = 0
 
-    def _pump(stream: Any, target: list[str]) -> None:
+    def _pump(stream: Any, target: list[str], stream_name: str) -> None:
         if stream is None:
             return
         try:
@@ -721,6 +775,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
                 text = raw.decode("utf-8", errors="replace")
                 with line_lock:
                     target.append(text)
+                watchdog.note_activity(stream_name)
         except OSError:
             pass
 
@@ -738,8 +793,8 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
             except OSError:
                 pass
 
-    t_out = threading.Thread(target=_pump, args=(proc.stdout, stdout_lines), daemon=True)
-    t_err = threading.Thread(target=_pump, args=(proc.stderr, stderr_lines), daemon=True)
+    t_out = threading.Thread(target=_pump, args=(proc.stdout, stdout_lines, "stdout"), daemon=True)
+    t_err = threading.Thread(target=_pump, args=(proc.stderr, stderr_lines, "stderr"), daemon=True)
     t_out.start()
     t_err.start()
     t_in: threading.Thread | None = None
@@ -752,26 +807,42 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
         while proc.poll() is None:
             if lease_lost_event is not None and lease_lost_event.is_set():
                 lease_lost = True
-                _terminate_process_tree(proc)
+                _terminate_process_tree(proc, grace_seconds=wd_cfg.terminate_grace_seconds)
                 break
             with line_lock:
                 new_lines = stdout_lines[parsed_idx:]
                 parsed_idx = len(stdout_lines)
             for ln in new_lines:
                 monitor.feed_line(ln)
-            monitor.poll_log()
+            if monitor.poll_log():
+                watchdog.note_activity("telemetry")
+            trip = watchdog.evaluate(
+                gate_action=monitor.gate_action,
+                effective_tokens=monitor.last_context_tokens,
+            )
+            if trip is not None:
+                if lease_lost_event is not None and lease_lost_event.is_set():
+                    lease_lost = True
+                _terminate_process_tree(proc, grace_seconds=wd_cfg.terminate_grace_seconds)
+                break
             if lease_lost_event is not None:
                 lease_lost_event.wait(timeout=0.02)
             else:
                 time.sleep(0.02)
     except KeyboardInterrupt:
-        _terminate_process_tree(proc)
-        return RunnerOutcome(returncode=130, cancelled=True)
+        _terminate_process_tree(proc, grace_seconds=wd_cfg.terminate_grace_seconds)
+        return RunnerOutcome(returncode=130, cancelled=True, watchdog=watchdog.snapshot())
 
     if t_in is not None:
         t_in.join(timeout=1.0)
     t_out.join(timeout=2.0)
     t_err.join(timeout=2.0)
+    for pipe in (proc.stdin, proc.stdout, proc.stderr):
+        if pipe is not None:
+            try:
+                pipe.close()
+            except OSError:
+                pass
     with line_lock:
         for ln in stdout_lines[parsed_idx:]:
             monitor.feed_line(ln)
@@ -780,6 +851,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
 
     if lease_lost_event is not None and lease_lost_event.is_set():
         lease_lost = True
+    wd_snap = watchdog.snapshot()
     rc = proc.poll()
     return RunnerOutcome(
         returncode=int(rc if rc is not None else -1),
@@ -797,6 +869,12 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
         billing_input_tokens=monitor.billing_input_tokens,
         billing_cached_input_tokens=monitor.billing_cached_input_tokens,
         billing_output_tokens=monitor.billing_output_tokens,
+        watchdog_tripped=bool(wd_snap["tripped"]),
+        watchdog_reason=wd_snap["reason"],
+        watchdog_detail=wd_snap["detail"],
+        watchdog_elapsed_seconds=wd_snap["elapsed_seconds"],
+        watchdog_idle_seconds=wd_snap["idle_seconds"],
+        watchdog=wd_snap,
     )
 
 
@@ -828,6 +906,12 @@ def _coerce_outcome(raw: Any) -> RunnerOutcome:
             billing_input_tokens=raw.get("billing_input_tokens"),
             billing_cached_input_tokens=raw.get("billing_cached_input_tokens"),
             billing_output_tokens=raw.get("billing_output_tokens"),
+            watchdog_tripped=bool(raw.get("watchdog_tripped", False)),
+            watchdog_reason=raw.get("watchdog_reason"),
+            watchdog_detail=raw.get("watchdog_detail"),
+            watchdog_elapsed_seconds=raw.get("watchdog_elapsed_seconds"),
+            watchdog_idle_seconds=raw.get("watchdog_idle_seconds"),
+            watchdog=raw.get("watchdog") if isinstance(raw.get("watchdog"), dict) else None,
         )
     raise ValidationError("INVALID_RUNNER_OUTCOME", "Runner executor returned unsupported outcome type.")
 
@@ -838,6 +922,7 @@ def _enrich_codex_outcome(
     runner: str,
     codex_sessions_dir: Path | None,
     hop_wall_started_at: float,
+    gate_policy: GatePolicy | None = None,
 ) -> RunnerOutcome:
     if runner != "codex" and codex_sessions_dir is None:
         return outcome
@@ -849,6 +934,7 @@ def _enrich_codex_outcome(
         None,
         codex_sessions_dir=codex_sessions_dir,
         hop_wall_started_at=hop_wall_started_at,
+        gate_policy=gate_policy,
     )
     for ln in (outcome.stdout or "").splitlines():
         monitor.feed_line(ln)
@@ -882,6 +968,12 @@ def _enrich_codex_outcome(
             if outcome.billing_output_tokens is not None
             else monitor.billing_output_tokens
         ),
+        watchdog_tripped=outcome.watchdog_tripped,
+        watchdog_reason=outcome.watchdog_reason,
+        watchdog_detail=outcome.watchdog_detail,
+        watchdog_elapsed_seconds=outcome.watchdog_elapsed_seconds,
+        watchdog_idle_seconds=outcome.watchdog_idle_seconds,
+        watchdog=outcome.watchdog,
     )
 
 
@@ -907,6 +999,24 @@ def run_t2_loop(
     usage_log_path: Path | None = None,
     dsh_sessions_dir: Path | None = None,
     codex_sessions_dir: Path | None = None,
+    watchdog_config: WatchdogConfig | None = None,
+    hop_timeout_seconds: float | None = None,
+    idle_timeout_seconds: float | None = None,
+    watermark_early_stop: str = "off",
+    watermark_grace_seconds: float = 0.0,
+    terminate_grace_seconds: float = 1.5,
+    gate_policy: GatePolicy | None = None,
+    gate_profile: str | None = None,
+    gate_quality_budget: int | None = None,
+    gate_hard_limit: int | None = None,
+    gate_soft_limit: int | None = None,
+    gate_lookahead_start: int | None = None,
+    gate_context_window: int | None = None,
+    gate_output_reserve: int | None = None,
+    gate_compact_limit: int | None = None,
+    gate_headroom: int | None = None,
+    gate_window_mode: str | None = None,
+    gate_compact_disabled: bool | None = None,
     dry_run: bool = False,
     runner_executor: Callable[[list[str], Path, dict[str, Any]], Any] | None = None,
     clock: Callable[[], float] = time.time,
@@ -926,6 +1036,39 @@ def run_t2_loop(
         raise ValidationError("INVALID_LEASE_TTL", "lease_ttl_seconds must be > 0.")
     if heartbeat_interval_seconds < 0.0:
         raise ValidationError("INVALID_HEARTBEAT", "heartbeat_interval_seconds must be >= 0.")
+
+    effective_wd = (
+        watchdog_config
+        if watchdog_config is not None
+        else WatchdogConfig(
+            hop_timeout_seconds=hop_timeout_seconds,
+            idle_timeout_seconds=idle_timeout_seconds,
+            watermark_early_stop=watermark_early_stop,
+            watermark_grace_seconds=watermark_grace_seconds,
+            terminate_grace_seconds=terminate_grace_seconds,
+        )
+    )
+    if not isinstance(effective_wd, WatchdogConfig):
+        raise ValidationError("INVALID_WATCHDOG_CONFIG", "watchdog_config must be a WatchdogConfig instance.")
+
+    effective_policy = (
+        gate_policy
+        if gate_policy is not None
+        else resolve_gate_policy(
+            profile=gate_profile,
+            quality_budget=gate_quality_budget,
+            hard_limit=gate_hard_limit,
+            soft_limit=gate_soft_limit,
+            lookahead_start=gate_lookahead_start,
+            context_window=gate_context_window,
+            output_reserve=gate_output_reserve,
+            compact_limit=gate_compact_limit,
+            headroom=gate_headroom,
+            window_mode=gate_window_mode,
+            compact_disabled=gate_compact_disabled,
+            state_dir=store.state_dir,
+        )
+    )
 
     authorized = bool(allow_headless_exec) or (authorized_runners is not None and runner in authorized_runners)
     if not authorized:
@@ -991,6 +1134,8 @@ def run_t2_loop(
             "signal_path": str(sig_path),
             "iterations": [],
             "total_cost_usd": 0.0,
+            "watchdog": {"config": effective_wd.to_dict(), "tripped": False, "tripped_hop": None, "reason": None, "detail": None},
+            "gate_policy": effective_policy.to_dict(),
             "stop_reason": "dry_run",
             "refused_restart": False,
         }
@@ -1034,7 +1179,7 @@ def run_t2_loop(
             with hb_lock:
                 proc_box["proc"] = proc
                 if lease_lost_event.is_set():
-                    _terminate_process_tree(proc)
+                    _terminate_process_tree(proc, grace_seconds=effective_wd.terminate_grace_seconds)
 
         ctx = {
             "run_id": active_run_id,
@@ -1049,6 +1194,8 @@ def run_t2_loop(
             "dsh_sessions_dir": dsh_sessions_dir,
             "codex_sessions_dir": effective_codex_sessions_dir,
             "hop_wall_started_at": hop_wall_started_at,
+            "watchdog_config": effective_wd,
+            "gate_policy": effective_policy,
             "_lease_lost_event": lease_lost_event,
             "_register_proc": _register_proc,
         }
@@ -1072,7 +1219,7 @@ def run_t2_loop(
                         proc_ref = proc_box["proc"]
                     lease_lost_event.set()
                     if proc_ref is not None:
-                        _terminate_process_tree(proc_ref)
+                        _terminate_process_tree(proc_ref, grace_seconds=effective_wd.terminate_grace_seconds)
                     return
 
         hb_thread: threading.Thread | None = None
@@ -1103,6 +1250,7 @@ def run_t2_loop(
                 runner=runner,
                 codex_sessions_dir=effective_codex_sessions_dir,
                 hop_wall_started_at=hop_wall_started_at,
+                gate_policy=effective_policy,
             )
 
             with hb_lock:
@@ -1112,6 +1260,8 @@ def run_t2_loop(
             if pending_handoff_id is not None and lost_exc is None:
                 if outcome.cancelled or outcome.returncode == 130:
                     disp_state = "cancelled"
+                elif outcome.watchdog_tripped:
+                    disp_state = "failed"
                 elif outcome.returncode == 0:
                     disp_state = "dispatched"
                 else:
@@ -1163,6 +1313,9 @@ def run_t2_loop(
                     "billing_input_tokens": outcome.billing_input_tokens,
                     "billing_cached_input_tokens": outcome.billing_cached_input_tokens,
                     "billing_output_tokens": outcome.billing_output_tokens,
+                    "watchdog_tripped": bool(outcome.watchdog_tripped),
+                    "watchdog_reason": outcome.watchdog_reason,
+                    "watchdog": outcome.watchdog,
                     "stderr_tail": _tail_text(outcome.stderr, max_chars=2000),
                 }
             )
@@ -1205,13 +1358,19 @@ def run_t2_loop(
                 "billing_input_tokens": outcome.billing_input_tokens,
                 "billing_cached_input_tokens": outcome.billing_cached_input_tokens,
                 "billing_output_tokens": outcome.billing_output_tokens,
+                "watchdog_tripped": bool(outcome.watchdog_tripped),
+                "watchdog_reason": outcome.watchdog_reason,
+                "watchdog": outcome.watchdog,
                 "stderr_tail": _tail_text(outcome.stderr, max_chars=2000),
             }
         )
 
-        # Guard 1: User cancellation or non-zero exit strictly blocks continuation
+        # Guard 1: User cancellation, watchdog trip, or non-zero exit strictly blocks continuation
         if outcome.cancelled or outcome.returncode == 130:
             stop_reason = "user_cancelled"
+            break
+        if outcome.watchdog_tripped:
+            stop_reason = str(outcome.watchdog_reason or "watchdog_tripped")
             break
         if outcome.returncode != 0:
             stop_reason = "non_zero_exit"
@@ -1327,6 +1486,8 @@ def run_t2_loop(
 
     peak_tokens = [it["peak_context_tokens"] for it in iterations if it.get("peak_context_tokens") is not None]
     last_tokens = [it["last_context_tokens"] for it in iterations if it.get("last_context_tokens") is not None]
+    tripped_it = next((it for it in iterations if it.get("watchdog_tripped")), None)
+    tripped_wd = tripped_it.get("watchdog") if isinstance(tripped_it, dict) and isinstance(tripped_it.get("watchdog"), dict) else None
     is_clean_stop = stop_reason in clean_stop_reasons or stop_reason.startswith("terminal_")
     return {
         "ok": is_clean_stop,
@@ -1341,6 +1502,14 @@ def run_t2_loop(
         "peak_context_tokens": max(peak_tokens) if peak_tokens else None,
         "last_context_tokens": last_tokens[-1] if last_tokens else None,
         "lease_lost_error": lease_lost_error,
+        "watchdog": {
+            "config": effective_wd.to_dict(),
+            "tripped": tripped_it is not None,
+            "tripped_hop": tripped_it.get("hop") if tripped_it is not None else None,
+            "reason": tripped_it.get("watchdog_reason") if tripped_it is not None else None,
+            "detail": tripped_wd.get("detail") if tripped_wd is not None else None,
+        },
+        "gate_policy": effective_policy.to_dict(),
         "stop_reason": stop_reason,
         "refused_restart": not is_clean_stop,
     }
@@ -1376,6 +1545,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--usage-log", type=Path, default=None, help="Optional JSONL telemetry log to tail")
     parser.add_argument("--dsh-sessions-dir", type=Path, default=None, help="Optional .dsh/sessions directory")
     parser.add_argument("--codex-sessions-dir", type=Path, default=None, help="Optional CODEX_HOME/sessions directory")
+    parser.add_argument("--hop-timeout-seconds", type=float, default=None, help="Per-hop wall-clock timeout in seconds")
+    parser.add_argument("--idle-timeout-seconds", type=float, default=None, help="No-output/telemetry idle timeout in seconds")
+    parser.add_argument(
+        "--watermark-early-stop",
+        choices=sorted(WATCHDOG_EARLY_STOP_MODES),
+        default="off",
+        help="Early-stop mode when live telemetry reaches gate thresholds",
+    )
+    parser.add_argument("--watermark-grace-seconds", type=float, default=0.0, help="Grace window before watermark kill")
+    parser.add_argument("--terminate-grace-seconds", type=float, default=1.5, help="Grace window before force-killing tree")
+    parser.add_argument("--gate-profile", default=None, help="Named gate_policy profile (e.g. shared-64k, codex-272k)")
+    parser.add_argument("--quality-budget", type=int, default=None, help="Override cognitive quality budget Q")
+    parser.add_argument("--hard-limit", type=int, default=None, help="Override gate hard_limit")
+    parser.add_argument("--soft-limit", type=int, default=None, help="Override gate soft_limit")
+    parser.add_argument("--lookahead-start", type=int, default=None, help="Override gate lookahead_start")
+    parser.add_argument("--context-window", type=int, default=None, help="Override model context_window")
+    parser.add_argument("--output-reserve", type=int, default=None, help="Override shared output_reserve")
+    parser.add_argument("--compact-limit", type=int, default=None, help="Override host compact_limit C")
+    parser.add_argument("--headroom", type=int, default=None, help="Override pack headroom M")
+    parser.add_argument("--window-mode", default=None, help="Override window_mode (shared or separate_input)")
+    parser.add_argument("--compact-disabled", action="store_true", help="Disable host compaction ceiling C")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
@@ -1402,6 +1592,22 @@ def main(argv: list[str] | None = None) -> int:
             usage_log_path=args.usage_log,
             dsh_sessions_dir=args.dsh_sessions_dir,
             codex_sessions_dir=args.codex_sessions_dir,
+            hop_timeout_seconds=args.hop_timeout_seconds,
+            idle_timeout_seconds=args.idle_timeout_seconds,
+            watermark_early_stop=str(args.watermark_early_stop),
+            watermark_grace_seconds=float(args.watermark_grace_seconds),
+            terminate_grace_seconds=float(args.terminate_grace_seconds),
+            gate_profile=args.gate_profile,
+            gate_quality_budget=args.quality_budget,
+            gate_hard_limit=args.hard_limit,
+            gate_soft_limit=args.soft_limit,
+            gate_lookahead_start=args.lookahead_start,
+            gate_context_window=args.context_window,
+            gate_output_reserve=args.output_reserve,
+            gate_compact_limit=args.compact_limit,
+            gate_headroom=args.headroom,
+            gate_window_mode=args.window_mode,
+            gate_compact_disabled=True if args.compact_disabled else None,
             dry_run=bool(args.dry_run),
         )
         sys.stdout.write(json.dumps(res, ensure_ascii=True, indent=2) + "\n")

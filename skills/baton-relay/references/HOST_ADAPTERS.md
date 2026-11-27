@@ -46,7 +46,7 @@ T1 adapters (`adapters/universal/t1_hooks.py`) and `src/baton_core/context_gate.
 
 ## T2 Headless Loop Runner & Signal Contract
 
-`adapters/universal/t2_loop.py` is an explicit outer coordinator (`--allow-headless-exec` required) that uses fixed argument templates (`shell=False`) and injects `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into subprocess environments:
+`adapters/universal/t2_loop.py` (paired with `adapters/universal/t2_watchdog.py`) is an explicit outer coordinator (`--allow-headless-exec` required) that uses fixed argument templates (`shell=False`) and injects `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into subprocess environments:
 
 ```bash
 python3 -B adapters/universal/t2_loop.py \
@@ -56,10 +56,24 @@ python3 -B adapters/universal/t2_loop.py \
   --allow-headless-exec \
   --max-batons 4 \
   --max-cost-usd 2.00 \
-  --cooldown-seconds 5
+  --cooldown-seconds 5 \
+  --gate-profile claude-200k \
+  --hop-timeout-seconds 600 \
+  --idle-timeout-seconds 120 \
+  --watermark-early-stop hard_stop \
+  --watermark-grace-seconds 5 \
+  --terminate-grace-seconds 1.5
 ```
 
 Inside a T2-managed run (or when invoked explicitly with `--emit-t2-signal` / `--t2-run-id`, falling back to `BATON_T2_RUN_ID`), `baton pack` atomically writes `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`schema: "baton-signal/v1"`) and returns `t2_signal_path` and `t2_signal_id`. Any non-zero exit, user cancellation, missing/duplicate signal, budget overrun, baton cap, `auto_relay_allowed == false`, or concurrent `native` driver ownership stops automatic restarts immediately.
+
+### T2 In-Hop Watchdog & Streaming Watermark Early-Stop
+
+`adapters/universal/t2_watchdog.py` runs purely inside the active `t2_loop.py` process (stdlib only, zero resident daemons) and defaults to disabled (`hop_timeout_seconds=None`, `idle_timeout_seconds=None`, `watermark_early_stop="off"`) for full backward compatibility:
+
+- **Wall & idle timeouts**: `--hop-timeout-seconds` caps total per-hop wall time (`stop_reason: "hop_timeout"`). `--idle-timeout-seconds` tracks time since the latest child `stdout`, `stderr`, or usage-telemetry observation (`stop_reason: "idle_timeout"`).
+- **Streaming `Q/I/C/M` watermark early-stop**: `_UsageStreamMonitor` resolves thresholds via `resolve_gate_policy` (`--gate-profile`, `--quality-budget`, `--hard-limit`, `--soft-limit`, `--lookahead-start`, `--context-window`, `--output-reserve`, `--compact-limit`, `--headroom`, `--window-mode`, `--compact-disabled`), automatically downscaling tight windows such as `shared-64k` (`21K / 29K / 35K`). With `--watermark-early-stop hard_stop`, crossing `hard_limit` triggers `"watermark_hard_stop"` after `--watermark-grace-seconds`; with `soft_handoff`, crossing `soft_limit` or `hard_limit` triggers `"watermark_soft_handoff"` or `"watermark_hard_stop"` (grace timer resets if telemetry drops below threshold).
+- **Cross-platform process-tree cleanup & fail-closed reporting**: Child hops spawn in isolated process groups (`start_new_session=True` on POSIX; `CREATE_NEW_PROCESS_GROUP` on Windows). On any watchdog trip or lease loss, `terminate_process_tree` cleans the child and all grandchildren (`SIGTERM -> SIGKILL` to the process group on POSIX; `taskkill /PID <pid> /T` then `/T /F` on Windows after `--terminate-grace-seconds`), marks pending dispatch intents `failed`, returns `ok: false`, `refused_restart: true`, and attaches structured `watchdog` and `gate_policy` records at both per-hop and top-level JSON output.
 
 ## T0 Structural Fallback (Prompt-Only / No-Telemetry Hosts)
 

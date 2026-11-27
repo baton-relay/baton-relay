@@ -16,7 +16,7 @@ baton-relay/
     references/                       # PROTOCOL.md and HOST_ADAPTERS.md
   adapters/
     antigravity/                      # Official Connect HTTP+JSON RPC + 5 lifecycle hooks
-    universal/                        # T1 non-blocking hook advisor + T2 headless loop runner
+    universal/                        # T1 non-blocking hook advisor + T2 headless loop & hop watchdog
   scripts/
     sync_skill_tree.py                # Mirrors src/baton_core/ -> skills/baton-relay/scripts/baton_core/
     build_pyz.py                      # Deterministic stdlib zipapp builder & --verify checker
@@ -34,7 +34,7 @@ flowchart TB
   PyzBuilder["scripts/build_pyz.py (deterministic baton.pyz)"]
   DistBuilder["scripts/build_dist.py (SHA256SUMS + zip hygiene)"]
   AgAdapter["adapters/antigravity/ (5 hooks + Connect RPC)"]
-  UniAdapter["adapters/universal/ (T1 t1_hooks + T2 t2_loop)"]
+  UniAdapter["adapters/universal/ (T1 t1_hooks + T2 t2_loop/t2_watchdog)"]
   AgBundle["dist/antigravity-plugin.zip (native plugin)"]
   UniBundle["dist/universal-skill/baton-relay.zip (universal skill)"]
   Hosts["Target Hosts (Antigravity, Claude Code, Gemini CLI, Codex CLI)"]
@@ -115,7 +115,7 @@ The native adapter communicates exclusively via documented local Connect HTTP+JS
   - **Claude Code**: Parses 3-part cache totals (`input_tokens + cached_tokens + cache_creation_tokens`) from nested `message.usage` and `context_window.current_usage`, samples bounded `256 KiB` tails of `transcript_path` for multi-point lookahead, demotes `transcript_bytes` / `char_count` to advisory (`unknown`), keeps `PreToolUse` permission-neutral (omits `permissionDecision: "allow"`), and honors `stop_hook_active` on `Stop`.
   - **Gemini CLI**: Captures request-level `promptTokenCount` in `AfterModel` (persisted to `state_dir`), injects model-visible `additionalContext` on `AfterTool` and `BeforeAgent`, and retains compatibility handlers for `BeforeTool` and `AfterAgent` (`model_visible_injection: false`).
   - **Codex CLI**: T1 hooks remain version-dependent/unverified; use T0 CLI or T2 outer loop.
-- **T2 (`t2_loop.py`)**: Explicit outer headless runner (`--allow-headless-exec`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into fixed `shell=False` command templates (`claude -p`, `gemini -p`, `codex exec`), paired with `baton pack --emit-t2-signal` / `--t2-run-id` to atomically persist `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) and return `t2_signal_path` / `t2_signal_id` under baton/cost caps, cooldowns, and `WORKTREE_DRIVER_MUTEX`.
+- **T2 (`t2_loop.py` + `t2_watchdog.py`)**: Explicit outer headless runner (`--allow-headless-exec`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into fixed `shell=False` command templates (`claude -p`, `gemini -p`, `codex exec`, `dsh`), paired with `baton pack --emit-t2-signal` / `--t2-run-id` to atomically persist `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) and return `t2_signal_path` / `t2_signal_id` under baton/cost caps, cooldowns, and `WORKTREE_DRIVER_MUTEX`. Each hop runs in an isolated process group (`start_new_session=True` on POSIX; `CREATE_NEW_PROCESS_GROUP` on Windows) guarded in-process (zero daemons) by `HopWatchdog` (`WatchdogConfig`): wall-clock `--hop-timeout-seconds` (`stop_reason: "hop_timeout"`), stdout/stderr/telemetry liveness `--idle-timeout-seconds` (`"idle_timeout"`), and streaming `Q/I/C/M` watermark early-stop (`--watermark-early-stop off|hard_stop|soft_handoff`, `--watermark-grace-seconds`, `--gate-profile` / `Q/I/C/M` flags -> `"watermark_hard_stop"` / `"watermark_soft_handoff"`), terminating the full child/grandchild process tree (`--terminate-grace-seconds`, `SIGTERM -> SIGKILL` on POSIX or `taskkill /T` -> `/T /F` on Windows) and refusing automatic restarts while emitting structured `watchdog` and `gate_policy` summaries.
 
 ## 6. Unified Gate Policy & Context Gate Guarantees
 
