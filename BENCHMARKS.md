@@ -179,24 +179,41 @@ Compares unconstrained `continuous` (`C = 400,000`, `0` compactions), matched-bu
 - **vs. matched-budget `host-auto` (`C = Q`)**: `baton (T2)` eliminates every native compaction (`0.00` vs. `1.50-25.50`) and slashes uncached input tokens across all eight engine-budget cells (`-38.4%` to `-81.4%` on Codex; `-24.7%` to `-65.5%` on `dsh`).
 - **Pareto knee & cross-engine nuance**: On Codex, `Q = 120,000` forms a sharp knee (`89.6k` peak, `1.70M` billed input, `249.9 s` total -- faster and `40.3%` cheaper in billed input than matched `host-auto`), whereas tighter `Q` inflates relay overhead (`87.7-109.7 s`) and `Q = 160,000` pushes peak past `112k`. On `dsh` (high-output reasoning CLI with `~90%+` prefix cache hit rate), `baton (T2)` wins on both token cost and wall-clock latency at tight (`Q = 50k`, `-65.5%` uncached input, `-36.1 s`) and wide (`Q = 160k`, `-42.3%` billed input, `-37.8%` uncached input, `-22.7 s`) budgets, while mid-range `Q = 90k/120k` trades `+75-125 s` of fresh-session startup overhead for `0` compactions and `24.7%-28.8%` lower uncached input.
 
-### 4.4 Desktop Client Parity & Quadratic Prefix Tax (`live_summary_v1.json`)
+### 4.4 Cross-Ecosystem Client Parity & Quadratic Prefix Tax (`live_summary_v1.json`)
 
-To verify whether GUI desktop clients behave like unconstrained `continuous` threads and suffer the same quadratic prefix tax, we executed single-thread `journal-migration` parity runs (`seed = 20261126`, `108` shards / `653,760 B`) on **Codex Desktop** (`OpenAI.Codex 26.1120.6357.0` / `codex 0.171.0-alpha.13.2`, `475k` window) and **DeepSeek Harness Desktop** (`@deepseek-ai/dsh-desktop 0.2.2-rc.5`, `1,048,576` window / `727,040` compaction threshold) against the same external `5`-test verifier (`HOLDOUT_SEED=9001`). Both desktop runs passed `5/5` held-out tests with zero `tests/` edits and produced **byte-identical `routes.json` SHA-256** (`da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac`). Because both sessions continued in-thread to audit logs and write a post-task report, we report **Task Window** (through `pytest` / `ALL_TURNS_DONE`) separately from **Full Session** alongside P3B CLI baselines:
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-four-ai-robustness-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-four-ai-robustness-light.svg">
+    <img alt="Cross-Ecosystem Robustness: 4 AI Families (6 Unassisted Clients) vs. Baton Relay" src="docs/assets/fig-four-ai-robustness-light.svg" width="920">
+  </picture>
+</div>
 
-| Cohort / Strategy | Steps | Held-Out | Compactions | Peak Context | Billed Input | Cached Input | Uncached Input | Output | Cache Hit | Elapsed (s) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Codex Desktop (Task Window)** | 54 | 5/5 | 0 | **244,055** | **6,985,307** | 6,727,936 | 257,371 | 5,547 | 96.32% | 208.1 |
-| Codex Desktop (Full Session) | 63 | 5/5 | 0 | 254,341 | 9,234,775 | 8,965,760 | 269,015 | 12,273 | 97.09% | 370.7 |
-| Codex CLI P3B `continuous` (`C=400k`) | n/a | 5/5 | 0 | 237,120 | 3,493,565 | 3,259,520 | 234,045 | n/a | 93.30% | 186.0 |
-| Codex CLI P3B `baton T2` (`Q=120k`) | n/a | 5/5 | 0 | **89,595** | **1,698,249** | 1,432,640 | 265,609 | n/a | 84.40% | 249.9 |
-| **DSH Desktop (Task Window)** | 60 | 5/5 | 0 | **265,377** | **8,776,707** | 8,533,120 | 243,587 | 19,821 | 97.22% | 142.3 |
-| DSH Desktop (Full Session) | 130 | 5/5 | 0 | 352,118 | 29,711,936 | 29,409,152 | 302,784 | 54,967 | 98.98% | 597.4 |
-| DSH CLI P3B `continuous` (`C=400k`) | n/a | 5/5 | 0 | 270,820 | 6,596,930 | 6,356,224 | 240,706 | n/a | 96.40% | 235.4 |
-| DSH CLI P3B `baton T2` (`Q=120k`) | n/a | 5/5 | 0 | **102,290** | **4,337,823** | 4,026,688 | 311,135 | n/a | 92.80% | 388.5 |
-| DSH CLI P3B `baton T2` (`Q=160k`) | n/a | 5/5 | 0 | **128,435** | **3,322,646** | 3,088,704 | 233,942 | n/a | 93.00% | 333.4 |
+To test algorithmic robustness across heterogeneous hosts, cache policies, and tool-output truncation regimes, we executed single-session `journal-migration` parity runs (`seed = 20261126`, `24` batches / `108` shards / `653,760 B`) across **4 AI ecosystems (6 unassisted Desktop/CLI clients)** against the external `5`-test verifier (`HOLDOUT_SEED=9001`). Every cohort passed `5/5` held-out tests with `0` frozen regressions, `0` compactions, and **byte-identical `routes.json` SHA-256** (`da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac`). We report **Task Window** (through `pytest`) separately from **Full Session** alongside P3B CLI baselines:
 
-- **Default desktop behavior mirrors unconstrained `continuous`**: Both desktop clients stayed far below their compaction limits (`0` compactions), with task-window peak occupancy (`244.1k` / `265.4k`) within `3%` of CLI `continuous` (`237.1k` / `270.8k`).
-- **Quadratic prefix tax & post-task tail explosion**: Even at `96.32%-97.22%` cache hit rate, task-window billed input is **`4.11x` CLI `baton T2` (`Q=120k`)** on Codex Desktop and **`2.02x-2.64x` CLI `baton T2`** on DSH Desktop. Continuing follow-up steps at `250k+` waterline compounds cost sharply: `9` post-task steps on Codex Desktop add **`+2,249,468`** billed input (`9.23M` full), and `70` post-task steps on DSH Desktop add **`+20,935,229`** billed input (`2.39x` the coding task itself; `29.71M` full at `352.1k` peak). `antigravity_desktop` parity runs remain pending (`Antigravity` CLI/plugin is verified via `agy 1.5.15`).
+| Cohort / Client (Model) | Truncation Regime | Window | Steps | Pass / Comp | Base | Peak Context | Billed Input | Uncached / Write | Output | Cache Hit | Elapsed (s) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **DeepSeek `dsh-desktop 0.2.2-rc.5`** (`deepseek-flash high`) | `None` (full) | Task | 60 | 5/5, 0 | n/a | **265,377** | **8,776,707** | 243,587 | 19,821 | 97.22% | 142.3 |
+| DeepSeek `dsh-desktop` | `None` (full) | Full | 130 | 5/5, 0 | n/a | 352,118 | 29,711,936 | 302,784 | 54,967 | 98.98% | 597.4 |
+| **OpenAI `OpenAI.Codex` Desktop** (`gpt-6.2-sol high`) | `None` (full) | Task | 54 | 5/5, 0 | n/a | **244,055** | **6,985,307** | 257,371 | 5,547 | 96.32% | 208.1 |
+| OpenAI `OpenAI.Codex` Desktop | `None` (full) | Full | 63 | 5/5, 0 | n/a | 254,341 | 9,234,775 | 269,015 | 12,273 | 97.09% | 370.7 |
+| **Anthropic `Claude Desktop Code`*** (`claude-opus-5-5`) | `Aggressive` (`~2KB` spill) | Task | 32 | 5/5, 0 | 72,201 | **130,897** | **3,334,005** | 89,556 (w:89,492) | 12,536 | 97.31% | 717.2 |
+| Anthropic `Claude Desktop Code`* | `Aggressive` (`~2KB` spill) | Full | 34 | 5/5, 0 | 72,201 | 132,727 | 3,598,739 | 91,392 (w:91,320) | 13,324 | 97.46% | 829.7 |
+| **Google `Antigravity Desktop`** (`gemini-4-neon-high`) | `Moderate` (`~10.3KB`) | Task | 30 | 5/5, 0 | 21,608 | **124,431** | **2,304,531** | 134,437 | 13,034 | 94.17% | 338.0 |
+| Google `Antigravity Desktop` (`neon-high`) | `Moderate` (`~10.3KB`) | Full | 33 | 5/5, 0 | 21,608 | 127,625 | 2,684,460 | 143,022 | 15,532 | 94.67% | 384.0 |
+| **Google `Antigravity Desktop`** (`gemini-4-hydrogen-tiered-xhigh`) | `Moderate` (`~10.3KB`) | Task | 29 | 5/5, 0 | 22,297 | **127,614** | **2,119,959** | 136,667 | 15,879 | 93.55% | 188.0 |
+| Google `Antigravity Desktop` (`hydrogen`) | `Moderate` (`~10.3KB`) | Full | 36 | 5/5, 0 | 22,297 | 141,114 | 3,061,225 | 157,836 | 23,834 | 94.84% | 251.0 |
+| **Google `AGY CLI`** (`gemini-4-neon-high`) | `Moderate` (`~10.3KB`) | Task | 29 | 5/5, 0 | 20,806 | **124,260** | **2,153,818** | 132,440 | 14,203 | 93.85% | 313.0 |
+| Google `AGY CLI` (`neon-high`) | `Moderate` (`~10.3KB`) | Full | 34 | 5/5, 0 | 20,806 | 131,364 | 2,795,873 | 145,746 | 18,444 | 94.79% | 383.0 |
+| Codex CLI P3B `continuous` (`C=400k`) | `None` (full) | Task | n/a | 5/5, 0 | n/a | 237,120 | 3,493,565 | 234,045 | n/a | 93.30% | 186.0 |
+| **Codex CLI P3B `baton T2`** (`Q=120k`) | `None` (`0` trunc.) | Task | n/a | 5/5, 0 | n/a | **89,595** | **1,698,249** | 265,609 | n/a | 84.40% | 249.9 |
+| DSH CLI P3B `continuous` (`C=400k`) | `None` (full) | Task | n/a | 5/5, 0 | n/a | 270,820 | 6,596,930 | 240,706 | n/a | 96.40% | 235.4 |
+| DSH CLI P3B `baton T2` (`Q=120k`) | `None` (`0` trunc.) | Task | n/a | 5/5, 0 | n/a | 102,290 | 4,337,823 | 311,135 | n/a | 92.80% | 388.5 |
+| **DSH CLI P3B `baton T2`** (`Q=160k`) | `None` (`0` trunc.) | Task | n/a | 5/5, 0 | n/a | **128,435** | **3,322,646** | 233,942 | n/a | 93.00% | 333.4 |
+
+- **Why all truncation regimes still breach `120k`**: *Full-window* hosts (`dsh-desktop`, `Codex Desktop`) mirror CLI `continuous` within `3%` (`265.4k`, `244.1k`), compounding quadratic prefix replay (`8.78M` = `5.17x` and `6.99M` = `4.11x` vs. `Codex T2 1.70M`, with cached inputs `8,533,120`/`29,409,152` and `6,727,936`/`8,965,760`, plus `+20.94M` / `+2.25M` post-task tail turns). *Aggressive `>30KB -> ~2KB` spill* (`Claude Desktop Code`) still starts from `72,201` base tokens and accumulates `130,897` peak / `3,334,005` billed (`1.96x`, `717.2s`). *Moderate `~10.3KB` capping* (`10,318 B` max across Antigravity Desktop and `AGY CLI` from `20.8k-22.3k` base) still reaches `124,260-127,614` task peak (`127,625-141,114` full) and `2.12M-2.30M` billed (`1.25x-1.36x`).
+- **Orthogonality & Cross-Ecosystem Algorithmic Robustness**: Truncation only delays single-thread growth, whereas full-output `Codex baton T2 (Q=120k)` bounds peak occupancy to `89,595` (`-27.9%` to `-66.2%` across all 6 clients) and billed input to `1,698,249` (`-19.9%` to `-80.6%`, i.e., `1.25x-5.17x` lower). On DeepSeek, `DSH baton T2 (Q=160k)` cuts peak `-51.6%` (`128.4k` vs `265.4k`) and billed `-62.1%` (`3.32M` vs `8.78M`) vs `dsh-desktop`.
+- **R-009 Honest Scope Boundary**: `*Claude Desktop Code` is reported strictly as an unassisted single-session parity baseline only. Live-host verification in `v0.1.0` covers only **Antigravity (`agy 1.5.15`, Desktop & AGY CLI parity)**, **Codex (CLI & Desktop)**, and **DeepSeek (`dsh` CLI & Desktop)**; the Claude Code plugin (`.claude-plugin/`), T1 hooks, and T2 adapter (`--runner claude`) remain **Experimental / Not Live-Tested (Offline Only) — Use with Caution**.
 
 ### 4.5 Worst-Case vs. Auto-Compaction Analysis (36 Paired Live Seeds & Offline Bounds)
 

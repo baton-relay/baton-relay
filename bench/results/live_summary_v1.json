@@ -143,6 +143,63 @@
       "task_window": {"steps": 60, "peak": 265377, "billed": 8776707, "cached": 8533120, "uncached": 243587, "output": 19821, "cache_hit_pct": 97.22, "elapsed_s": 142.3},
       "full_session": {"steps": 130, "peak": 352118, "billed": 29711936, "cached": 29409152, "uncached": 302784, "output": 54967, "cache_hit_pct": 98.98, "elapsed_s": 597.4},
       "post_task_delta": {"steps": 70, "billed": 20935229}
+    },
+    "claude_desktop": {
+      "client": "Claude Desktop App (Windows) Code tab",
+      "model": "claude-opus-5-5",
+      "ai_family": "Anthropic",
+      "role": "unassisted_single_session_parity_baseline_only",
+      "adapter_status": "Experimental / Not Live-Tested (Claude Code plugin/T1/T2 adapter)",
+      "truncation_policy": {"mode": "aggressive_disk_spill", "label": "~2KB spill", "threshold_bytes": 30720, "preview_bytes": 2048, "detail": "Aggressive disk spill (>30KB -> ~2KB preview)"},
+      "routes_sha256": "da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac",
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "compactions": 0,
+      "task_window": {"steps": 32, "first_step_context": 72201, "peak": 130897, "billed": 3334005, "cached": 3244449, "uncached": 89556, "cache_creation": 89492, "raw_input": 64, "output": 12536, "cache_hit_pct": 97.31, "elapsed_s": 717.2},
+      "full_session": {"steps": 34, "first_step_context": 72201, "peak": 132727, "billed": 3598739, "cached": 3507347, "uncached": 91392, "cache_creation": 91320, "raw_input": 72, "output": 13324, "cache_hit_pct": 97.46, "elapsed_s": 829.7},
+      "post_task_delta": {"steps": 2, "billed": 264734}
+    },
+    "antigravity_desktop_hydrogen": {
+      "client": "Antigravity Desktop",
+      "model": "gemini-4-hydrogen-tiered-xhigh",
+      "ai_family": "Google",
+      "role": "unassisted_single_session_parity_baseline",
+      "truncation_policy": {"mode": "moderate_cap", "label": "~10.3KB cap", "max_bytes": 10318, "detail": "Per-tool output capped at ~10.3KB (10,318 B max)"},
+      "routes_sha256": "da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac",
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "compactions": 0,
+      "task_window": {"steps": 29, "first_step_context": 22297, "peak": 127614, "billed": 2119959, "cached": 1983292, "uncached": 136667, "output": 15879, "cache_hit_pct": 93.55, "elapsed_s": 188.0},
+      "full_session": {"steps": 36, "first_step_context": 22297, "peak": 141114, "billed": 3061225, "cached": 2903389, "uncached": 157836, "output": 23834, "cache_hit_pct": 94.84, "elapsed_s": 251.0},
+      "post_task_delta": {"steps": 7, "billed": 941266}
+    },
+    "antigravity_desktop_neon": {
+      "client": "Antigravity Desktop",
+      "model": "gemini-4-neon-high",
+      "ai_family": "Google",
+      "role": "unassisted_single_session_parity_baseline",
+      "truncation_policy": {"mode": "moderate_cap", "label": "~10.3KB cap", "max_bytes": 10318, "avg_bytes": 9524.6, "detail": "Per-tool output capped at ~10.3KB (10,318 B max)"},
+      "routes_sha256": "da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac",
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "compactions": 0,
+      "task_window": {"steps": 30, "first_step_context": 21608, "peak": 124431, "billed": 2304531, "cached": 2170094, "uncached": 134437, "output": 13034, "cache_hit_pct": 94.17, "elapsed_s": 338.0},
+      "full_session": {"steps": 33, "first_step_context": 21608, "peak": 127625, "billed": 2684460, "cached": 2541438, "uncached": 143022, "output": 15532, "cache_hit_pct": 94.67, "elapsed_s": 384.0},
+      "post_task_delta": {"steps": 3, "billed": 379929}
+    },
+    "agy_cli_neon": {
+      "client": "AGY CLI",
+      "model": "gemini-4-neon-high",
+      "ai_family": "Google",
+      "role": "unassisted_single_session_parity_baseline",
+      "truncation_policy": {"mode": "moderate_cap", "label": "~10.3KB cap", "max_bytes": 10318, "avg_bytes": 9523.9, "detail": "Per-tool output capped at ~10.3KB (10,318 B max)"},
+      "routes_sha256": "da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac",
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "compactions": 0,
+      "task_window": {"steps": 29, "first_step_context": 20806, "peak": 124260, "billed": 2153818, "cached": 2021378, "uncached": 132440, "output": 14203, "cache_hit_pct": 93.85, "elapsed_s": 313.0},
+      "full_session": {"steps": 34, "first_step_context": 20806, "peak": 131364, "billed": 2795873, "cached": 2650127, "uncached": 145746, "output": 18444, "cache_hit_pct": 94.79, "elapsed_s": 383.0},
+      "post_task_delta": {"steps": 5, "billed": 642055}
     }
   },
   "worst_case_vs_auto": {
