@@ -79,17 +79,17 @@ By default, both `GIT_HEAD_DRIFT` and `GIT_WORKTREE_DRIFT` block claim (`exit 4`
 
 ### 4. Evaluate Unified Context Lookahead Gate (`Q / I / C / M`)
 
-Baton Relay decouples the default cognitive quality budget (`Q = 120,000`) from the physical/compaction ceiling `U = min(I, C)` and mandatory pack headroom (`M = 12,000`), deriving `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, and `lookahead = K((5 * hard) // 8)` where `K(x) = 1000 * (x // 1000)`. Hosts with `U >= 132,001` (`claude-200k`, `claude-1m`, `codex-272k`, `codex-400k`, `codex-1m`, `gemini-1m`, provisional `antigravity-1m`) keep the `75K / 100K / 120K` cadence, while tighter shared windows downscale automatically (`shared-128k -> 51K / 69K / 83K`, `shared-64k -> 21K / 29K / 35K`):
+Baton Relay decouples the default cognitive quality budget (`Q = 120,000`) from the physical/compaction ceiling `U = min(I, C)` and mandatory pack headroom (`M = 12,000`), deriving `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, and `lookahead = K((5 * hard) // 8)` where `K(x) = 1000 * (x // 1000)`. Hosts with `U >= 132,001` (`codex-272k`, `codex-400k`, `codex-1m`, provisional `antigravity-1m`, `gemini-1m`, and experimental `claude-200k` / `claude-1m`) keep the `75K / 100K / 120K` cadence, while tighter shared windows downscale automatically (`shared-128k -> 51K / 69K / 83K`, `shared-64k -> 21K / 29K / 35K`):
 
 ```bash
 python3 -B scripts/baton.py --state-dir /tmp/baton-state --json gate \
-  --profile claude-200k \
+  --profile codex-272k \
   --log-file usage.jsonl \
-  --cache-semantics excluded_from_input \
+  --cache-semantics inclusive \
   --usage-scope single_turn
 ```
 
-`gate --profile ... --json` emits `{"ok": true, "gate": ..., "policy": ...}`. Host cache semantics are strictly enforced: Codex uses `inclusive` (`input_tokens` already includes `cached_input_tokens` from single-turn `last_token_usage` / `thread/tokenUsage/updated` `last` / `turn.completed.usage`, never `total_token_usage`), while `dsh` uses `exclusive` (`inputTokens + cacheReadTokens + cacheWriteTokens` from committed `assistant/message` or camelCase usage payloads). Policy precedence resolves as: CLI flags > `BATON_GATE_*` env vars > `<state_dir>/gate_policy.json` > trusted session metadata > `GATE_PROFILES`. Raw `transcript_bytes` / `char_count` telemetry is demoted to advisory (`confidence: "unknown"`), `context_estimated` is capped at `soft_handoff`, and unknown token semantics never trigger numeric `hard_stop`.
+`gate --profile ... --json` emits `{"ok": true, "gate": ..., "policy": ...}`. The example above uses the live-tested `codex-272k` profile (`--cache-semantics inclusive`); `--profile claude-200k` and `--profile claude-1m` (with `--cache-semantics excluded_from_input`) remain available as **experimental optional profiles** pending live Claude Code host verification. Host cache semantics are strictly enforced: Codex uses `inclusive` (`input_tokens` already includes `cached_input_tokens` from single-turn `last_token_usage` / `thread/tokenUsage/updated` `last` / `turn.completed.usage`, never `total_token_usage`), while `dsh` uses `exclusive` (`inputTokens + cacheReadTokens + cacheWriteTokens` from committed `assistant/message` or camelCase usage payloads). Policy precedence resolves as: CLI flags > `BATON_GATE_*` env vars > `<state_dir>/gate_policy.json` > trusted session metadata > `GATE_PROFILES`. Raw `transcript_bytes` / `char_count` telemetry is demoted to advisory (`confidence: "unknown"`), `context_estimated` is capped at `soft_handoff`, and unknown token semantics never trigger numeric `hard_stop`.
 
 ### 5. T0 Structural Fallback (Prompt-Only / No-Telemetry Hosts)
 
@@ -101,9 +101,12 @@ When host token telemetry is unavailable (`confidence: "unknown"` or prompt-only
 
 ## Automation Tiers (T0 / T1 / T2)
 
+> [!WARNING]
+> **Claude Code — Experimental / Not Live-Tested — Use with Caution:** Claude Code plugin templates (`.claude-plugin/`), T1 hooks (`PreToolUse`, `Stop`), and the T2 adapter (`--runner claude`) have **not** been end-to-end live-tested on a real Claude Code host and are verified by offline contract tests only. Live hook payloads, `transcript_path` tail schemas, or permission interactions may differ in production; use with caution. In `v0.1.0`, end-to-end live-host verification covers only **Antigravity**, **Codex CLI**, and **DeepSeek CLI (`dsh`)**.
+
 - **T0 (Manual CLI & Structural Fallback)**: Explicit `plan`, `pack`, `resume`, and `gate` commands in any terminal or host, governed by the `exit_gate` / `12`-round / `128 KiB` fallback rule when token telemetry is absent.
-- **T1 (Hook Advisory)**: Non-blocking lifecycle hooks (`adapters/universal/t1_hooks.py`) normalize telemetry across Claude Code (3-part cache accounting, nested `message.usage` / `context_window.current_usage`, permission-neutral `PreToolUse`, bounded `256 KiB` `transcript_path` tail sampling), Codex (`inclusive` single-turn rollout/app-server/exec usage), `dsh` (`exclusive` camelCase `inputTokens + cacheReadTokens + cacheWriteTokens`), and Gemini CLI (`AfterModel` `promptTokenCount` persistence, `AfterTool` / `BeforeAgent` model-visible `additionalContext`, compatibility `BeforeTool` / `AfterAgent` with `model_visible_injection: false`).
-- **T2 (Headless Loop Runner)**: Explicit external CLI coordinator (`python3 -B adapters/universal/t2_loop.py --runner <claude|gemini|codex|dsh> --allow-headless-exec ...`) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR`, paired with `baton pack --emit-t2-signal` to write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) under CAS worktree leases (`30 s` TTL renewed via `10 s` `renew_lease` heartbeats keyed by `workspace_key`, `owner_token`, and `generation`, failing closed with `LEASE_LOST` if stolen), budget, and cooldown guards.
+- **T1 (Hook Advisory)**: Non-blocking lifecycle hooks (`adapters/universal/t1_hooks.py`) normalize telemetry across Codex (`inclusive` single-turn rollout/app-server/exec usage), `dsh` (`exclusive` camelCase `inputTokens + cacheReadTokens + cacheWriteTokens`), Gemini CLI (`AfterModel` `promptTokenCount` persistence, `AfterTool` / `BeforeAgent` model-visible `additionalContext`, compatibility `BeforeTool` / `AfterAgent` with `model_visible_injection: false`), and Claude Code (**Experimental / Not Live-Tested — Use with Caution**: 3-part cache accounting, nested `message.usage` / `context_window.current_usage`, permission-neutral `PreToolUse`, bounded `256 KiB` `transcript_path` tail sampling; offline contract tests only).
+- **T2 (Headless Loop Runner)**: Explicit external CLI coordinator (`python3 -B adapters/universal/t2_loop.py --runner <codex|dsh|claude|gemini> --allow-headless-exec ...`, where `codex` and `dsh` are live-verified in `v0.1.0` while `claude` and `gemini` are experimental / offline-tested only) injecting `BATON_T2_RUN_ID` and `BATON_STATE_DIR`, paired with `baton pack --emit-t2-signal` to write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) under CAS worktree leases (`30 s` TTL renewed via `10 s` `renew_lease` heartbeats keyed by `workspace_key`, `owner_token`, and `generation`, failing closed with `LEASE_LOST` if stolen), budget, and cooldown guards.
 
 ## Security & Hygiene Boundary
 
@@ -113,7 +116,7 @@ When host token telemetry is unavailable (`confidence: "unknown"` or prompt-only
 
 ## Dual-Install Deduplication
 
-If this repository is installed both via a plugin marketplace (`.claude-plugin`) and as a standalone skill directory (`~/.claude/skills/baton-relay` or `.gemini/skills/baton-relay`), keep only **one** active registration to avoid duplicate skill triggers:
+If this repository is installed both via a plugin marketplace (`.claude-plugin`, Experimental / Not Live-Tested for Claude Code) and as a standalone skill directory (`~/.claude/skills/baton-relay` or `.gemini/skills/baton-relay`), keep only **one** active registration to avoid duplicate skill triggers:
 
 1. Remove or disable the duplicate standalone skill folder when using the plugin marketplace install, **or** disable the plugin registration if managing skills manually.
 2. Never run a `native` host automation loop and the T2 outer runner concurrently on the same Git worktree; the four-domain store rejects concurrent ownership with `WORKTREE_DRIVER_MUTEX` (`exit 5`).

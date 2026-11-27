@@ -4,13 +4,16 @@ Baton Relay separates host integration into progressive tiers (`T0` / `T1` / `T2
 
 ## Honest Host Capability Matrix
 
+> [!WARNING]
+> **v0.1.0 Live Verification Scope & Claude Code Caution:** End-to-end live-host verification in `v0.1.0` covers only **Antigravity**, **Codex CLI**, and **DeepSeek CLI (`dsh`)**. **Claude Code** plugin templates (`.claude-plugin/`), T1 hooks (`PreToolUse`, `Stop`), and the T2 adapter (`--runner claude`) are **Experimental / Not Live-Tested — Use with Caution**: they have passed offline contract tests only and have **not** been live-tested end-to-end against a real Claude Code host, so live hook payloads, `transcript_path` tail schemas, or permission interactions may differ in production.
+
 | Host / Client | Telemetry Accuracy | Hook Visibility | Automation Tier | Default Profile (`lookahead / soft / hard`) | Known Caveats |
 | --- | --- | --- | --- | --- | --- |
-| **Antigravity (`agy`)** | Exact single-turn JSONL when emitted by host (`unknown` if omitted) | `PreInvocation` / `PreToolUse` / `SessionStart` visible; `PostInvocation` / `Stop` lifecycle | Native Connect RPC + 5 hooks (T0 compatible) | `antigravity-1m` provisional (`1M / 32K -> 75K / 100K / 120K`) | Public `PostInvocation` contract does not guarantee token fields on all builds; host auto-compaction ceiling is undocumented |
-| **Claude Code** | Exact 3-part occupancy (`input + cached + cache_creation`) via `message.usage` tail or `context_window.current_usage` | `PreToolUse` emits model-visible `additionalContext` (permission-neutral); `Stop` respects `stop_hook_active` | T0 CLI + T1 (`PreToolUse`, `Stop`) + T2 (`claude -p`) | `claude-200k` (`200K / 32K -> 75K / 100K / 120K`) or `claude-1m` (`1M / 32K`) | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers `C` (pass `--compact-limit` / `BATON_GATE_COMPACT_LIMIT`); raw `transcript_bytes` is advisory only |
-| **Codex CLI** | Single-turn `inclusive` occupancy (`input_tokens` already includes `cached_input_tokens`) via rollout `last_token_usage`, `app-server` `thread/tokenUsage/updated` (`last`), or `turn.completed.usage`; never use cumulative `total_token_usage` | T1 normalized via `extract_codex_usage_observation` / rollout tail | T0 CLI + T2 (`codex exec -C <worktree> -`) | `codex-272k` / `codex-400k` / `codex-1m` (`75K / 100K / 120K`) | Must pass external `--state-dir` before subcommands (`python3 -B scripts/baton.pyz --state-dir <ext> --json ...`); `128K` endpoints must select `shared-128k` (`51K / 69K / 83K`) |
-| **DeepSeek CLI (`dsh`)** | Single-turn `exclusive` occupancy (`inputTokens + cacheReadTokens + cacheWriteTokens`) from committed `assistant/message` (`data.usage`) or camelCase `usage`/`tokenUsage`/`message.usage` | T1 normalized via `extract_dsh_usage_observation` / session tail | T0 CLI + T2 (`dsh --profile headless --json -`) | `default` (`1M` nominal -> `75K / 100K / 120K`; pass `--compact-limit` when `thresholdRatio` lowers ceiling) | `outputTokens` and `reasoningTokens` are excluded from context occupancy; retry-summed `status/step_end` and `assistant/chunk` are ignored |
-| **Gemini CLI** | Exact request-level `promptTokenCount` persisted via `AfterModel` to user-local `state_dir` | `AfterTool` & `BeforeAgent` inject model-visible `additionalContext`; `AfterAgent` is diagnostic only (`model_visible_injection: false`) | T0 CLI + T1 + T2 (`gemini -p`) | `gemini-1m` (`1048576 / 0 / C=524288`, `separate_input -> 75K / 100K / 120K`) | Legacy `BeforeTool`/`AfterAgent`-only configs lack `promptTokenCount` persistence and model-visible post-turn nudges |
+| **Antigravity (`agy`)** | Exact single-turn JSONL when emitted by host (`unknown` if omitted) | `PreInvocation` / `PreToolUse` / `SessionStart` visible; `PostInvocation` / `Stop` lifecycle | Native Connect RPC + 5 hooks (T0 compatible) | `antigravity-1m` provisional (`1M / 32K -> 75K / 100K / 120K`) | **Live-verified (`agy 1.5.15`)**: public `PostInvocation` contract does not guarantee token fields on all builds; host auto-compaction ceiling is undocumented |
+| **Codex CLI** | Single-turn `inclusive` occupancy (`input_tokens` already includes `cached_input_tokens`) via rollout `last_token_usage`, `app-server` `thread/tokenUsage/updated` (`last`), or `turn.completed.usage`; never use cumulative `total_token_usage` | T1 normalized via `extract_codex_usage_observation` / rollout tail | T0 CLI + T2 (`codex exec -C <worktree> -`) | `codex-272k` / `codex-400k` / `codex-1m` (`75K / 100K / 120K`) | **Live-verified (T0/T2 end-to-end)**: must pass external `--state-dir` before subcommands (`python3 -B scripts/baton.pyz --state-dir <ext> --json ...`); `128K` endpoints must select `shared-128k` (`51K / 69K / 83K`) |
+| **DeepSeek CLI (`dsh`)** | Single-turn `exclusive` occupancy (`inputTokens + cacheReadTokens + cacheWriteTokens`) from committed `assistant/message` (`data.usage`) or camelCase `usage`/`tokenUsage`/`message.usage` | T1 normalized via `extract_dsh_usage_observation` / session tail | T0 CLI + T2 (`dsh --profile headless --json -`) | `default` (`1M` nominal -> `75K / 100K / 120K`; pass `--compact-limit` when `thresholdRatio` lowers ceiling) | **Live-verified (T0/T2 end-to-end)**: `outputTokens` and `reasoningTokens` are excluded from context occupancy; retry-summed `status/step_end` and `assistant/chunk` are ignored |
+| **Claude Code** | Exact 3-part occupancy (`input + cached + cache_creation`) via `message.usage` tail or `context_window.current_usage` | `PreToolUse` emits model-visible `additionalContext` (permission-neutral); `Stop` respects `stop_hook_active` | T0 CLI + T1 (`PreToolUse`, `Stop`) + T2 (`claude -p`) | `claude-200k` (`200K / 32K -> 75K / 100K / 120K`, experimental) or `claude-1m` (`1M / 32K`, experimental) | **Experimental / Not Live-Tested — Use with Caution**: offline contract tests only (not live-tested on a real Claude Code host; hook payloads, transcript tail schema, or permission interactions may differ); `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers `C` (`--compact-limit`); raw `transcript_bytes` is advisory only |
+| **Gemini CLI** | Exact request-level `promptTokenCount` persisted via `AfterModel` to user-local `state_dir` | `AfterTool` & `BeforeAgent` inject model-visible `additionalContext`; `AfterAgent` is diagnostic only (`model_visible_injection: false`) | T0 CLI + T1 + T2 (`gemini -p`) | `gemini-1m` (`1048576 / 0 / C=524288`, `separate_input -> 75K / 100K / 120K`) | Offline contract tests only (live host pending); legacy `BeforeTool`/`AfterAgent`-only configs lack `promptTokenCount` persistence and model-visible post-turn nudges |
 | **Cursor / OpenCode / Cline (T0 Hosts)** | No verified external single-turn token telemetry (`confidence: "unknown"`) | None verified (`N/A`) | T0 Manual CLI + Structural Fallback (`baton.py` / `baton.pyz`) | `shared-128k` (`51K / 69K / 83K`), `shared-64k` (`21K / 29K / 35K`), or `default` | Host-internal compaction is opaque; relies on T0 structural triggers (`exit_gate`, `12` rounds, or `128 KiB` output) |
 
 ## Unified Gate Policy (`Q / I / C / M`) & Profiles
@@ -21,7 +24,7 @@ Baton Relay separates host integration into progressive tiers (`T0` / `T1` / `T2
 - `hard = min(Q, K(U - M - 1))`, `soft = K((5 * hard) // 6)`, `lookahead = K((5 * hard) // 8)`.
 - Effective ceilings `U >= 132,001` preserve `75K / 100K / 120K`, while tighter shared windows downscale automatically (`shared-128k`: `96K -> 51K / 69K / 83K`; `shared-64k`: `48K -> 21K / 29K / 35K`).
 
-Named profiles (`GATE_PROFILES`): `default`, `antigravity-1m` (`1M/32K`, provisional), `legacy-120k`, `claude-200k` (`200K/32K`), `claude-1m` (`1M/32K`), `codex-272k` (`272K/32K/C=244800`), `codex-400k` (`400K/128K/C=360000`), `codex-1m` (`1M/32K/C=900000`), `gemini-1m` (`1048576/0/C=524288`, `separate_input`), `shared-128k` (`128K/32K -> 51K/69K/83K`), `shared-64k` (`64K/16K -> 21K/29K/35K`).
+Named profiles (`GATE_PROFILES`): `default`, `antigravity-1m` (`1M/32K`, provisional), `legacy-120k`, `codex-272k` (`272K/32K/C=244800`), `codex-400k` (`400K/128K/C=360000`), `codex-1m` (`1M/32K/C=900000`), `claude-200k` (`200K/32K`, experimental), `claude-1m` (`1M/32K`, experimental), `gemini-1m` (`1048576/0/C=524288`, `separate_input`), `shared-128k` (`128K/32K -> 51K/69K/83K`), `shared-64k` (`64K/16K -> 21K/29K/35K`).
 
 Precedence order: **CLI flags** > **`BATON_GATE_*` env vars** > **`<state_dir>/gate_policy.json`** > **trusted session metadata** > **named profile**. Always place `--state-dir <external_dir>` and `--json` before the subcommand: `python3 -B scripts/baton.pyz --state-dir /tmp/baton-state --json gate --profile <name>` emits `{"ok": true, "gate": ..., "policy": ...}`. Never place `--state-dir` inside a target repository (`STATE_DIR_INSIDE_WORKTREE`, `exit 2`).
 
@@ -34,7 +37,8 @@ T1 adapters (`adapters/universal/t1_hooks.py`) and `src/baton_core/context_gate.
 - **DeepSeek CLI `dsh` (`extract_dsh_usage_observation` / `read_dsh_session_observations`)**:
   - Uses `cache_semantics="exclusive"`: sums `inputTokens + cacheReadTokens + cacheWriteTokens` across committed `assistant/message` (`data.usage`) or camelCase `usage` / `tokenUsage` / `message.usage` / top-level events (`outputTokens` and `reasoningTokens` are excluded from input occupancy; `status/step_end` retry aggregates and `assistant/chunk` are ignored).
 
-- **Claude Code (`adapters/universal/claude_settings_snippet.json`)**:
+- **Claude Code (`adapters/universal/claude_settings_snippet.json` — Experimental / Not Live-Tested — Use with Caution)**:
+  - **Verification status**: These hook definitions and tail parsers pass offline contract tests only and have **not** been end-to-end live-tested against a real Claude Code host; real host hook payloads, `transcript_path` tail schemas, or permission interactions may differ in production.
   - **3-part cache & nested usage**: `excluded_from_input` sums `input_tokens + (cached_tokens or 0) + (cache_creation_tokens or 0)` whenever any cache field is present (capturing cache-write-only turns), supporting nested `message.usage` and `context_window.current_usage`.
   - **Bounded `transcript_path` tail sampling**: Reads up to `256 KiB` from the tail of `transcript_path` (`max_points=8`), skipping sidechains/subagents (`isSidechain`, `parentConversationId`, `nesting_depth >= 1`), deduplicating by `requestId` / `message.id` / `uuid`, and resetting on `compact_boundary`, `isCompactSummary`, or model change so multi-point slope lookahead (e.g., `76K -> 84K`) triggers `soft_warn` (`H = 2.0`).
   - **`PreToolUse` permission neutrality**: Never returns `"permissionDecision": "allow"`; emits only `hookEventName` and optional `additionalContext` (large-read advisories `> 48 KiB` or `> 500` lines plus context warnings) so user permission prompts remain intact.
@@ -46,18 +50,18 @@ T1 adapters (`adapters/universal/t1_hooks.py`) and `src/baton_core/context_gate.
 
 ## T2 Headless Loop Runner & Signal Contract
 
-`adapters/universal/t2_loop.py` (paired with `adapters/universal/t2_watchdog.py`) is an explicit outer coordinator (`--allow-headless-exec` required) that uses fixed argument templates (`shell=False`) and injects `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into subprocess environments:
+`adapters/universal/t2_loop.py` (paired with `adapters/universal/t2_watchdog.py`) is an explicit outer coordinator (`--allow-headless-exec` required) that uses fixed argument templates (`shell=False`) and injects `BATON_T2_RUN_ID` and `BATON_STATE_DIR` into subprocess environments. In `v0.1.0`, end-to-end live T2 execution is verified for `--runner codex` and `--runner dsh`; `--runner claude` (with `--gate-profile claude-200k`) and `--runner gemini` remain experimental (offline contract tests only — use with caution):
 
 ```bash
 python3 -B adapters/universal/t2_loop.py \
   --worktree . \
-  --runner claude \
+  --runner codex \
   --prompt "Complete the refactor and pack a baton snapshot when ready." \
   --allow-headless-exec \
   --max-batons 4 \
   --max-cost-usd 2.00 \
   --cooldown-seconds 5 \
-  --gate-profile claude-200k \
+  --gate-profile codex-272k \
   --hop-timeout-seconds 600 \
   --idle-timeout-seconds 120 \
   --watermark-early-stop hard_stop \
