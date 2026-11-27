@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from _fig_theme import THEMES, svg_open, text_el
+from _fig_theme import THEMES, pill, svg_open, text_el
 
 
 def _pct(v: float) -> str:
@@ -29,11 +29,18 @@ def render_benchmark(theme_name: str, summary: dict[str, Any]) -> str:
     tot = summary["total_events"]
 
     lines: list[str] = [
-        svg_open(w, h, "Synthetic SWE Benchmark Summary"),
+        svg_open(w, h, "Offline Synthetic SWE Benchmark"),
         f'  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="12" fill="{t["canvas"]}" stroke="{t["border"]}" stroke-width="1.5"/>',
-        "  " + text_el(24, 31, "Synthetic SWE Benchmark Summary", fill=t["text"], size=16.5, weight=700),
-        "  " + text_el(24, 49, f"Paired {n_tasks}-task evaluation (N = {n_rep} seeds/task, 120k budget) rendered from summary_v1.json", fill=t["text_sec"], size=11.5),
+        "  " + text_el(24, 31, "Offline Synthetic SWE Benchmark (summary_v1.json)", fill=t["text"], size=16.5, weight=700),
+        "  " + text_el(24, 49, f"Paired {n_tasks}-task synthetic harness (N = {n_rep} seeds/task, 120k budget, synthetic_token_model)", fill=t["text_sec"], size=11.2),
     ]
+    lines.extend(
+        "  " + ln
+        for ln in pill(
+            732, 16, 204, 24, "OFFLINE SYNTHETIC MODEL",
+            fill=t["card"], stroke=t["border"], text_fill=t["slate"], size=9.8, weight=700, mono=True,
+        )
+    )
 
     panels = [(24, "A. Reliability Gates (%)"), (332, "B. Context & Token Cost (k tok)"), (640, "C. Bounded --focus Re-Read Volume")]
     for px, title in panels:

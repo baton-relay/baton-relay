@@ -1,0 +1,148 @@
+{
+  "schema": "baton-live-benchmark-summary/v1",
+  "origin": "live_agent_runs",
+  "cli_cohort": {
+    "engines": {"codex": "codex-cli 0.171.0-alpha.13.2", "dsh": "dsh 0.2.2-rc.5"},
+    "tasks": ["cache-refactor", "journal-migration"],
+    "scheduled_slots": 120,
+    "unique_trials": 108,
+    "passed_trials": 106,
+    "expected_timeouts": 2,
+    "frozen_regressions": 0,
+    "missing_telemetry_fields": 0
+  },
+  "p2": {
+    "ceiling": 96000,
+    "budget_q": 120000,
+    "codex": {
+      "cache-refactor": {
+        "C0": {"done": "3/3", "peak": 116931, "billed": 3713998, "uncached": 1367374, "cache_hit_pct": 63.2, "compactions": 15.0, "elapsed_s": 398.6, "relay_overhead_s": 0.0},
+        "C1": {"done": "3/3", "peak": 60119, "billed": 1406669, "uncached": 271864, "cache_hit_pct": 80.7, "compactions": 0.0, "elapsed_s": 255.8, "relay_overhead_s": 78.4},
+        "T1": {"done": "3/3", "peak": 89507, "billed": 1615573, "uncached": 251349, "cache_hit_pct": 84.4, "compactions": 0.0, "elapsed_s": 239.0, "relay_overhead_s": 61.0},
+        "T2": {"done": "3/3", "peak": 62068, "billed": 1462829, "uncached": 276824, "cache_hit_pct": 81.1, "compactions": 0.0, "elapsed_s": 291.4, "relay_overhead_s": 106.7}
+      },
+      "journal-migration": {
+        "C0": {"done": "3/3", "peak": 117111, "billed": 4447315, "uncached": 1403305, "cache_hit_pct": 68.4, "compactions": 18.33, "elapsed_s": 548.1, "relay_overhead_s": 0.0},
+        "C1": {"done": "3/3", "peak": 61230, "billed": 1465243, "uncached": 272283, "cache_hit_pct": 81.4, "compactions": 0.0, "elapsed_s": 271.3, "relay_overhead_s": 79.9},
+        "T1": {"done": "3/3", "peak": 89449, "billed": 1546526, "uncached": 250910, "cache_hit_pct": 83.8, "compactions": 0.0, "elapsed_s": 245.7, "relay_overhead_s": 54.6},
+        "T2": {"done": "3/3", "peak": 62742, "billed": 1550670, "uncached": 279118, "cache_hit_pct": 82.0, "compactions": 0.0, "elapsed_s": 286.7, "relay_overhead_s": 88.5}
+      }
+    },
+    "dsh": {
+      "cache-refactor": {
+        "C0": {"done": "3/3", "peak": 111255, "billed": 3311484, "uncached": 389415, "cache_hit_pct": 88.2, "compactions": 3.0, "elapsed_s": 281.0, "relay_overhead_s": 0.0},
+        "C1": {"done": "3/3", "peak": 90728, "billed": 4413804, "uncached": 314391, "cache_hit_pct": 92.9, "compactions": 0.0, "elapsed_s": 476.8, "relay_overhead_s": 75.8},
+        "T1": {"done": "3/3", "peak": 99451, "billed": 3614470, "uncached": 311472, "cache_hit_pct": 91.4, "compactions": 1.33, "elapsed_s": 340.1, "relay_overhead_s": 26.0},
+        "T2": {"done": "3/3", "peak": 80693, "billed": 3557185, "uncached": 321302, "cache_hit_pct": 91.0, "compactions": 0.0, "elapsed_s": 443.7, "relay_overhead_s": 53.3}
+      },
+      "journal-migration": {
+        "C0": {"done": "3/3", "peak": 111425, "billed": 4089732, "uncached": 413401, "cache_hit_pct": 89.9, "compactions": 3.0, "elapsed_s": 259.4, "relay_overhead_s": 0.0},
+        "C1": {"done": "3/3", "peak": 81012, "billed": 3665682, "uncached": 290877, "cache_hit_pct": 92.1, "compactions": 0.0, "elapsed_s": 364.0, "relay_overhead_s": 57.0},
+        "T1": {"done": "3/3", "peak": 101685, "billed": 4407403, "uncached": 380864, "cache_hit_pct": 91.4, "compactions": 2.0, "elapsed_s": 338.6, "relay_overhead_s": 22.5},
+        "T2": {"done": "3/3", "peak": 71004, "billed": 2824870, "uncached": 255782, "cache_hit_pct": 90.9, "compactions": 0.0, "elapsed_s": 337.0, "relay_overhead_s": 41.3}
+      }
+    }
+  },
+  "p3a": {
+    "task": "journal-migration",
+    "budget_q": 120000,
+    "ceilings": [64000, 96000, 128000],
+    "codex": {
+      "C0": {
+        "64000": {"done": "0/2", "timeout": true, "peak": null, "billed": null, "uncached": null, "cache_hit_pct": null, "compactions": 39.0, "elapsed_s": null, "billed_before_timeout": [8150000, 8500000]},
+        "96000": {"done": "2/2", "timeout": false, "peak": 117030, "billed": 4058233, "uncached": 1385209, "cache_hit_pct": 65.9, "compactions": 16.5, "elapsed_s": 480.5, "relay_overhead_s": 0.0},
+        "128000": {"done": "2/2", "timeout": false, "peak": 139339, "billed": 2704728, "uncached": 526552, "cache_hit_pct": 80.5, "compactions": 3.5, "elapsed_s": 253.9, "relay_overhead_s": 0.0}
+      },
+      "T1": {
+        "64000": {"done": "2/2", "peak": 106573, "billed": 3493315, "uncached": 742531, "cache_hit_pct": 78.7, "compactions": 15.5, "elapsed_s": 465.0, "relay_overhead_s": 78.8},
+        "96000": {"done": "2/2", "peak": 89455, "billed": 1527023, "uncached": 251887, "cache_hit_pct": 83.5, "compactions": 0.0, "elapsed_s": 241.9, "relay_overhead_s": 54.9},
+        "128000": {"done": "2/2", "peak": 89541, "billed": 1547825, "uncached": 272049, "cache_hit_pct": 82.4, "compactions": 0.0, "elapsed_s": 244.7, "relay_overhead_s": 55.2}
+      },
+      "T2": {
+        "64000": {"done": "2/2", "peak": 56065, "billed": 1433075, "uncached": 299891, "cache_hit_pct": 79.1, "compactions": 0.0, "elapsed_s": 312.1, "relay_overhead_s": 109.7},
+        "96000": {"done": "2/2", "peak": 62905, "billed": 1548018, "uncached": 268722, "cache_hit_pct": 82.6, "compactions": 0.0, "elapsed_s": 272.5, "relay_overhead_s": 81.3},
+        "128000": {"done": "2/2", "peak": 78908, "billed": 1836835, "uncached": 246691, "cache_hit_pct": 86.6, "compactions": 0.0, "elapsed_s": 251.2, "relay_overhead_s": 57.0}
+      }
+    },
+    "dsh": {
+      "C0": {
+        "64000": {"done": "2/2", "peak": 79743, "billed": 3524856, "uncached": 568376, "cache_hit_pct": 83.9, "compactions": 7.0, "elapsed_s": 309.9, "relay_overhead_s": 0.0},
+        "96000": {"done": "2/2", "peak": 110824, "billed": 4335033, "uncached": 396409, "cache_hit_pct": 90.9, "compactions": 3.0, "elapsed_s": 288.0, "relay_overhead_s": 0.0},
+        "128000": {"done": "2/2", "peak": 139602, "billed": 4746518, "uncached": 386390, "cache_hit_pct": 91.9, "compactions": 2.0, "elapsed_s": 285.9, "relay_overhead_s": 0.0}
+      },
+      "T1": {
+        "64000": {"done": "2/2", "peak": 79089, "billed": 3190129, "uncached": 525105, "cache_hit_pct": 83.5, "compactions": 6.5, "elapsed_s": 267.3, "relay_overhead_s": 5.3},
+        "96000": {"done": "2/2", "peak": 98682, "billed": 4365537, "uncached": 339361, "cache_hit_pct": 92.2, "compactions": 1.0, "elapsed_s": 326.5, "relay_overhead_s": 30.6},
+        "128000": {"done": "2/2", "peak": 100576, "billed": 3771390, "uncached": 255678, "cache_hit_pct": 93.2, "compactions": 0.0, "elapsed_s": 304.1, "relay_overhead_s": 26.2}
+      },
+      "T2": {
+        "64000": {"done": "2/2", "peak": 55103, "billed": 2201591, "uncached": 300471, "cache_hit_pct": 86.4, "compactions": 0.0, "elapsed_s": 327.3, "relay_overhead_s": 62.1},
+        "96000": {"done": "2/2", "peak": 73093, "billed": 2535869, "uncached": 248573, "cache_hit_pct": 90.2, "compactions": 0.0, "elapsed_s": 336.7, "relay_overhead_s": 40.9},
+        "128000": {"done": "2/2", "peak": 99246, "billed": 3712332, "uncached": 270028, "cache_hit_pct": 92.7, "compactions": 0.0, "elapsed_s": 354.1, "relay_overhead_s": 35.0}
+      }
+    }
+  },
+  "p3b": {
+    "task": "journal-migration",
+    "budgets": [50000, 90000, 120000, 160000],
+    "codex": {
+      "continuous": {"ceiling": 400000, "peak": 237120, "billed": 3493565, "uncached": 234045, "cache_hit_pct": 93.3, "compactions": 0.0, "elapsed_s": 186.0},
+      "host_auto": {
+        "50000": {"peak": 117214, "billed": 5514376, "uncached": 1533768, "cache_hit_pct": 72.2, "compactions": 25.5, "elapsed_s": 699.8},
+        "90000": {"peak": 117182, "billed": 4258078, "uncached": 1430686, "cache_hit_pct": 66.4, "compactions": 18.0, "elapsed_s": 533.7},
+        "120000": {"peak": 134197, "billed": 2844196, "uncached": 574180, "cache_hit_pct": 79.8, "compactions": 4.0, "elapsed_s": 263.9},
+        "160000": {"peak": 167706, "billed": 2850094, "uncached": 395630, "cache_hit_pct": 86.1, "compactions": 2.0, "elapsed_s": 258.6}
+      },
+      "baton_t2": {
+        "50000": {"peak": 57829, "billed": 1368804, "uncached": 284900, "cache_hit_pct": 79.2, "compactions": 0.0, "elapsed_s": 299.6, "relay_overhead_s": 109.7},
+        "90000": {"peak": 68079, "billed": 1728180, "uncached": 280948, "cache_hit_pct": 83.7, "compactions": 0.0, "elapsed_s": 308.2, "relay_overhead_s": 87.7},
+        "120000": {"peak": 89595, "billed": 1698249, "uncached": 265609, "cache_hit_pct": 84.4, "compactions": 0.0, "elapsed_s": 249.9, "relay_overhead_s": 54.2},
+        "160000": {"peak": 112184, "billed": 1779939, "uncached": 243747, "cache_hit_pct": 86.3, "compactions": 0.0, "elapsed_s": 226.6, "relay_overhead_s": 38.5}
+      }
+    },
+    "dsh": {
+      "continuous": {"ceiling": 400000, "peak": 270820, "billed": 6596930, "uncached": 240706, "cache_hit_pct": 96.4, "compactions": 0.0, "elapsed_s": 235.4},
+      "host_auto": {
+        "50000": {"peak": 63765, "billed": 3097919, "uncached": 808831, "cache_hit_pct": 73.9, "compactions": 14.5, "elapsed_s": 389.6},
+        "90000": {"peak": 100050, "billed": 3329506, "uncached": 411490, "cache_hit_pct": 87.6, "compactions": 4.0, "elapsed_s": 333.8},
+        "120000": {"peak": 135870, "billed": 4460718, "uncached": 413166, "cache_hit_pct": 90.7, "compactions": 2.0, "elapsed_s": 264.0},
+        "160000": {"peak": 170148, "billed": 5762051, "uncached": 376323, "cache_hit_pct": 93.5, "compactions": 1.5, "elapsed_s": 356.1}
+      },
+      "baton_t2": {
+        "50000": {"peak": 69678, "billed": 2643507, "uncached": 279411, "cache_hit_pct": 89.4, "compactions": 0.0, "elapsed_s": 353.5, "relay_overhead_s": 59.5},
+        "90000": {"peak": 106993, "billed": 4538731, "uncached": 292971, "cache_hit_pct": 93.5, "compactions": 0.0, "elapsed_s": 408.4, "relay_overhead_s": 42.1},
+        "120000": {"peak": 102290, "billed": 4337823, "uncached": 311135, "cache_hit_pct": 92.8, "compactions": 0.0, "elapsed_s": 388.5, "relay_overhead_s": 41.4},
+        "160000": {"peak": 128435, "billed": 3322646, "uncached": 233942, "cache_hit_pct": 93.0, "compactions": 0.0, "elapsed_s": 333.4, "relay_overhead_s": 26.2}
+      }
+    }
+  },
+  "desktop_parity": {
+    "task": "journal-migration",
+    "seed": 20261126,
+    "shards": 108,
+    "shard_bytes": 653760,
+    "routes_sha256": "da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac",
+    "codex_desktop": {
+      "client": "OpenAI.Codex 26.1120.6357.0",
+      "cli": "codex 0.171.0-alpha.13.2",
+      "context_window": 475000,
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "compactions": 0,
+      "task_window": {"steps": 54, "peak": 244055, "billed": 6985307, "cached": 6727936, "uncached": 257371, "output": 5547, "cache_hit_pct": 96.32, "elapsed_s": 208.1},
+      "full_session": {"steps": 63, "peak": 254341, "billed": 9234775, "cached": 8965760, "uncached": 269015, "output": 12273, "cache_hit_pct": 97.09, "elapsed_s": 370.7},
+      "post_task_delta": {"steps": 9, "billed": 2249468}
+    },
+    "dsh_desktop": {
+      "client": "@deepseek-ai/dsh-desktop 0.2.2-rc.5",
+      "context_window": 1048576,
+      "compact_threshold": 727040,
+      "held_out_passed": 5,
+      "held_out_total": 5,
+      "compactions": 0,
+      "task_window": {"steps": 60, "peak": 265377, "billed": 8776707, "cached": 8533120, "uncached": 243587, "output": 19821, "cache_hit_pct": 97.22, "elapsed_s": 142.3},
+      "full_session": {"steps": 130, "peak": 352118, "billed": 29711936, "cached": 29409152, "uncached": 302784, "output": 54967, "cache_hit_pct": 98.98, "elapsed_s": 597.4},
+      "post_task_delta": {"steps": 70, "billed": 20935229}
+    }
+  }
+}

@@ -85,7 +85,15 @@ Policy assertions verified in the latency report: `cold_cli_p95_under_80ms: fals
 
 ## 4. Live Dual-Engine Real-Agent Benchmarks (P2 / P3A / P3B)
 
-To complement the offline synthetic harness, we ran three paired live-agent studies across two production coding CLIs -- **Codex CLI** (`codex-cli 0.171.0-alpha.13.2`) and **DeepSeek CLI** (`dsh 0.2.2-rc.5`) -- on isolated Git worktrees of `cache-refactor` and `journal-migration`. Every completed trial was graded externally by five held-out tests plus `test_frozen_public_files` (compatibility invariant check), with 11 harmonized telemetry fields verified for zero missing values.
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-live-benchmarks-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-live-benchmarks-light.svg">
+    <img alt="Live Multi-Engine Agent Benchmarks" src="docs/assets/fig-live-benchmarks-light.svg" width="920">
+  </picture>
+</div>
+
+To complement the offline synthetic harness, we ran three paired live-agent studies across two production coding CLIs -- **Codex CLI** (`codex-cli 0.171.0-alpha.13.2`) and **DeepSeek CLI** (`dsh 0.2.2-rc.5`) -- plus full parity runs on **Codex Desktop** (`OpenAI.Codex 26.1120.6357.0`) and **DeepSeek Harness Desktop** (`dsh-desktop 0.2.2-rc.5`) on isolated Git worktrees of `cache-refactor` and `journal-migration` (backed by `bench/results/live_summary_v1.json`). Every completed trial was graded externally by five held-out tests plus `test_frozen_public_files` (compatibility invariant check), with 11 harmonized telemetry fields verified for zero missing values.
 
 Across **120 scheduled study slots** (**108 unique live executions**, since Study P3A reuses 12 paired `C = 96,000` trials from P2), **106/108 unique trials passed 5/5 held-out tests with zero frozen-file regressions and zero missing telemetry fields**. The only two non-passing trials were expected baseline failures: Codex `C0` under a tight `C = 64,000` host ceiling entered 38-40 repeated native compaction cycles and expired at the `900 s` trial deadline.
 
@@ -170,6 +178,25 @@ Compares unconstrained `continuous` (`C = 400,000`, `0` compactions), matched-bu
 - **vs. unconstrained `continuous` (`C = 400k`)**: Across all four `Q` settings on both engines, `baton (T2)` cuts peak context occupancy by `52.6%-75.6%` and total billed input by `31.2%-60.8%` with `0` compactions and `100%` held-out pass rate.
 - **vs. matched-budget `host-auto` (`C = Q`)**: `baton (T2)` eliminates every native compaction (`0.00` vs. `1.50-25.50`) and slashes uncached input tokens across all eight engine-budget cells (`-38.4%` to `-81.4%` on Codex; `-24.7%` to `-65.5%` on `dsh`).
 - **Pareto knee & cross-engine nuance**: On Codex, `Q = 120,000` forms a sharp knee (`89.6k` peak, `1.70M` billed input, `249.9 s` total -- faster and `40.3%` cheaper in billed input than matched `host-auto`), whereas tighter `Q` inflates relay overhead (`87.7-109.7 s`) and `Q = 160,000` pushes peak past `112k`. On `dsh` (high-output reasoning CLI with `~90%+` prefix cache hit rate), `baton (T2)` wins on both token cost and wall-clock latency at tight (`Q = 50k`, `-65.5%` uncached input, `-36.1 s`) and wide (`Q = 160k`, `-42.3%` billed input, `-37.8%` uncached input, `-22.7 s`) budgets, while mid-range `Q = 90k/120k` trades `+75-125 s` of fresh-session startup overhead for `0` compactions and `24.7%-28.8%` lower uncached input.
+
+### 4.4 Desktop Client Parity & Quadratic Prefix Tax (`live_summary_v1.json`)
+
+To verify whether GUI desktop clients behave like unconstrained `continuous` threads and suffer the same quadratic prefix tax, we executed single-thread `journal-migration` parity runs (`seed = 20261126`, `108` shards / `653,760 B`) on **Codex Desktop** (`OpenAI.Codex 26.1120.6357.0` / `codex 0.171.0-alpha.13.2`, `475k` window) and **DeepSeek Harness Desktop** (`@deepseek-ai/dsh-desktop 0.2.2-rc.5`, `1,048,576` window / `727,040` compaction threshold) against the same external `5`-test verifier (`HOLDOUT_SEED=9001`). Both desktop runs passed `5/5` held-out tests with zero `tests/` edits and produced **byte-identical `routes.json` SHA-256** (`da958daf5c68e8a8a6dc6f1a4bff159f0ff3243234e936f66858f43a9988f7ac`). Because both sessions continued in-thread to audit logs and write a post-task report, we report **Task Window** (through `pytest` / `ALL_TURNS_DONE`) separately from **Full Session** alongside P3B CLI baselines:
+
+| Cohort / Strategy | Steps | Held-Out | Compactions | Peak Context | Billed Input | Cached Input | Uncached Input | Output | Cache Hit | Elapsed (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Codex Desktop (Task Window)** | 54 | 5/5 | 0 | **244,055** | **6,985,307** | 6,727,936 | 257,371 | 5,547 | 96.32% | 208.1 |
+| Codex Desktop (Full Session) | 63 | 5/5 | 0 | 254,341 | 9,234,775 | 8,965,760 | 269,015 | 12,273 | 97.09% | 370.7 |
+| Codex CLI P3B `continuous` (`C=400k`) | n/a | 5/5 | 0 | 237,120 | 3,493,565 | 3,259,520 | 234,045 | n/a | 93.30% | 186.0 |
+| Codex CLI P3B `baton T2` (`Q=120k`) | n/a | 5/5 | 0 | **89,595** | **1,698,249** | 1,432,640 | 265,609 | n/a | 84.40% | 249.9 |
+| **DSH Desktop (Task Window)** | 60 | 5/5 | 0 | **265,377** | **8,776,707** | 8,533,120 | 243,587 | 19,821 | 97.22% | 142.3 |
+| DSH Desktop (Full Session) | 130 | 5/5 | 0 | 352,118 | 29,711,936 | 29,409,152 | 302,784 | 54,967 | 98.98% | 597.4 |
+| DSH CLI P3B `continuous` (`C=400k`) | n/a | 5/5 | 0 | 270,820 | 6,596,930 | 6,356,224 | 240,706 | n/a | 96.40% | 235.4 |
+| DSH CLI P3B `baton T2` (`Q=120k`) | n/a | 5/5 | 0 | **102,290** | **4,337,823** | 4,026,688 | 311,135 | n/a | 92.80% | 388.5 |
+| DSH CLI P3B `baton T2` (`Q=160k`) | n/a | 5/5 | 0 | **128,435** | **3,322,646** | 3,088,704 | 233,942 | n/a | 93.00% | 333.4 |
+
+- **Default desktop behavior mirrors unconstrained `continuous`**: Both desktop clients stayed far below their compaction limits (`0` compactions), with task-window peak occupancy (`244.1k` / `265.4k`) within `3%` of CLI `continuous` (`237.1k` / `270.8k`).
+- **Quadratic prefix tax & post-task tail explosion**: Even at `96.32%-97.22%` cache hit rate, task-window billed input is **`4.11x` CLI `baton T2` (`Q=120k`)** on Codex Desktop and **`2.02x-2.64x` CLI `baton T2`** on DSH Desktop. Continuing follow-up steps at `250k+` waterline compounds cost sharply: `9` post-task steps on Codex Desktop add **`+2,249,468`** billed input (`9.23M` full), and `70` post-task steps on DSH Desktop add **`+20,935,229`** billed input (`2.39x` the coding task itself; `29.71M` full at `352.1k` peak). `antigravity_desktop` parity runs remain pending (`Antigravity` CLI/plugin is verified via `agy 1.5.15`).
 
 ## 5. Privacy-Gated Historical Summary (`bench/telemetry/production_summary_v1.jsonl`)
 

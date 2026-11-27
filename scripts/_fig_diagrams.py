@@ -30,9 +30,9 @@ def render_banner(theme_name: str) -> str:
         "  " + text_el(
             128,
             86,
-            "Deterministic Clean-Window Handoff \u00b7 <= 4096 B \u00b7 Full SHA-256 \u00b7 Zero Dependencies",
+            "Adaptive Q/I/C/M Clean-Window Handoff \u00b7 <= 4096 B \u00b7 Full SHA-256 \u00b7 Cross-Platform \u00b7 Zero Dependencies",
             fill=t["text_sec"],
-            size=13,
+            size=11.3,
             weight=500,
         ),
         "</svg>",

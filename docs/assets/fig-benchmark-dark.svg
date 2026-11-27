@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="Synthetic SWE Benchmark Summary">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="Offline Synthetic SWE Benchmark">
   <rect x="1" y="1" width="958" height="518" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
-  <text x="24" y="31" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" text-anchor="start">Synthetic SWE Benchmark Summary</text>
-  <text x="24" y="49" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start">Paired 3-task evaluation (N = 12 seeds/task, 120k budget) rendered from summary_v1.json</text>
+  <text x="24" y="31" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" text-anchor="start">Offline Synthetic SWE Benchmark (summary_v1.json)</text>
+  <text x="24" y="49" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="400" text-anchor="start">Paired 3-task synthetic harness (N = 12 seeds/task, 120k budget, synthetic_token_model)</text>
+  <rect x="732" y="16" width="204" height="24" rx="6" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="834" y="31.43" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="middle">OFFLINE SYNTHETIC MODEL</text>
   <rect x="24" y="66" width="296" height="408" rx="10" fill="#161B22" stroke="#30363D" stroke-width="1.3"/>
   <text x="38" y="90" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="start">A. Reliability Gates (%)</text>
   <line x1="36" y1="100" x2="308" y2="100" stroke="#262C36" stroke-width="1"/>

@@ -38,20 +38,27 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
         "  " + text_el(
             28,
             52,
-            f"Context occupancy trajectory (Turn 1 to Turn 40, 120k budget) \u00b7 synthetic_v1 means (peak {relay_k:.1f}k vs {cont_k:.1f}k)",
+            f"Unified Q/I/C/M policy \u00b7 Q=120k default ({relay_k:.1f}k vs {cont_k:.1f}k synthetic) \u00b7 scales <64k on tight C",
             fill=t["text_sec"],
-            size=11.5,
+            size=11.0,
         ),
+        *[
+            "  " + ln
+            for ln in pill(
+                624, 16, 270, 24, "hard = min(Q, K(U - M - 1))",
+                fill=t["card"], stroke=t["border"], text_fill=t["sky"], size=10.5, weight=600, mono=True,
+            )
+        ],
         f'  <line x1="28" y1="73" x2="50" y2="73" stroke="{t["rose"]}" stroke-width="3" stroke-linecap="round"/>',
         f'  <circle cx="39" cy="73" r="3.5" fill="{t["rose"]}"/>',
-        "  " + text_el(56, 77, "Continuous / /compact", fill=t["text"], size=11.5, weight=600),
-        f'  <line x1="214" y1="73" x2="236" y2="73" stroke="{t["sky"]}" stroke-width="3" stroke-linecap="round"/>',
-        f'  <circle cx="225" cy="73" r="3.5" fill="{t["emerald"]}"/>',
-        "  " + text_el(242, 77, "Baton Relay (Plan + Lookahead + Focus)", fill=t["text"], size=11.5, weight=600),
-        f'  <line x1="510" y1="73" x2="534" y2="73" stroke="{t["amber"]}" stroke-width="2" stroke-dasharray="5,4"/>',
-        "  " + text_el(540, 77, "100k Lookahead Trigger", fill=t["text_sec"], size=11),
-        f'  <line x1="704" y1="73" x2="728" y2="73" stroke="{t["rose"]}" stroke-width="2" stroke-dasharray="5,4"/>',
-        "  " + text_el(734, 77, "120k Hard Limit", fill=t["text_sec"], size=11),
+        "  " + text_el(56, 77, "Continuous / /compact", fill=t["text"], size=11.2, weight=600),
+        f'  <line x1="204" y1="73" x2="226" y2="73" stroke="{t["sky"]}" stroke-width="3" stroke-linecap="round"/>',
+        f'  <circle cx="215" cy="73" r="3.5" fill="{t["emerald"]}"/>',
+        "  " + text_el(232, 77, "Baton Relay (Q/I/C/M + Focus)", fill=t["text"], size=11.2, weight=600),
+        f'  <line x1="444" y1="73" x2="468" y2="73" stroke="{t["amber"]}" stroke-width="2" stroke-dasharray="5,4"/>',
+        "  " + text_el(474, 77, "100k Lookahead Trigger", fill=t["text_sec"], size=10.8),
+        f'  <line x1="650" y1="73" x2="674" y2="73" stroke="{t["rose"]}" stroke-width="2" stroke-dasharray="5,4"/>',
+        "  " + text_el(680, 77, "Hard Limit: min(Q, K(U-M-1))", fill=t["text_sec"], size=10.8),
     ]
 
     for yk in (0, 40, 80, 120, 160):
@@ -106,6 +113,11 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
     lines.append(f'  <circle cx="{_tx(19):.1f}" cy="{_ty(115.0):.1f}" r="4.5" fill="{t["orange"]}" stroke="{t["canvas"]}" stroke-width="1.5"/>')
     lines.append(f'  <circle cx="{_tx(40):.1f}" cy="{_ty(cont_k):.1f}" r="5" fill="{t["rose"]}" stroke="{t["canvas"]}" stroke-width="1.5"/>')
 
+    # Adaptive Q/I/C/M callout strictly above 120k line and left of Constraint decay pill
+    lines.append(f'  <rect x="86" y="106" width="238" height="42" rx="7" fill="{t["emerald_soft"]}" stroke="{t["emerald_border"]}" stroke-width="1.2"/>')
+    lines.append("  " + text_el(96, 123, "Adaptive Q/I/C/M Scaling", fill=t["emerald"], size=10.3, weight=700))
+    lines.append("  " + text_el(96, 139, "U>=132k -> 120k | C=64k -> 55-56k (0 comp.)", fill=t["text"], size=9.6, weight=600))
+
     # Annotation capsules with zero crossing
     lines.append(f'  <line x1="398" y1="138" x2="{_tx(19) - 3:.1f}" y2="{_ty(115.0) - 4:.1f}" stroke="{t["rose"]}" stroke-width="1.3" stroke-dasharray="3,2"/>')
     lines.extend("  " + ln for ln in pill(334, 114, 128, 24, "Constraint decay", fill=t["rose_soft"], stroke=t["rose_border"], text_fill=t["rose"], size=10.5, weight=700, rx=12))
@@ -117,8 +129,8 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
     lines.extend("  " + ln for ln in pill(682, 173, 174, 22, f"Full re-read ({reread_kb:.1f} KB)", fill=t["amber_soft"], stroke=t["amber_border"], text_fill=t["amber"], size=10.5, weight=700, rx=11))
 
     # Baton Relay callout strictly left of Baton 3 slope, pointing cleanly left to Baton 2 peak
-    lines.append(f'  <line x1="612" y1="217" x2="{_tx(26) + 5:.1f}" y2="{_ty(relay_k - 0.3):.1f}" stroke="{t["emerald"]}" stroke-width="1.3" stroke-dasharray="3,2"/>')
-    lines.extend("  " + ln for ln in pill(612, 206, 214, 23, f"Peak <= {relay_k:.1f}k \u00b7 <= 4096 B", fill=t["emerald_soft"], stroke=t["emerald_border"], text_fill=t["emerald"], size=10.5, weight=700, rx=11.5))
+    lines.append(f'  <line x1="602" y1="217" x2="{_tx(26) + 5:.1f}" y2="{_ty(relay_k - 0.3):.1f}" stroke="{t["emerald"]}" stroke-width="1.3" stroke-dasharray="3,2"/>')
+    lines.extend("  " + ln for ln in pill(602, 206, 226, 23, f"Peak <= {relay_k:.1f}k (Q=120k) \u00b7 <= 4096 B", fill=t["emerald_soft"], stroke=t["emerald_border"], text_fill=t["emerald"], size=10.1, weight=700, rx=11.5))
 
     lines.append("  " + text_el(_tx(40) - 6, _ty(cont_k) - 10, f"~{cont_k:.1f}k peak", fill=t["rose"], size=11, weight=700, anchor="end", mono=True))
     lines.append("</svg>")

@@ -213,13 +213,29 @@ Measured on Python `3.12.10` (`Windows-11-10.0.26300-SP0`, `AMD64`, fixture: `65
 | Tier 4a | Full offline tamper demo (`baton.py demo`, temp Git repo) | 5 | 1068.58 | 1096.98 | 1101.97 |
 | Tier 4b | Full offline tamper demo (`baton.pyz demo`, temp Git repo) | 5 | 1059.88 | 1074.93 | 1077.56 |
 
-## Synthetic SWE Benchmark Summary
+## Live Multi-Engine Benchmarks (Codex & DeepSeek CLI / Desktop)
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-live-benchmarks-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-live-benchmarks-light.svg">
+    <img alt="Live Multi-Engine Agent Benchmarks" src="docs/assets/fig-live-benchmarks-light.svg" width="920">
+  </picture>
+</div>
+
+Real coding-agent evaluations across **108 unique live CLI trials** (`120` scheduled slots, `106/108` passed `5/5` held-out tests with `0` frozen regressions and `0` missing telemetry fields; the only `2` non-passing trials were expected Codex `C0` timeouts under `C = 64k`) plus **2 full Desktop parity runs** (`journal-migration`, identical `routes.json` SHA-256 `da958daf...`, `5/5` held-out pass):
+
+- **Tight-Ceiling Zero-Compaction Invariant (Study P3A, `C in {64k, 96k, 128k}`)**: Ceiling-adaptive `T2` holds `0.00` compactions across every ceiling on both **Codex CLI** and **DeepSeek CLI (`dsh`)**, keeping `C = 64k` peak context strictly below ceiling (`56.1k` / `55.1k`) and cutting billed input `-59.0%` vs `T1` on Codex and `-37.5%` vs `C0` on `dsh` (while Codex `C0` hits `38-40` compactions and times out past `900s`).
+- **Quality Budget Pareto (Study P3B, `Q in {50k..160k}`)**: Across both engines, `baton (T2)` cuts peak occupancy `-52.6%` to `-75.6%` and billed input `-31.2%` to `-60.8%` vs unconstrained `continuous`, with `0` compactions and `-24.7%` to `-81.4%` uncached input vs matched `host-auto` (sharp Pareto knee at `Q = 120k` on Codex: `89.6k` peak, `1.70M` billed, `249.9s`).
+- **Desktop Client Parity & Quadratic Prefix Tax**: **Codex Desktop** (`475k` window) and **DeepSeek Harness Desktop** (`dsh-desktop`, `1M / 727k` threshold) match CLI `continuous` peak within `3%` (`244.1k` and `265.4k`) with `0` compactions, yet even with `96.32%-97.22%` cache hit rates they bill **`6.99M` (`4.11x` CLI `baton T2 Q=120k`)** and **`8.78M` (`2.02x-2.64x` CLI `baton T2`)** during the task window -- and post-task follow-up turns at `250k+` waterline add `+2.25M` (9 steps, `9.23M` full) on Codex Desktop and `+20.94M` (70 steps, `29.71M` full, `352.1k` peak) on DSH Desktop.
+
+## Offline Synthetic SWE Benchmark Summary
 
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-benchmark-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-benchmark-light.svg">
-    <img alt="Synthetic SWE Benchmark Summary" src="docs/assets/fig-benchmark-light.svg" width="920">
+    <img alt="Offline Synthetic SWE Benchmark Summary" src="docs/assets/fig-benchmark-light.svg" width="920">
   </picture>
 </div>
 
@@ -245,17 +261,25 @@ In addition, `bench/telemetry/production_summary_v1.jsonl` publishes only three 
 
 ## Host Compatibility & Capability Matrix
 
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-cross-platform-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-cross-platform-light.svg">
+    <img alt="Cross-Platform Architecture and v0.1.0 Honest Verification Matrix" src="docs/assets/fig-cross-platform-light.svg" width="920">
+  </picture>
+</div>
+
 > [!WARNING]
-> **v0.1.0 Live-Test Coverage & Claude Code Caution:** End-to-end live-host verification in `v0.1.0` covers only **Antigravity**, **Codex CLI**, and **DeepSeek CLI (`dsh`)**. **Claude Code** (plugin templates, T1 hooks, and T2 adapter) is **Experimental / Not Live-Tested — Use with Caution**: it is verified only by offline contract tests and has never been run end-to-end against a live Claude Code host, so live hook payloads, transcript tail schemas, or permission interactions may differ in production.
+> **v0.1.0 Live-Test Coverage & Claude Code Caution:** End-to-end live-host verification in `v0.1.0` covers only **Antigravity (`agy 1.5.15`)**, **Codex (CLI & Desktop)**, and **DeepSeek (`dsh` CLI & Desktop)**. **Claude Code** (plugin templates, T1 hooks, and T2 adapter) is **Experimental / Not Live-Tested (Offline Only) — Use with Caution**: it passes offline contract tests only and has never been run end-to-end against a live Claude Code host, so live hook payloads, transcript tail schemas, or permission interactions may differ in production. **Gemini CLI** passes offline contracts only (`Live Pending`), and **Cursor / OpenCode / Cline** use `T0 Structural Fallback`.
 
 | Host / Client | Telemetry Accuracy & Hook Visibility | Relay Tier (`T0/T1/T2/Native`) | Default Gate Profile | Release Status & Known Caveats |
 | --- | --- | --- | --- | --- |
-| **Antigravity (`agy 1.5.15`)** | Exact single-turn JSONL when emitted (`unknown` if omitted); visible `PreInvocation`/`PreToolUse`/`SessionStart` | Native 5-hook plugin + Connect RPC (T0 compatible) | `antigravity-1m` (provisional `1M/32K -> 75K/100K/120K`) | **Live-verified (`agy 1.5.15`)**: strict `agy plugin validate` (`0` errors, `0` warnings) passed; `PostInvocation` token fields optional and auto-compact limit undocumented |
-| **Codex CLI** | Single-turn `inclusive` occupancy via rollout `last_token_usage`, `app-server` `thread/tokenUsage/updated` (`last`), or `turn.completed.usage`; T1 hooks version-dependent/unverified | T0 + T2 (`codex exec -C <worktree>`) | `codex-272k` / `codex-400k` / `codex-1m` (`75K/100K/120K`) | **Live-verified (T0/T2 end-to-end; see [BENCHMARKS.md](BENCHMARKS.md))**: `app-server` token streaming deferred past `v0.1.0`; `128K` endpoints use `shared-128k` (`51K/69K/83K`) |
-| **DeepSeek CLI (`dsh`)** | Single-turn `exclusive` occupancy (`inputTokens + cacheReadTokens + cacheWriteTokens`) from committed `assistant/message` (`data.usage`) or camelCase usage payloads | T0 + T1 + T2 (`dsh --profile headless --json -`) | `default` (`1M` nominal -> `75K/100K/120K`; pass `--compact-limit` when capped) | **Live-verified (T0/T2 end-to-end; see [BENCHMARKS.md](BENCHMARKS.md))**: `outputTokens` and `reasoningTokens` excluded; retry-summed `status/step_end` and `assistant/chunk` ignored |
-| **Claude Code** | Exact 3-part occupancy (`input + cached + cache_creation`) via `message.usage` `256 KiB` tail or `context_window.current_usage`; permission-neutral `PreToolUse` (`additionalContext` only); `transcript_bytes` demoted to advisory | T0 + T1 (`PreToolUse`, `Stop`) + T2 (`claude -p`) | `claude-200k` / `claude-1m` (`75K/100K/120K`, experimental) | **Experimental / Not Live-Tested — Use with Caution**: offline snippets & contract tests only (not live-tested on a real Claude Code host; hook payloads, transcript tails, or permission interactions may differ in production); `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers `C` (`--compact-limit`) |
-| **Gemini CLI** | Exact `promptTokenCount` persisted via `AfterModel` to `state_dir`; `AfterTool`/`BeforeAgent` emit model-visible `additionalContext`; compat `AfterAgent` has `model_visible_injection: false` | T0 + T1 + T2 (`gemini -p`) | `gemini-1m` (`1048576/0/C=524288`, `separate_input -> 75K/100K/120K`) | Offline snippets & contract tests green (live host pending); legacy `BeforeTool`/`AfterAgent`-only layouts lack `promptTokenCount` persistence |
-| **Cursor / OpenCode / Cline (T0 Hosts)** | No verified external single-turn token telemetry (`confidence: "unknown"`); no verified T1 hooks | T0 Manual CLI + Structural Fallback (`baton.py` / `baton.pyz`) | `shared-128k` (`51K/69K/83K`), `shared-64k` (`21K/29K/35K`), or `default` | Pack via T0 fallback at stage `exit_gate`, `12` top-level tool rounds, or `128 KiB` delivered tool output (`<state_dir>/plans/<workspace_key>.plan.json`) |
+| **Antigravity (`agy 1.5.15`)** | Exact single-turn JSONL when emitted (`unknown` if omitted); visible `PreInvocation`/`PreToolUse`/`SessionStart` | Native 5-hook plugin + Connect RPC (T0 compatible) | `antigravity-1m` (provisional `1M/32K -> 75K/100K/120K`) | **Live-Verified (`agy 1.5.15`)**: strict `agy plugin validate` (`0` errors, `0` warnings) passed; `PostInvocation` token fields optional and auto-compact limit undocumented (`antigravity_desktop` parity pending) |
+| **Codex (CLI & Desktop)** | Single-turn `inclusive` occupancy via rollout `last_token_usage`, `app-server` `thread/tokenUsage/updated` (`last`), or `turn.completed.usage`; Desktop parity tested (`475k` window) | T0 + T2 (`codex exec -C <worktree>`) | `codex-272k` / `codex-400k` / `codex-1m` (`75K/100K/120K`) | **Live-Verified (CLI & Desktop end-to-end; see [BENCHMARKS.md](BENCHMARKS.md))**: CLI P2/P3A/P3B (`0` compactions) + Desktop parity (`5/5` pass, `244.1k` peak, `6.99M` task / `9.23M` full billed = `4.11x` CLI `baton T2 Q=120k`) |
+| **DeepSeek (`dsh` CLI & Desktop)** | Single-turn `exclusive` occupancy (`inputTokens + cacheReadTokens + cacheWriteTokens`) from committed `assistant/message` (`data.usage`); Desktop parity tested (`1M / 727k` threshold) | T0 + T1 + T2 (`dsh --profile headless --json -`) | `default` (`1M` nominal -> `75K/100K/120K`; pass `--compact-limit` when capped) | **Live-Verified (CLI & Desktop end-to-end; see [BENCHMARKS.md](BENCHMARKS.md))**: CLI P2/P3A/P3B (`0` compactions) + Desktop parity (`5/5` pass, `265.4k` task / `352.1k` full peak, `8.78M` task / `29.71M` full billed = `2.02x-2.64x` CLI `baton T2`, `+20.94M` tail) |
+| **Claude Code** | Exact 3-part occupancy (`input + cached + cache_creation`) via `message.usage` `256 KiB` tail or `context_window.current_usage`; permission-neutral `PreToolUse` (`additionalContext` only); `transcript_bytes` demoted to advisory | T0 + T1 (`PreToolUse`, `Stop`) + T2 (`claude -p`) | `claude-200k` / `claude-1m` (`75K/100K/120K`, experimental) | **Experimental / Not Live-Tested (Offline Only) — Use with Caution**: offline snippets & contract tests only (not live-tested on a real Claude Code host); `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers `C` (`--compact-limit`) |
+| **Gemini CLI** | Exact `promptTokenCount` persisted via `AfterModel` to `state_dir`; `AfterTool`/`BeforeAgent` emit model-visible `additionalContext`; compat `AfterAgent` has `model_visible_injection: false` | T0 + T1 + T2 (`gemini -p`) | `gemini-1m` (`1048576/0/C=524288`, `separate_input -> 75K/100K/120K`) | **Offline Contracts (Live Pending)**: offline snippets & contract tests green; legacy `BeforeTool`/`AfterAgent`-only layouts lack `promptTokenCount` persistence |
+| **Cursor / OpenCode / Cline (T0 Hosts)** | No verified external single-turn token telemetry (`confidence: "unknown"`); no verified T1 hooks | T0 Manual CLI + Structural Fallback (`baton.py` / `baton.pyz`) | `shared-128k` (`51K/69K/83K`), `shared-64k` (`21K/29K/35K`), or `default` | **T0 Structural Fallback**: pack via T0 fallback at stage `exit_gate`, `12` top-level tool rounds, or `128 KiB` delivered tool output (`<state_dir>/plans/<workspace_key>.plan.json`) |
 
 ## Security Boundary & Supply-Chain Verification
 
