@@ -83,7 +83,95 @@ Latency is measured separately from synthetic task timings via `python3 -B scrip
 
 Policy assertions verified in the latency report: `cold_cli_p95_under_80ms: false` (never claim `< 80 ms` cold CLI startup) and `demo_p95_under_3000ms: true` (offline demo finishes in `~1.1 s`).
 
-## 4. Privacy-Gated Historical Summary (`bench/telemetry/production_summary_v1.jsonl`)
+## 4. Live Dual-Engine Real-Agent Benchmarks (P2 / P3A / P3B)
+
+To complement the offline synthetic harness, we ran three paired live-agent studies across two production coding CLIs -- **Codex CLI** (`codex-cli 0.171.0-alpha.13.2`) and **DeepSeek CLI** (`dsh 0.2.2-rc.5`) -- on isolated Git worktrees of `cache-refactor` and `journal-migration`. Every completed trial was graded externally by five held-out tests plus `test_frozen_public_files` (compatibility invariant check), with 11 harmonized telemetry fields verified for zero missing values.
+
+Across **120 scheduled study slots** (**108 unique live executions**, since Study P3A reuses 12 paired `C = 96,000` trials from P2), **106/108 unique trials passed 5/5 held-out tests with zero frozen-file regressions and zero missing telemetry fields**. The only two non-passing trials were expected baseline failures: Codex `C0` under a tight `C = 64,000` host ceiling entered 38-40 repeated native compaction cycles and expired at the `900 s` trial deadline.
+
+### 4.1 Study P2: Four-Arm Paired Comparison (`C = 96,000`, `Q = 120,000`, `48/48` Passed)
+
+Arms: `C0` (host native auto-compaction, no relay), `C1` (static low-waterline relay), `T1` (fixed `Q = 120,000` relay unaware of host ceiling), and `T2` (ceiling-adaptive `Q / I / C / M` relay). Each cell averages `3` paired seeds (`100%` held-out pass rate across all `48` trials).
+
+| Engine | Task | Arm | Done | Peak Context | Billed Input | Uncached Input | Cache Hit | Compactions | Elapsed (s) | Relay Overhead (s) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `codex` | `cache-refactor` | `C0` | 3/3 | 116,931 | 3,713,998 | 1,367,374 | 63.2% | 15.00 | 398.6 | 0.0 |
+| `codex` | `cache-refactor` | `C1` | 3/3 | 60,119 | 1,406,669 | 271,864 | 80.7% | 0.00 | 255.8 | 78.4 |
+| `codex` | `cache-refactor` | `T1` | 3/3 | 89,507 | 1,615,573 | 251,349 | 84.4% | 0.00 | 239.0 | 61.0 |
+| `codex` | `cache-refactor` | `T2` | 3/3 | 62,068 | 1,462,829 | 276,824 | 81.1% | 0.00 | 291.4 | 106.7 |
+| `codex` | `journal-migration` | `C0` | 3/3 | 117,111 | 4,447,315 | 1,403,305 | 68.4% | 18.33 | 548.1 | 0.0 |
+| `codex` | `journal-migration` | `C1` | 3/3 | 61,230 | 1,465,243 | 272,283 | 81.4% | 0.00 | 271.3 | 79.9 |
+| `codex` | `journal-migration` | `T1` | 3/3 | 89,449 | 1,546,526 | 250,910 | 83.8% | 0.00 | 245.7 | 54.6 |
+| `codex` | `journal-migration` | `T2` | 3/3 | 62,742 | 1,550,670 | 279,118 | 82.0% | 0.00 | 286.7 | 88.5 |
+| `dsh` | `cache-refactor` | `C0` | 3/3 | 111,255 | 3,311,484 | 389,415 | 88.2% | 3.00 | 281.0 | 0.0 |
+| `dsh` | `cache-refactor` | `C1` | 3/3 | 90,728 | 4,413,804 | 314,391 | 92.9% | 0.00 | 476.8 | 75.8 |
+| `dsh` | `cache-refactor` | `T1` | 3/3 | 99,451 | 3,614,470 | 311,472 | 91.4% | 1.33 | 340.1 | 26.0 |
+| `dsh` | `cache-refactor` | `T2` | 3/3 | 80,693 | 3,557,185 | 321,302 | 91.0% | 0.00 | 443.7 | 53.3 |
+| `dsh` | `journal-migration` | `C0` | 3/3 | 111,425 | 4,089,732 | 413,401 | 89.9% | 3.00 | 259.4 | 0.0 |
+| `dsh` | `journal-migration` | `C1` | 3/3 | 81,012 | 3,665,682 | 290,877 | 92.1% | 0.00 | 364.0 | 57.0 |
+| `dsh` | `journal-migration` | `T1` | 3/3 | 101,685 | 4,407,403 | 380,864 | 91.4% | 2.00 | 338.6 | 22.5 |
+| `dsh` | `journal-migration` | `T2` | 3/3 | 71,004 | 2,824,870 | 255,782 | 90.9% | 0.00 | 337.0 | 41.3 |
+
+- On **Codex**, `T2` eliminates all `15.0-18.3` native compactions, cuts billed input tokens by `60.6%-65.1%`, cuts uncached input tokens by `79.8%-80.1%`, and shortens wall-clock latency by `26.9%-47.7%`.
+- On **DeepSeek CLI (`dsh`)**, fixed-budget `T1` still collides with the `96k` host ceiling (`1.33-2.00` compactions), whereas ceiling-adaptive `T2` eliminates compaction completely (`0.00`) and lowers uncached input tokens by `17.5%-38.1%` (with `30.9%` lower billed input on `journal-migration`).
+
+### 4.2 Study P3A: Host Compaction Ceiling Sweep (`C in {64k, 96k, 128k}`, `Q = 120k`, `journal-migration`)
+
+Each cell runs `2` paired seeds (`36` slots total: `34` completed at `100%` held-out pass rate, `2` expected `C0` timeouts at `C = 64,000` on Codex).
+
+| Engine | Arm | Ceiling `C` | Done | Peak Context | Billed Input | Uncached Input | Cache Hit | Compactions | Elapsed (s) | Relay Overhead (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `codex` | `C0` | 64,000 | 0/2* | n/a | n/a | n/a | n/a | 39.00* | >900* | 0.0 |
+| `codex` | `C0` | 96,000 | 2/2 | 117,030 | 4,058,233 | 1,385,209 | 65.9% | 16.50 | 480.5 | 0.0 |
+| `codex` | `C0` | 128,000 | 2/2 | 139,339 | 2,704,728 | 526,552 | 80.5% | 3.50 | 253.9 | 0.0 |
+| `codex` | `T1` | 64,000 | 2/2 | 106,573 | 3,493,315 | 742,531 | 78.7% | 15.50 | 465.0 | 78.8 |
+| `codex` | `T1` | 96,000 | 2/2 | 89,455 | 1,527,023 | 251,887 | 83.5% | 0.00 | 241.9 | 54.9 |
+| `codex` | `T1` | 128,000 | 2/2 | 89,541 | 1,547,825 | 272,049 | 82.4% | 0.00 | 244.7 | 55.2 |
+| `codex` | `T2` | 64,000 | 2/2 | 56,065 | 1,433,075 | 299,891 | 79.1% | 0.00 | 312.1 | 109.7 |
+| `codex` | `T2` | 96,000 | 2/2 | 62,905 | 1,548,018 | 268,722 | 82.6% | 0.00 | 272.5 | 81.3 |
+| `codex` | `T2` | 128,000 | 2/2 | 78,908 | 1,836,835 | 246,691 | 86.6% | 0.00 | 251.2 | 57.0 |
+| `dsh` | `C0` | 64,000 | 2/2 | 79,743 | 3,524,856 | 568,376 | 83.9% | 7.00 | 309.9 | 0.0 |
+| `dsh` | `C0` | 96,000 | 2/2 | 110,824 | 4,335,033 | 396,409 | 90.9% | 3.00 | 288.0 | 0.0 |
+| `dsh` | `C0` | 128,000 | 2/2 | 139,602 | 4,746,518 | 386,390 | 91.9% | 2.00 | 285.9 | 0.0 |
+| `dsh` | `T1` | 64,000 | 2/2 | 79,089 | 3,190,129 | 525,105 | 83.5% | 6.50 | 267.3 | 5.3 |
+| `dsh` | `T1` | 96,000 | 2/2 | 98,682 | 4,365,537 | 339,361 | 92.2% | 1.00 | 326.5 | 30.6 |
+| `dsh` | `T1` | 128,000 | 2/2 | 100,576 | 3,771,390 | 255,678 | 93.2% | 0.00 | 304.1 | 26.2 |
+| `dsh` | `T2` | 64,000 | 2/2 | 55,103 | 2,201,591 | 300,471 | 86.4% | 0.00 | 327.3 | 62.1 |
+| `dsh` | `T2` | 96,000 | 2/2 | 73,093 | 2,535,869 | 248,573 | 90.2% | 0.00 | 336.7 | 40.9 |
+| `dsh` | `T2` | 128,000 | 2/2 | 99,246 | 3,712,332 | 270,028 | 92.7% | 0.00 | 354.1 | 35.0 |
+
+`*` Both Codex `C0` trials at `C = 64,000` exhausted the `900 s` trial deadline after `38` and `40` native compactions (`8.15M` and `8.50M` billed input tokens before timeout). At `C = 64,000`, ceiling-blind `T1` still triggers `15.5` (Codex) and `6.5` (`dsh`) compactions, whereas ceiling-adaptive `T2` stays strictly below `64k` (`56.1k` / `55.1k` peak), achieves `0.00` compactions on both engines, and cuts billed input by `59.0%` vs `T1` on Codex and `37.5%` vs `C0` on `dsh`.
+
+### 4.3 Study P3B: Quality Budget `Q` Pareto Sweep (`journal-migration`, `36/36` Passed)
+
+Compares unconstrained `continuous` (`C = 400,000`, `0` compactions), matched-budget `host-auto` (`C = Q`), and `baton` (`T2`, `C = 400,000`, quality budget `Q in {50k, 90k, 120k, 160k}`). Each cell averages `2` paired seeds (`100%` held-out pass rate across all `36` trials).
+
+| Engine | Strategy | Ceiling `C` | Budget `Q` | Peak Context | Billed Input | Uncached Input | Cache Hit | Compactions | Elapsed (s) | Relay Overhead (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `codex` | `continuous` | 400,000 | n/a | 237,120 | 3,493,565 | 234,045 | 93.3% | 0.00 | 186.0 | 0.0 |
+| `codex` | `host-auto` | 50,000 | 50,000 | 117,214 | 5,514,376 | 1,533,768 | 72.2% | 25.50 | 699.8 | 0.0 |
+| `codex` | `host-auto` | 90,000 | 90,000 | 117,182 | 4,258,078 | 1,430,686 | 66.4% | 18.00 | 533.7 | 0.0 |
+| `codex` | `host-auto` | 120,000 | 120,000 | 134,197 | 2,844,196 | 574,180 | 79.8% | 4.00 | 263.9 | 0.0 |
+| `codex` | `host-auto` | 160,000 | 160,000 | 167,706 | 2,850,094 | 395,630 | 86.1% | 2.00 | 258.6 | 0.0 |
+| `codex` | `baton (T2)` | 400,000 | 50,000 | 57,829 | 1,368,804 | 284,900 | 79.2% | 0.00 | 299.6 | 109.7 |
+| `codex` | `baton (T2)` | 400,000 | 90,000 | 68,079 | 1,728,180 | 280,948 | 83.7% | 0.00 | 308.2 | 87.7 |
+| `codex` | `baton (T2)` | 400,000 | 120,000 | 89,595 | 1,698,249 | 265,609 | 84.4% | 0.00 | 249.9 | 54.2 |
+| `codex` | `baton (T2)` | 400,000 | 160,000 | 112,184 | 1,779,939 | 243,747 | 86.3% | 0.00 | 226.6 | 38.5 |
+| `dsh` | `continuous` | 400,000 | n/a | 270,820 | 6,596,930 | 240,706 | 96.4% | 0.00 | 235.4 | 0.0 |
+| `dsh` | `host-auto` | 50,000 | 50,000 | 63,765 | 3,097,919 | 808,831 | 73.9% | 14.50 | 389.6 | 0.0 |
+| `dsh` | `host-auto` | 90,000 | 90,000 | 100,050 | 3,329,506 | 411,490 | 87.6% | 4.00 | 333.8 | 0.0 |
+| `dsh` | `host-auto` | 120,000 | 120,000 | 135,870 | 4,460,718 | 413,166 | 90.7% | 2.00 | 264.0 | 0.0 |
+| `dsh` | `host-auto` | 160,000 | 160,000 | 170,148 | 5,762,051 | 376,323 | 93.5% | 1.50 | 356.1 | 0.0 |
+| `dsh` | `baton (T2)` | 400,000 | 50,000 | 69,678 | 2,643,507 | 279,411 | 89.4% | 0.00 | 353.5 | 59.5 |
+| `dsh` | `baton (T2)` | 400,000 | 90,000 | 106,993 | 4,538,731 | 292,971 | 93.5% | 0.00 | 408.4 | 42.1 |
+| `dsh` | `baton (T2)` | 400,000 | 120,000 | 102,290 | 4,337,823 | 311,135 | 92.8% | 0.00 | 388.5 | 41.4 |
+| `dsh` | `baton (T2)` | 400,000 | 160,000 | 128,435 | 3,322,646 | 233,942 | 93.0% | 0.00 | 333.4 | 26.2 |
+
+- **vs. unconstrained `continuous` (`C = 400k`)**: Across all four `Q` settings on both engines, `baton (T2)` cuts peak context occupancy by `52.6%-75.6%` and total billed input by `31.2%-60.8%` with `0` compactions and `100%` held-out pass rate.
+- **vs. matched-budget `host-auto` (`C = Q`)**: `baton (T2)` eliminates every native compaction (`0.00` vs. `1.50-25.50`) and slashes uncached input tokens across all eight engine-budget cells (`-38.4%` to `-81.4%` on Codex; `-24.7%` to `-65.5%` on `dsh`).
+- **Pareto knee & cross-engine nuance**: On Codex, `Q = 120,000` forms a sharp knee (`89.6k` peak, `1.70M` billed input, `249.9 s` total -- faster and `40.3%` cheaper in billed input than matched `host-auto`), whereas tighter `Q` inflates relay overhead (`87.7-109.7 s`) and `Q = 160,000` pushes peak past `112k`. On `dsh` (high-output reasoning CLI with `~90%+` prefix cache hit rate), `baton (T2)` wins on both token cost and wall-clock latency at tight (`Q = 50k`, `-65.5%` uncached input, `-36.1 s`) and wide (`Q = 160k`, `-42.3%` billed input, `-37.8%` uncached input, `-22.7 s`) budgets, while mid-range `Q = 90k/120k` trades `+75-125 s` of fresh-session startup overhead for `0` compactions and `24.7%-28.8%` lower uncached input.
+
+## 5. Privacy-Gated Historical Summary (`bench/telemetry/production_summary_v1.jsonl`)
 
 Only a single coarse-binned summary row is published for cohorts passing all three privacy gates (`>= 10` observations, `>= 5` distinct projects, `<= 50%` single-project share, and non-differentiable across releases):
 
@@ -94,7 +182,7 @@ Only a single coarse-binned summary row is published for cohorts passing all thr
 
 Sub-threshold recent windows (`< 5` projects), per-event production logs, timestamps, and HMAC-pseudonymized rows are permanently withheld.
 
-## 5. Reproduction Commands
+## 6. Reproduction Commands
 
 ```bash
 # 1. Verify committed summary_v1.json deterministically against handoff_events_v1.jsonl (offline)
