@@ -1,19 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="420" viewBox="0 0 920 420" role="img" aria-label="Clean-Window Handoff vs Continuous and Compaction">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="420" viewBox="0 0 920 420" role="img" aria-label="Clean-Window Handoff vs Auto-Compaction">
   <rect x="1" y="1" width="918" height="418" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
-  <text x="28" y="33" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" text-anchor="start">Clean-Window Handoff vs. Continuous / Compaction</text>
-  <text x="28" y="52" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">Unified Q/I/C/M policy · Q=120k default (92.0k vs 154.8k synthetic) · scales &lt;64k on tight C</text>
+  <text x="28" y="33" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" text-anchor="start">Clean-Window Handoff vs. Auto-Compaction</text>
+  <text x="28" y="52" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" text-anchor="start">Unified Q/I/C/M policy · Q=120k default (92.0k peak, &lt;= 4096 B, 0 comp.) · scales &lt;64k on tight C</text>
   <rect x="624" y="16" width="270" height="24" rx="6" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
   <text x="759" y="31.675" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" text-anchor="middle">hard = min(Q, K(U - M - 1))</text>
   <line x1="28" y1="73" x2="50" y2="73" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/>
   <circle cx="39" cy="73" r="3.5" fill="#E11D48"/>
-  <text x="56" y="77" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="600" text-anchor="start">Continuous / /compact</text>
-  <line x1="204" y1="73" x2="226" y2="73" stroke="#0284C7" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="215" cy="73" r="3.5" fill="#059669"/>
-  <text x="232" y="77" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="600" text-anchor="start">Baton Relay (Q/I/C/M + Focus)</text>
+  <text x="56" y="77" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="start">Auto-compact / /compact</text>
+  <line x1="214" y1="73" x2="236" y2="73" stroke="#0284C7" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="225" cy="73" r="3.5" fill="#059669"/>
+  <text x="242" y="77" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="start">Baton Relay (Q/I/C/M + Focus)</text>
   <line x1="444" y1="73" x2="468" y2="73" stroke="#D97706" stroke-width="2" stroke-dasharray="5,4"/>
-  <text x="474" y="77" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" text-anchor="start">100k Lookahead Trigger</text>
-  <line x1="650" y1="73" x2="674" y2="73" stroke="#E11D48" stroke-width="2" stroke-dasharray="5,4"/>
-  <text x="680" y="77" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" text-anchor="start">Hard Limit: min(Q, K(U-M-1))</text>
+  <text x="474" y="77" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="400" text-anchor="start">100k Lookahead Trigger</text>
+  <line x1="646" y1="73" x2="670" y2="73" stroke="#E11D48" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="676" y="77" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="400" text-anchor="start">Hard Limit: min(Q, K(U-M-1))</text>
   <line x1="78" y1="360.0" x2="882" y2="360.0" stroke="#D0D7DE" stroke-width="1"/>
   <text x="68" y="364" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="400" text-anchor="end">0k</text>
   <line x1="78" y1="296.0" x2="882" y2="296.0" stroke="#E2E8F0" stroke-width="1"/>
@@ -68,23 +68,31 @@
   <text x="510.923" y="346.175" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Baton 2</text>
   <rect x="757.231" y="332" width="64" height="21" rx="10" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
   <text x="789.231" y="346.175" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Baton 3</text>
-  <polyline points="78.0,328.0 160.5,289.6 263.5,241.6 366.6,201.6 449.1,176.0 469.7,244.8 531.5,203.2 614.0,171.2 696.5,150.4 778.9,131.2 882.0,112.3" fill="none" stroke="#E11D48" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="449.1" cy="176.0" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle cx="882.0" cy="112.3" r="5" fill="#E11D48" stroke="#FFFFFF" stroke-width="1.5"/>
-  <rect x="86" y="106" width="238" height="42" rx="7" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1.2"/>
-  <text x="96" y="123" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Adaptive Q/I/C/M Scaling</text>
-  <text x="96" y="139" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">U&gt;=132k -&gt; 120k | C=64k -&gt; 55-56k (0 comp.)</text>
-  <line x1="398" y1="138" x2="446.1" y2="172.0" stroke="#E11D48" stroke-width="1.3" stroke-dasharray="3,2"/>
-  <rect x="334" y="114" width="128" height="24" rx="12" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
-  <text x="398" y="129.675" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Constraint decay</text>
-  <line x1="600" y1="138" x2="675.8" y2="151.2" stroke="#E11D48" stroke-width="1.3" stroke-dasharray="3,2"/>
-  <rect x="516" y="114" width="168" height="24" rx="12" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
-  <text x="600" y="129.675" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">No SHA-256 drift check</text>
-  <line x1="766" y1="173" x2="778.9" y2="136.2" stroke="#D97706" stroke-width="1.3" stroke-dasharray="3,2"/>
-  <rect x="682" y="173" width="174" height="22" rx="11" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
-  <text x="769" y="187.675" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">Full re-read (75.4 KB)</text>
-  <line x1="602" y1="217" x2="598.4" y2="213.3" stroke="#059669" stroke-width="1.3" stroke-dasharray="3,2"/>
-  <rect x="602" y="206" width="226" height="23" rx="11.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
-  <text x="715" y="221.035" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="700" text-anchor="middle">Peak &lt;= 92.0k (Q=120k) · &lt;= 4096 B</text>
-  <text x="876" y="102.32" fill="#E11D48" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" text-anchor="end">~154.8k peak</text>
+  <polyline points="428.5,238.4 614.0,212.8 778.9,190.4" fill="none" stroke="#D97706" stroke-width="1.8" stroke-dasharray="4,3" opacity="0.85"/>
+  <polyline points="78.0,331.2 160.5,286.4 263.5,228.8 346.0,180.8 407.8,148.8 428.5,238.4 510.9,187.2 593.4,144.0 614.0,212.8 696.5,169.6 758.3,139.2 778.9,190.4 882.0,139.2" fill="none" stroke="#E11D48" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="407.8" cy="148.8" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="593.4" cy="144.0" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="758.3" cy="139.2" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="428.5" cy="238.4" r="3.6" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
+  <circle cx="614.0" cy="212.8" r="3.6" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
+  <circle cx="778.9" cy="190.4" r="3.6" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
+  <circle cx="882.0" cy="139.2" r="4.5" fill="#E11D48" stroke="#FFFFFF" stroke-width="1.5"/>
+  <rect x="86" y="104" width="238" height="42" rx="7" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1.2"/>
+  <text x="96" y="121" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Adaptive Q/I/C/M Scaling</text>
+  <text x="96" y="137" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">U&gt;=132k -&gt; 120k | C=64k -&gt; 55-56k (0 comp.)</text>
+  <line x1="407.8" y1="128" x2="407.8" y2="143.8" stroke="#E11D48" stroke-width="1.3" stroke-dasharray="3,2"/>
+  <rect x="340" y="106" width="134" height="22" rx="11" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
+  <text x="407" y="120.605" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="middle">Constraint decay</text>
+  <line x1="593.4" y1="128" x2="593.4" y2="139.0" stroke="#E11D48" stroke-width="1.3" stroke-dasharray="3,2"/>
+  <rect x="496" y="106" width="172" height="22" rx="11" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
+  <text x="582" y="120.605" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="middle">No SHA-256 drift check</text>
+  <line x1="758.3" y1="128" x2="758.3" y2="134.2" stroke="#E11D48" stroke-width="1.3" stroke-dasharray="3,2"/>
+  <rect x="682" y="106" width="188" height="22" rx="11" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
+  <text x="776" y="120.605" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="middle">Repeated lossy compaction</text>
+  <line x1="778.9" y1="194.9" x2="778.9" y2="212" stroke="#D97706" stroke-width="1.3" stroke-dasharray="3,2"/>
+  <rect x="634" y="212" width="192" height="22" rx="11" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="730" y="226.5" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">Rising floor: 76k -&gt; 92k -&gt; 106k</text>
+  <line x1="806" y1="300" x2="805.7" y2="257.6" stroke="#059669" stroke-width="1.3" stroke-dasharray="3,2"/>
+  <rect x="728" y="300" width="152" height="22" rx="11" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="804" y="314.57" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" text-anchor="middle">Peak 92.0k · 3.2k reset</text>
 </svg>

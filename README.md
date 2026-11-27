@@ -14,7 +14,7 @@ Baton Relay replaces lossy in-thread summarization with explicit, immutable chec
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-clean-window-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-clean-window-light.svg">
-    <img alt="Clean-Window Handoff vs Continuous and Compaction" src="docs/assets/fig-clean-window-light.svg" width="900">
+    <img alt="Clean-Window Handoff vs Auto-Compaction" src="docs/assets/fig-clean-window-light.svg" width="900">
   </picture>
 </div>
 
