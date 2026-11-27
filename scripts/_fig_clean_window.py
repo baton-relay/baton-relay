@@ -34,6 +34,11 @@ def _arrow_head(x1: float, y1: float, x2: float, y2: float, fill: str, size: flo
     return f'  <polygon points="{pts}" fill="{fill}"/>'
 
 
+def _diamond(cx: float, cy: float, r: float, *, fill: str, stroke: str, stroke_width: float = 1.6) -> str:
+    pts = f"{cx:.1f},{cy - r:.1f} {cx + r:.1f},{cy:.1f} {cx:.1f},{cy + r:.1f} {cx - r:.1f},{cy:.1f}"
+    return f'  <polygon points="{pts}" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_width:g}"/>'
+
+
 def _callout_card(
     x: float,
     y: float,
@@ -71,15 +76,15 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
     reread_b = round(by_arm["relay"]["reread_bytes_mean"])
 
     lines: list[str] = [
-        svg_open(w, h, "Clean-Window Lookahead Relay vs Auto-Compaction"),
+        svg_open(w, h, "Clean-Window Two-Tier Lookahead Relay vs Auto-Compaction"),
         f'  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="12" fill="{t["canvas"]}" stroke="{t["border"]}" stroke-width="1.5"/>',
         "  " + text_el(28, 32, "Clean-Window Lookahead Relay vs. Auto-Compaction", fill=t["text"], size=16.2, weight=700),
         "  " + text_el(
             28,
             51,
-            f"Slope-aware lookahead (75k-100k band) \u00b7 Q=120k ({relay_k:.1f}k peak, <=4 KiB, 0 comp.) \u00b7 explicit handoff cost",
+            f"Two-tier lookahead (Strategic plan <75k + Tactical slope 75k-100k) \u00b7 Q=120k ({relay_k:.1f}k peak, <=4 KiB, 0 comp.)",
             fill=t["text_sec"],
-            size=10.5,
+            size=10.2,
         ),
         *[
             "  " + ln
@@ -88,23 +93,25 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
                 fill=t["card"], stroke=t["border"], text_fill=t["sky"], size=10.3, weight=600, mono=True,
             )
         ],
-        # Compact single-row legend (6 items, well spaced across x=28..892)
+        # Compact single-row legend (7 items, balanced across x=28..886)
         f'  <line x1="28" y1="72" x2="46" y2="72" stroke="{t["rose"]}" stroke-width="2.8" stroke-linecap="round"/>',
         f'  <circle cx="37" cy="72" r="3.0" fill="{t["rose"]}"/>',
-        "  " + text_el(52, 76, "Auto-compact", fill=t["text"], size=10.4, weight=600),
-        f'  <line x1="142" y1="72" x2="160" y2="72" stroke="{t["sky"]}" stroke-width="2.8" stroke-linecap="round"/>',
-        f'  <circle cx="151" cy="72" r="3.0" fill="{t["sky"]}"/>',
-        "  " + text_el(166, 76, "Baton Relay (work)", fill=t["text"], size=10.4, weight=600),
-        f'  <line x1="288" y1="72" x2="306" y2="72" stroke="{t["emerald"]}" stroke-width="3.6" stroke-linecap="round"/>',
-        f'  <circle cx="306" cy="72" r="3.2" fill="{t["emerald"]}"/>',
-        "  " + text_el(314, 76, "Pack tail (+1 turn)", fill=t["text"], size=10.4, weight=600),
-        f'  <line x1="432" y1="72" x2="452" y2="72" stroke="{t["amber"]}" stroke-width="2.0" stroke-dasharray="4,3"/>',
-        _arrow_head(432, 72, 456, 72, t["amber"], size=6.0),
-        "  " + text_el(462, 76, "Slope projection (H<=3)", fill=t["text_sec"], size=10.3),
-        f'  <rect x="606" y="66" width="16" height="12" rx="2" fill="{t["amber_fill"]}" opacity="0.22" stroke="{t["amber"]}" stroke-width="0.9"/>',
-        "  " + text_el(628, 76, "75k-100k monitor", fill=t["text_sec"], size=10.3),
-        f'  <line x1="744" y1="72" x2="764" y2="72" stroke="{t["rose"]}" stroke-width="1.8" stroke-dasharray="5,3"/>',
-        "  " + text_el(770, 76, "120k hard limit", fill=t["text_sec"], size=10.3),
+        "  " + text_el(52, 76, "Auto-compact", fill=t["text"], size=10.1, weight=600),
+        f'  <line x1="136" y1="72" x2="154" y2="72" stroke="{t["sky"]}" stroke-width="2.8" stroke-linecap="round"/>',
+        f'  <circle cx="145" cy="72" r="3.0" fill="{t["sky"]}"/>',
+        "  " + text_el(160, 76, "Baton work", fill=t["text"], size=10.1, weight=600),
+        _diamond(238, 72, 4.6, fill=t["emerald_soft"], stroke=t["emerald"], stroke_width=1.6),
+        "  " + text_el(249, 76, "Plan exit_gate", fill=t["text"], size=10.1, weight=600),
+        f'  <line x1="340" y1="72" x2="358" y2="72" stroke="{t["emerald"]}" stroke-width="3.6" stroke-linecap="round"/>',
+        f'  <circle cx="358" cy="72" r="3.1" fill="{t["emerald"]}"/>',
+        "  " + text_el(366, 76, "Pack (+1 turn)", fill=t["text"], size=10.1, weight=600),
+        f'  <line x1="458" y1="72" x2="476" y2="72" stroke="{t["amber"]}" stroke-width="2.0" stroke-dasharray="4,3"/>',
+        _arrow_head(458, 72, 480, 72, t["amber"], size=5.8),
+        "  " + text_el(486, 76, "Tactical slope (H<=3)", fill=t["text_sec"], size=10.0),
+        f'  <rect x="614" y="66" width="15" height="12" rx="2" fill="{t["amber_fill"]}" opacity="0.22" stroke="{t["amber"]}" stroke-width="0.9"/>',
+        "  " + text_el(635, 76, "75k-100k band", fill=t["text_sec"], size=10.0),
+        f'  <line x1="734" y1="72" x2="754" y2="72" stroke="{t["rose"]}" stroke-width="1.8" stroke-dasharray="5,3"/>',
+        "  " + text_el(760, 76, "120k hard limit", fill=t["text_sec"], size=10.0),
     ]
 
     # Auto-compact shaded area (lowest z-order) showing high cumulative billed context
@@ -145,8 +152,8 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
     lines.append("  " + text_el(80, y100 - 5, "100k Soft Limit", fill=t["amber"], size=10.2, weight=700))
     lines.append(f'  <line x1="74" y1="{y75:.1f}" x2="886" y2="{y75:.1f}" stroke="{t["amber"]}" stroke-width="1.1" stroke-dasharray="4,4" opacity="0.72"/>')
     lines.append("  " + text_el(80, y75 - 4, "75k", fill=t["amber"], size=9.6, weight=700, mono=True))
-    lines.append("  " + text_el(880, 214, "75k-100k Lookahead Monitor", fill=t["amber"], size=9.8, weight=700, anchor="end"))
-    lines.append("  " + text_el(880, 228, "Pack tail fits inside M=12k headroom", fill=t["text_sec"], size=9.1, weight=600, anchor="end"))
+    lines.append("  " + text_el(880, 214, "75k-100k Tactical Monitor", fill=t["amber"], size=9.8, weight=700, anchor="end"))
+    lines.append("  " + text_el(880, 228, "Slope H<=3 \u00b7 Pack fits M=12k", fill=t["text_sec"], size=9.1, weight=600, anchor="end"))
 
     y32 = _ty(3.2)
     lines.append(f'  <line x1="{_tx(1):.1f}" y1="{y32:.1f}" x2="{_tx(27):.1f}" y2="{y32:.1f}" stroke="{t["emerald"]}" stroke-width="1.0" stroke-dasharray="2,3" opacity="0.55"/>')
@@ -159,13 +166,16 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
         lines.append("  " + text_el(xx, 381, lbl, fill=t["text_muted"], size=10.3, anchor="middle", mono=True))
     lines.append("  " + text_el(480, 400, "Task Execution Progress (Turns)", fill=t["text_sec"], size=11.2, weight=600, anchor="middle"))
 
-    # Baton Relay differentiated-slope cycles: (work_seg, pack_seg_or_None, proj_ray_or_None)
+    # Two-tier Baton Relay cycles: (mode, work_seg, pack_seg_or_None, proj_ray_or_None)
+    # Baton 1: Strategic baton_plan exit_gate (<75k, default target ~70k -> 68k + Pack +1 turn -> 71.5k)
+    # Baton 2: Tactical slope lookahead (passes 75k with H=4.1>3, triggers H=2.0<=3 @ 88k -> Pack +1 turn -> 92.0k)
+    # Baton 3: Terminal gate natural finish at 64k (no extra pack)
     baton_specs = [
-        ([(1, 3.2), (8, 78.0)], [(8, 78.0), (9, 82.0)], ((8, 78.0), (10.5, 104.7))),
-        ([(10, 3.2), (25, 88.0)], [(25, 88.0), (26, relay_k)], ((25, 88.0), (27.5, 102.1))),
-        ([(27, 3.2), (40, 68.0)], None, None),
+        ("strategic", [(1, 3.2), (9, 68.0)], [(9, 68.0), (10, 71.5)], None),
+        ("tactical", [(11, 3.2), (25, 88.0)], [(25, 88.0), (26, relay_k)], ((25, 88.0), (27.4, 102.5))),
+        ("terminal", [(27, 3.2), (40, 64.0)], None, None),
     ]
-    for work, pack, proj in baton_specs:
+    for mode, work, pack, proj in baton_specs:
         poly = _pts([(work[0][0], 0.0), work[0], work[1], (work[1][0], 0.0)])
         lines.append(f'  <polygon points="{poly}" fill="{t["sky_fill"]}" opacity="0.13"/>')
         lines.append(f'  <polyline points="{_pts(work)}" fill="none" stroke="{t["sky"]}" stroke-width="3.0" stroke-linecap="round"/>')
@@ -174,7 +184,10 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
             pack_poly = _pts([(pack[0][0], 0.0), pack[0], pack[1], (pack[1][0], 0.0)])
             lines.append(f'  <polygon points="{pack_poly}" fill="{t["emerald_fill"]}" opacity="0.22"/>')
             lines.append(f'  <polyline points="{_pts(pack)}" fill="none" stroke="{t["emerald"]}" stroke-width="3.8" stroke-linecap="round"/>')
-            lines.append(f'  <circle cx="{_tx(pack[0][0]):.1f}" cy="{_ty(pack[0][1]):.1f}" r="4.0" fill="{t["amber"]}" stroke="{t["canvas"]}" stroke-width="1.4"/>')
+            if mode == "strategic":
+                lines.append(_diamond(_tx(pack[0][0]), _ty(pack[0][1]), 5.2, fill=t["emerald_soft"], stroke=t["emerald"], stroke_width=1.8))
+            else:
+                lines.append(f'  <circle cx="{_tx(pack[0][0]):.1f}" cy="{_ty(pack[0][1]):.1f}" r="4.0" fill="{t["amber"]}" stroke="{t["canvas"]}" stroke-width="1.4"/>')
             lines.append(f'  <circle cx="{_tx(pack[1][0]):.1f}" cy="{_ty(pack[1][1]):.1f}" r="4.4" fill="{t["emerald"]}" stroke="{t["canvas"]}" stroke-width="1.5"/>')
         else:
             # Terminal gate natural completion marker
@@ -187,11 +200,11 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
             lines.append(f'  <line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{t["amber"]}" stroke-width="2.0" stroke-dasharray="4,3"/>')
             lines.append(_arrow_head(x1, y1, x2, y2, t["amber"], size=7.2))
 
-    # Baton 2 safe-pass 75k check marker
-    lines.append(f'  <circle cx="{_tx(22.7):.1f}" cy="{_ty(75.0):.1f}" r="3.8" fill="{t["canvas"]}" stroke="{t["sky"]}" stroke-width="2.0"/>')
+    # Baton 2 safe-pass 75k check marker (turn 22.85 where slope 6.06k/turn gives H=4.13 > 3)
+    lines.append(f'  <circle cx="{_tx(22.85):.1f}" cy="{_ty(75.0):.1f}" r="3.8" fill="{t["canvas"]}" stroke="{t["sky"]}" stroke-width="2.0"/>')
 
     # Clean-window drop lines from pack-end to 3.2k next-baton resume
-    for t_end, t_next, peak_k in ((9, 10, 82.0), (26, 27, relay_k)):
+    for t_end, t_next, peak_k in ((10, 11, 71.5), (26, 27, relay_k)):
         x_e, y_e = _tx(t_end), _ty(peak_k)
         x_n, y_n = _tx(t_next), _ty(3.2)
         lines.append(f'  <line x1="{x_e:.1f}" y1="{y_e + 5:.1f}" x2="{x_n:.1f}" y2="{y_n - 5:.1f}" stroke="{t["emerald"]}" stroke-width="1.9" stroke-dasharray="4,3"/>')
@@ -225,46 +238,46 @@ def render_clean_window(theme_name: str, summary: dict[str, Any]) -> str:
     lines.append(f'  <line x1="{_tx(30) + 4:.1f}" y1="{_ty(114.0):.1f}" x2="716" y2="181" stroke="{t["amber"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
     lines.extend("  " + ln for ln in pill(716, 171, 166, 20, "Rising floor: 82->98->114k", fill=t["amber_soft"], stroke=t["amber_border"], text_fill=t["amber"], size=9.6, weight=700, rx=10))
 
-    # Baton 1 steep-slope lookahead + explicit pack tail callout (single clean leader, matching Baton 2)
-    lines.append(f'  <line x1="278" y1="246" x2="{_tx(10.0):.1f}" y2="{_ty(99.4):.1f}" stroke="{t["amber"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
+    # Baton 1 strategic plan exit_gate (<75k) + explicit pack tail callout
+    lines.append(f'  <line x1="274" y1="248" x2="{_tx(10) + 4:.1f}" y2="{_ty(71.5) + 1:.1f}" stroke="{t["emerald"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
     lines.extend(
         _callout_card(
-            278, 240, 148, 34, "H<=3 @ 78k -> proj. >100k", "Pack +1 turn (<=4 KiB)",
-            fill=t["card"], stroke=t["amber_border"], c1=t["amber"], c2=t["emerald"], s1=9.2, s2=9.0,
+            274, 243, 152, 34, "Strategic: exit_gate @ 68k", "Plan ~70k -> Pack +1 (<75k)",
+            fill=t["emerald_soft"], stroke=t["emerald_border"], c1=t["emerald"], c2=t["text_sec"], s1=9.1, s2=8.9,
         )
     )
 
-    # Baton 2 gentle-slope safe check at 75k
-    lines.append(f'  <line x1="{_tx(22.7):.1f}" y1="282" x2="{_tx(22.7):.1f}" y2="{_ty(75.0) + 4.5:.1f}" stroke="{t["sky"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
+    # Baton 2 tactical safe-pass check at 75k
+    lines.append(f'  <line x1="{_tx(22.85):.1f}" y1="285" x2="{_tx(22.85):.1f}" y2="{_ty(75.0) + 4.5:.1f}" stroke="{t["sky"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
     lines.extend(
         _callout_card(
-            448, 282, 144, 34, "Gentle slope: H>3 @ 75k", "Safe -> continues to 88k",
-            fill=t["sky_soft"], stroke=t["sky_border"], c1=t["sky"], c2=t["text_sec"], s1=9.2, s2=9.0,
+            454, 285, 142, 34, "Tactical check: H>3 @ 75k", "Safe -> continues to 88k",
+            fill=t["sky_soft"], stroke=t["sky_border"], c1=t["sky"], c2=t["text_sec"], s1=9.1, s2=8.9,
         )
     )
 
-    # Baton 2 late lookahead trigger + 92.0k peak + pack tail callout
+    # Baton 2 tactical slope lookahead trigger + 92.0k peak + pack tail callout
     lines.append(f'  <line x1="626" y1="252" x2="{_tx(26) + 4:.1f}" y2="{_ty(relay_k) + 2:.1f}" stroke="{t["emerald"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
     lines.extend(
         _callout_card(
-            626, 244, 158, 34, f"H<=3 @ 88k -> Peak {relay_k:.1f}k", "Pack +1 turn (in M=12k)",
-            fill=t["card"], stroke=t["emerald_border"], c1=t["amber"], c2=t["emerald"], s1=9.3, s2=9.1,
+            626, 244, 168, 34, f"Tactical: H<=3 @ 88k -> {relay_k:.1f}k", "Pack +1 turn (in M=12k)",
+            fill=t["card"], stroke=t["emerald_border"], c1=t["amber"], c2=t["emerald"], s1=9.1, s2=8.9,
         )
     )
 
     # Baton 3 terminal gate natural finish callout (generous clearance below Baton 3 slope)
-    lines.append(f'  <line x1="866" y1="308" x2="{_tx(40) - 2:.1f}" y2="{_ty(68.0) + 7:.1f}" stroke="{t["emerald"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
+    lines.append(f'  <line x1="866" y1="308" x2="{_tx(40) - 2:.1f}" y2="{_ty(64.0) + 7:.1f}" stroke="{t["emerald"]}" stroke-width="1.2" stroke-dasharray="3,2"/>')
     lines.extend(
         _callout_card(
-            786, 308, 96, 32, "Terminal gate", "68k \u00b7 done",
+            786, 308, 96, 32, "Terminal gate", "64k \u00b7 done",
             fill=t["emerald_soft"], stroke=t["emerald_border"], c1=t["emerald"], c2=t["text_sec"], s1=9.3, s2=9.0,
         )
     )
 
     # Baton labels (strictly inside blue work spans) + explicit 3.2k Resume cost pill along clean floor
     lines.extend("  " + ln for ln in pill(138, 337, 60, 19, "Baton 1", fill=t["sky_soft"], stroke=t["sky_border"], text_fill=t["sky"], size=9.8, weight=700, rx=9.5))
-    lines.append(f'  <line x1="316" y1="347" x2="{_tx(10) + 4:.1f}" y2="{_ty(3.2) - 1:.1f}" stroke="{t["emerald"]}" stroke-width="1.3" stroke-dasharray="3,2"/>')
-    lines.extend("  " + ln for ln in pill(316, 338, 198, 19, "Resume cost: 3.2k (snapshot + --focus)", fill=t["emerald_soft"], stroke=t["emerald_border"], text_fill=t["emerald"], size=8.9, weight=700, rx=9.5))
+    lines.append(f'  <line x1="332" y1="348" x2="{_tx(11) + 4:.1f}" y2="{_ty(3.2) - 1:.1f}" stroke="{t["emerald"]}" stroke-width="1.3" stroke-dasharray="3,2"/>')
+    lines.extend("  " + ln for ln in pill(332, 338, 182, 19, "Resume: 3.2k (snapshot + --focus)", fill=t["emerald_soft"], stroke=t["emerald_border"], text_fill=t["emerald"], size=8.8, weight=700, rx=9.5))
     lines.extend("  " + ln for ln in pill(519, 337, 54, 19, "Baton 2", fill=t["sky_soft"], stroke=t["sky_border"], text_fill=t["sky"], size=9.8, weight=700, rx=9.5))
     lines.extend("  " + ln for ln in pill(716, 337, 58, 19, "Baton 3", fill=t["sky_soft"], stroke=t["sky_border"], text_fill=t["sky"], size=9.8, weight=700, rx=9.5))
 

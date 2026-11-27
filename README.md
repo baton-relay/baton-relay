@@ -8,13 +8,13 @@
 
 Deterministic session handoff, full SHA-256 artifact verification, and bounded context-horizon relay for long-running software engineering agents.
 
-Baton Relay replaces lossy in-thread summarization with explicit, immutable checkpoints (`<= 4096 B`) handed off into a clean top-level context window. All state, leases, and snapshots stay outside target repositories in a user-local state directory (`BATON_STATE_DIR` or `PLUGIN_DATA`).
+Baton Relay combines two-tier lookahead (proactive strategic stage handoffs via `baton_plan` `exit_gate` around `~70k` below the monitor band, plus adaptive tactical slope lookahead in the `75k-100k` band when `H <= 3`) to replace lossy in-thread summarization with explicit, immutable checkpoints (`<= 4096 B`) handed off into a clean top-level context window. All state, leases, and snapshots stay outside target repositories in a user-local state directory (`BATON_STATE_DIR` or `PLUGIN_DATA`).
 
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-clean-window-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-clean-window-light.svg">
-    <img alt="Clean-Window Handoff vs Auto-Compaction" src="docs/assets/fig-clean-window-light.svg" width="900">
+    <img alt="Clean-Window Two-Tier Lookahead Relay (Strategic Plan and Tactical Slope) vs Auto-Compaction" src="docs/assets/fig-clean-window-light.svg" width="900">
   </picture>
 </div>
 

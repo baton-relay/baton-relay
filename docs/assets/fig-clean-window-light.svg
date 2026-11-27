@@ -1,25 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="478" viewBox="0 0 920 478" role="img" aria-label="Clean-Window Lookahead Relay vs Auto-Compaction">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="478" viewBox="0 0 920 478" role="img" aria-label="Clean-Window Two-Tier Lookahead Relay vs Auto-Compaction">
   <rect x="1" y="1" width="918" height="476" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
   <text x="28" y="32" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.2" font-weight="700" text-anchor="start">Clean-Window Lookahead Relay vs. Auto-Compaction</text>
-  <text x="28" y="51" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start">Slope-aware lookahead (75k-100k band) · Q=120k (92.0k peak, &lt;=4 KiB, 0 comp.) · explicit handoff cost</text>
+  <text x="28" y="51" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="400" text-anchor="start">Two-tier lookahead (Strategic plan &lt;75k + Tactical slope 75k-100k) · Q=120k (92.0k peak, &lt;=4 KiB, 0 comp.)</text>
   <rect x="638" y="15" width="256" height="24" rx="6" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
   <text x="766" y="30.605" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.3" font-weight="600" text-anchor="middle">hard = min(Q, K(U - M - 1))</text>
   <line x1="28" y1="72" x2="46" y2="72" stroke="#E11D48" stroke-width="2.8" stroke-linecap="round"/>
   <circle cx="37" cy="72" r="3.0" fill="#E11D48"/>
-  <text x="52" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.4" font-weight="600" text-anchor="start">Auto-compact</text>
-  <line x1="142" y1="72" x2="160" y2="72" stroke="#0284C7" stroke-width="2.8" stroke-linecap="round"/>
-  <circle cx="151" cy="72" r="3.0" fill="#0284C7"/>
-  <text x="166" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.4" font-weight="600" text-anchor="start">Baton Relay (work)</text>
-  <line x1="288" y1="72" x2="306" y2="72" stroke="#059669" stroke-width="3.6" stroke-linecap="round"/>
-  <circle cx="306" cy="72" r="3.2" fill="#059669"/>
-  <text x="314" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.4" font-weight="600" text-anchor="start">Pack tail (+1 turn)</text>
-  <line x1="432" y1="72" x2="452" y2="72" stroke="#D97706" stroke-width="2.0" stroke-dasharray="4,3"/>
-  <polygon points="456.0,72.0 450.9,75.2 450.9,68.8" fill="#D97706"/>
-  <text x="462" y="76" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="400" text-anchor="start">Slope projection (H&lt;=3)</text>
-  <rect x="606" y="66" width="16" height="12" rx="2" fill="#F59E0B" opacity="0.22" stroke="#D97706" stroke-width="0.9"/>
-  <text x="628" y="76" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="400" text-anchor="start">75k-100k monitor</text>
-  <line x1="744" y1="72" x2="764" y2="72" stroke="#E11D48" stroke-width="1.8" stroke-dasharray="5,3"/>
-  <text x="770" y="76" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="400" text-anchor="start">120k hard limit</text>
+  <text x="52" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="600" text-anchor="start">Auto-compact</text>
+  <line x1="136" y1="72" x2="154" y2="72" stroke="#0284C7" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="145" cy="72" r="3.0" fill="#0284C7"/>
+  <text x="160" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="600" text-anchor="start">Baton work</text>
+  <polygon points="238.0,67.4 242.6,72.0 238.0,76.6 233.4,72.0" fill="#DCFCE7" stroke="#059669" stroke-width="1.6"/>
+  <text x="249" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="600" text-anchor="start">Plan exit_gate</text>
+  <line x1="340" y1="72" x2="358" y2="72" stroke="#059669" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="358" cy="72" r="3.1" fill="#059669"/>
+  <text x="366" y="76" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="600" text-anchor="start">Pack (+1 turn)</text>
+  <line x1="458" y1="72" x2="476" y2="72" stroke="#D97706" stroke-width="2.0" stroke-dasharray="4,3"/>
+  <polygon points="480.0,72.0 475.1,75.1 475.1,68.9" fill="#D97706"/>
+  <text x="486" y="76" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start">Tactical slope (H&lt;=3)</text>
+  <rect x="614" y="66" width="15" height="12" rx="2" fill="#F59E0B" opacity="0.22" stroke="#D97706" stroke-width="0.9"/>
+  <text x="635" y="76" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start">75k-100k band</text>
+  <line x1="734" y1="72" x2="754" y2="72" stroke="#E11D48" stroke-width="1.8" stroke-dasharray="5,3"/>
+  <text x="760" y="76" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start">120k hard limit</text>
   <polygon points="74.0,362.0 74.0,322.4 178.1,220.1 303.0,140.9 323.8,226.7 469.6,137.6 490.4,200.3 657.0,134.3 677.8,173.9 886.0,127.7 886.0,362.0" fill="#F43F5E" opacity="0.055"/>
   <rect x="74" y="197.0" width="812" height="41.2" fill="#F59E0B" opacity="0.09"/>
   <line x1="74" y1="362.0" x2="886" y2="362.0" stroke="#D0D7DE" stroke-width="1"/>
@@ -39,8 +41,8 @@
   <text x="80" y="192" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" text-anchor="start">100k Soft Limit</text>
   <line x1="74" y1="238.2" x2="886" y2="238.2" stroke="#D97706" stroke-width="1.1" stroke-dasharray="4,4" opacity="0.72"/>
   <text x="80" y="234.25" fill="#D97706" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.6" font-weight="700" text-anchor="start">75k</text>
-  <text x="880" y="214" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="700" text-anchor="end">75k-100k Lookahead Monitor</text>
-  <text x="880" y="228" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="600" text-anchor="end">Pack tail fits inside M=12k headroom</text>
+  <text x="880" y="214" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="700" text-anchor="end">75k-100k Tactical Monitor</text>
+  <text x="880" y="228" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="600" text-anchor="end">Slope H&lt;=3 · Pack fits M=12k</text>
   <line x1="74.0" y1="356.7" x2="615.3" y2="356.7" stroke="#059669" stroke-width="1.0" stroke-dasharray="2,3" opacity="0.55"/>
   <line x1="74.0" y1="362" x2="74.0" y2="367" stroke="#D0D7DE" stroke-width="1"/>
   <text x="74" y="381" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.3" font-weight="400" text-anchor="middle">Turn 1</text>
@@ -61,31 +63,29 @@
   <line x1="886.0" y1="362" x2="886.0" y2="367" stroke="#D0D7DE" stroke-width="1"/>
   <text x="886" y="381" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.3" font-weight="400" text-anchor="middle">40</text>
   <text x="480" y="400" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="600" text-anchor="middle">Task Execution Progress (Turns)</text>
-  <polygon points="74.0,362.0 74.0,356.7 219.7,233.3 219.7,362.0" fill="#0EA5E9" opacity="0.13"/>
-  <polyline points="74.0,356.7 219.7,233.3" fill="none" stroke="#0284C7" stroke-width="3.0" stroke-linecap="round"/>
+  <polygon points="74.0,362.0 74.0,356.7 240.6,249.8 240.6,362.0" fill="#0EA5E9" opacity="0.13"/>
+  <polyline points="74.0,356.7 240.6,249.8" fill="none" stroke="#0284C7" stroke-width="3.0" stroke-linecap="round"/>
   <circle cx="74.0" cy="356.7" r="3.6" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5"/>
-  <polygon points="219.7,362.0 219.7,233.3 240.6,226.7 240.6,362.0" fill="#10B981" opacity="0.22"/>
-  <polyline points="219.7,233.3 240.6,226.7" fill="none" stroke="#059669" stroke-width="3.8" stroke-linecap="round"/>
-  <circle cx="219.7" cy="233.3" r="4.0" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
-  <circle cx="240.6" cy="226.7" r="4.4" fill="#059669" stroke="#FFFFFF" stroke-width="1.5"/>
-  <line x1="219.7" y1="233.3" x2="271.8" y2="189.2" stroke="#D97706" stroke-width="2.0" stroke-dasharray="4,3"/>
-  <polygon points="271.8,189.2 269.6,196.1 264.7,190.2" fill="#D97706"/>
-  <polygon points="261.4,362.0 261.4,356.7 573.7,216.8 573.7,362.0" fill="#0EA5E9" opacity="0.13"/>
-  <polyline points="261.4,356.7 573.7,216.8" fill="none" stroke="#0284C7" stroke-width="3.0" stroke-linecap="round"/>
-  <circle cx="261.4" cy="356.7" r="3.6" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5"/>
+  <polygon points="240.6,362.0 240.6,249.8 261.4,244.0 261.4,362.0" fill="#10B981" opacity="0.22"/>
+  <polyline points="240.6,249.8 261.4,244.0" fill="none" stroke="#059669" stroke-width="3.8" stroke-linecap="round"/>
+  <polygon points="240.6,244.6 245.8,249.8 240.6,255.0 235.4,249.8" fill="#DCFCE7" stroke="#059669" stroke-width="1.8"/>
+  <circle cx="261.4" cy="244.0" r="4.4" fill="#059669" stroke="#FFFFFF" stroke-width="1.5"/>
+  <polygon points="282.2,362.0 282.2,356.7 573.7,216.8 573.7,362.0" fill="#0EA5E9" opacity="0.13"/>
+  <polyline points="282.2,356.7 573.7,216.8" fill="none" stroke="#0284C7" stroke-width="3.0" stroke-linecap="round"/>
+  <circle cx="282.2" cy="356.7" r="3.6" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5"/>
   <polygon points="573.7,362.0 573.7,216.8 594.5,210.2 594.5,362.0" fill="#10B981" opacity="0.22"/>
   <polyline points="573.7,216.8 594.5,210.2" fill="none" stroke="#059669" stroke-width="3.8" stroke-linecap="round"/>
   <circle cx="573.7" cy="216.8" r="4.0" fill="#D97706" stroke="#FFFFFF" stroke-width="1.4"/>
   <circle cx="594.5" cy="210.2" r="4.4" fill="#059669" stroke="#FFFFFF" stroke-width="1.5"/>
-  <line x1="573.7" y1="216.8" x2="625.7" y2="193.5" stroke="#D97706" stroke-width="2.0" stroke-dasharray="4,3"/>
-  <polygon points="625.7,193.5 621.8,199.5 618.6,192.5" fill="#D97706"/>
-  <polygon points="615.3,362.0 615.3,356.7 886.0,249.8 886.0,362.0" fill="#0EA5E9" opacity="0.13"/>
-  <polyline points="615.3,356.7 886.0,249.8" fill="none" stroke="#0284C7" stroke-width="3.0" stroke-linecap="round"/>
+  <line x1="573.7" y1="216.8" x2="623.7" y2="192.9" stroke="#D97706" stroke-width="2.0" stroke-dasharray="4,3"/>
+  <polygon points="623.7,192.9 619.8,199.0 616.5,192.0" fill="#D97706"/>
+  <polygon points="615.3,362.0 615.3,356.7 886.0,256.4 886.0,362.0" fill="#0EA5E9" opacity="0.13"/>
+  <polyline points="615.3,356.7 886.0,256.4" fill="none" stroke="#0284C7" stroke-width="3.0" stroke-linecap="round"/>
   <circle cx="615.3" cy="356.7" r="3.6" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle cx="886.0" cy="249.8" r="6.8" fill="#DCFCE7" stroke="#059669" stroke-width="1.5"/>
-  <circle cx="886.0" cy="249.8" r="3.4" fill="#059669"/>
-  <circle cx="525.8" cy="238.2" r="3.8" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.0"/>
-  <line x1="240.6" y1="231.7" x2="261.4" y2="351.7" stroke="#059669" stroke-width="1.9" stroke-dasharray="4,3"/>
+  <circle cx="886.0" cy="256.4" r="6.8" fill="#DCFCE7" stroke="#059669" stroke-width="1.5"/>
+  <circle cx="886.0" cy="256.4" r="3.4" fill="#059669"/>
+  <circle cx="528.9" cy="238.2" r="3.8" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.0"/>
+  <line x1="261.4" y1="249.0" x2="282.2" y2="351.7" stroke="#059669" stroke-width="1.9" stroke-dasharray="4,3"/>
   <line x1="594.5" y1="215.2" x2="615.3" y2="351.7" stroke="#059669" stroke-width="1.9" stroke-dasharray="4,3"/>
   <polyline points="323.8,226.7 490.4,200.3 677.8,173.9" fill="none" stroke="#D97706" stroke-width="1.6" stroke-dasharray="4,3" opacity="0.82"/>
   <polyline points="74.0,322.4 178.1,220.1 303.0,140.9 323.8,226.7 469.6,137.6 490.4,200.3 657.0,134.3 677.8,173.9 886.0,127.7" fill="none" stroke="#E11D48" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/>
@@ -111,27 +111,27 @@
   <line x1="681.8" y1="173.9" x2="716" y2="181" stroke="#D97706" stroke-width="1.2" stroke-dasharray="3,2"/>
   <rect x="716" y="171" width="166" height="20" rx="10" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
   <text x="799" y="184.36" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="700" text-anchor="middle">Rising floor: 82-&gt;98-&gt;114k</text>
-  <line x1="278" y1="246" x2="261.4" y2="198.0" stroke="#D97706" stroke-width="1.2" stroke-dasharray="3,2"/>
-  <rect x="278" y="240" width="148" height="34" rx="6" fill="#F6F8FA" stroke="#FCD34D" stroke-width="1.1"/>
-  <text x="286" y="253.5" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" font-weight="700" text-anchor="start">H&lt;=3 @ 78k -&gt; proj. &gt;100k</text>
-  <text x="286" y="266.5" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">Pack +1 turn (&lt;=4 KiB)</text>
-  <line x1="525.8" y1="282" x2="525.8" y2="242.8" stroke="#0284C7" stroke-width="1.2" stroke-dasharray="3,2"/>
-  <rect x="448" y="282" width="144" height="34" rx="6" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1.1"/>
-  <text x="456" y="295.5" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" font-weight="700" text-anchor="start">Gentle slope: H&gt;3 @ 75k</text>
-  <text x="456" y="308.5" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">Safe -&gt; continues to 88k</text>
+  <line x1="274" y1="248" x2="265.4" y2="245.0" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <rect x="274" y="243" width="152" height="34" rx="6" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1.1"/>
+  <text x="282" y="256.5" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Strategic: exit_gate @ 68k</text>
+  <text x="282" y="269.5" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="600" text-anchor="start">Plan ~70k -&gt; Pack +1 (&lt;75k)</text>
+  <line x1="528.9" y1="285" x2="528.9" y2="242.8" stroke="#0284C7" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <rect x="454" y="285" width="142" height="34" rx="6" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1.1"/>
+  <text x="462" y="298.5" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Tactical check: H&gt;3 @ 75k</text>
+  <text x="462" y="311.5" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="600" text-anchor="start">Safe -&gt; continues to 88k</text>
   <line x1="626" y1="252" x2="598.5" y2="212.2" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,2"/>
-  <rect x="626" y="244" width="158" height="34" rx="6" fill="#F6F8FA" stroke="#6EE7B7" stroke-width="1.1"/>
-  <text x="634" y="257.5" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.3" font-weight="700" text-anchor="start">H&lt;=3 @ 88k -&gt; Peak 92.0k</text>
-  <text x="634" y="270.5" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="600" text-anchor="start">Pack +1 turn (in M=12k)</text>
-  <line x1="866" y1="308" x2="884.0" y2="256.8" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <rect x="626" y="244" width="168" height="34" rx="6" fill="#F6F8FA" stroke="#6EE7B7" stroke-width="1.1"/>
+  <text x="634" y="257.5" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Tactical: H&lt;=3 @ 88k -&gt; 92.0k</text>
+  <text x="634" y="270.5" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="600" text-anchor="start">Pack +1 turn (in M=12k)</text>
+  <line x1="866" y1="308" x2="884.0" y2="263.4" stroke="#059669" stroke-width="1.2" stroke-dasharray="3,2"/>
   <rect x="786" y="308" width="96" height="32" rx="6" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1.1"/>
   <text x="794" y="321.5" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.3" font-weight="700" text-anchor="start">Terminal gate</text>
-  <text x="794" y="334.5" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">68k · done</text>
+  <text x="794" y="334.5" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">64k · done</text>
   <rect x="138" y="337" width="60" height="19" rx="9.5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
   <text x="168" y="349.93" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="700" text-anchor="middle">Baton 1</text>
-  <line x1="316" y1="347" x2="265.4" y2="355.7" stroke="#059669" stroke-width="1.3" stroke-dasharray="3,2"/>
-  <rect x="316" y="338" width="198" height="19" rx="9.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
-  <text x="415" y="350.615" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">Resume cost: 3.2k (snapshot + --focus)</text>
+  <line x1="332" y1="348" x2="286.2" y2="355.7" stroke="#059669" stroke-width="1.3" stroke-dasharray="3,2"/>
+  <rect x="332" y="338" width="182" height="19" rx="9.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="423" y="350.58" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="middle">Resume: 3.2k (snapshot + --focus)</text>
   <rect x="519" y="337" width="54" height="19" rx="9.5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
   <text x="546" y="349.93" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="700" text-anchor="middle">Baton 2</text>
   <rect x="716" y="337" width="58" height="19" rx="9.5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
