@@ -198,6 +198,46 @@ To verify whether GUI desktop clients behave like unconstrained `continuous` thr
 - **Default desktop behavior mirrors unconstrained `continuous`**: Both desktop clients stayed far below their compaction limits (`0` compactions), with task-window peak occupancy (`244.1k` / `265.4k`) within `3%` of CLI `continuous` (`237.1k` / `270.8k`).
 - **Quadratic prefix tax & post-task tail explosion**: Even at `96.32%-97.22%` cache hit rate, task-window billed input is **`4.11x` CLI `baton T2` (`Q=120k`)** on Codex Desktop and **`2.02x-2.64x` CLI `baton T2`** on DSH Desktop. Continuing follow-up steps at `250k+` waterline compounds cost sharply: `9` post-task steps on Codex Desktop add **`+2,249,468`** billed input (`9.23M` full), and `70` post-task steps on DSH Desktop add **`+20,935,229`** billed input (`2.39x` the coding task itself; `29.71M` full at `352.1k` peak). `antigravity_desktop` parity runs remain pending (`Antigravity` CLI/plugin is verified via `agy 1.5.15`).
 
+### 4.5 Worst-Case vs. Auto-Compaction Analysis (36 Paired Live Seeds & Offline Bounds)
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-worst-case-vs-auto-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-worst-case-vs-auto-light.svg">
+    <img alt="Worst-Case vs Auto-Compaction Across 36 Paired Live Seeds" src="docs/assets/fig-worst-case-vs-auto-light.svg" width="920">
+  </picture>
+</div>
+
+To report downside risk transparently rather than averages alone, `bench/results/live_summary_v1.json["worst_case_vs_auto"]` audits all **36 unique paired live seeds** (`T2` vs. `C0` / `host-auto` across P2, P3A, and P3B: `34` both-ok pairs plus `2` expected Codex `C = 64k` `C0` timeouts counted as `T2` wins) alongside effective API cost `eff(alpha) = uncached + alpha * (billed - uncached)` for `alpha in {0.10, 0.25}` (reflecting typical `90%` and `75%` prompt-cache discounts) and the `252`-event offline synthetic suite.
+
+#### Paired Live Win Rates (`36` Unique Pairs = `18` Codex + `18` `dsh`)
+
+| Metric (`T2 < Auto`) | Overall | Codex | DeepSeek (`dsh`) | Downside / Inversion Summary |
+| --- | ---: | ---: | ---: | --- |
+| Zero Compactions | 36/36 (`100.0%`) | 18/18 | 18/18 | `T2` `0` vs. Auto `1-40` (`2` Codex `64k` timeouts) |
+| Uncached Input | 36/36 (`100.0%`) | 18/18 | 18/18 | Worst cell mean `-17.5%`; worst single seed `-10.8%` |
+| Effective Cost (`alpha = 0.10`) | 34/36 (`94.4%`) | 18/18 | 16/18 | Only `2` `dsh` seeds higher (`+5.8%`, `+14.8%`) |
+| Peak Context | 34/36 (`94.4%`) | 18/18 | 16/18 | Only `2` `dsh` P3B seeds higher (`+21.2%`, `+24.0%`) |
+| Effective Cost (`alpha = 0.25`) | 32/36 (`88.9%`) | 18/18 | 14/18 | Only `4` `dsh` seeds higher (max `+32.3%`) |
+| Raw Billed Input | 30/36 (`83.3%`) | 18/18 | 12/18 | Codex `18/18`; all `6` inversions are `dsh`-only |
+| Wall-Clock Time | 21/36 (`58.3%`) | 16/18 | 5/18 | Codex `16/18` faster; `dsh` `5/18` (hop cold-start) |
+
+#### Worst Mean Cells & Extreme Single Seeds (`T2` vs. `C0` / `host-auto`)
+
+| Slice | Engine & Condition | Peak (`T2`/`Auto`, `Delta`) | Raw Billed (`T2`/`Auto`, `Delta`) | Uncached (`Delta`) | Eff `@0.10x` (`Delta`) | Eff `@0.25x` (`Delta`) | Elapsed (`Delta`) | Compactions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Codex worst mean** (`n=2`) | `codex` P3A `C=128k` `journal` | `78.9k/139.3k` (`-43.4%`) | `1.84M/2.70M` (`-32.1%`) | `-53.1%` | `-45.5%` | `-39.9%` | `-1.1%` | `0.0` vs `3.5` |
+| **dsh worst billed mean** (`n=2`) | `dsh` P3B `Q=90k` `journal` | `107.0k/100.1k` (`+6.9%`) | `4.54M/3.33M` (`+36.3%`) | `-28.8%` | `+2.0%` | `+18.7%` | `+22.4%` | `0.0` vs `4.0` |
+| **dsh worst latency mean** (`n=3`) | `dsh` P2 `C=96k` `cache` | `80.7k/111.3k` (`-27.5%`) | `3.56M/3.31M` (`+7.4%`) | `-17.5%` | `-5.4%` | `+0.9%` | `+57.9%` | `0.0` vs `3.0` |
+| Codex worst single seed | `codex` P3A `C=128k` `s20261127` | `78.5k/144.7k` (`-45.8%`) | `1.86M/2.77M` (`-32.7%`) | `-50.0%` | `-43.3%` | `-38.7%` | `+7.3%` | `0` vs `3` |
+| dsh worst billed single seed | `dsh` P3B `Q=90k` `s20261127` | `126.0k/104.0k` (`+21.2%`) | `4.98M/3.32M` (`+50.1%`) | `-19.1%` | `+14.8%` | `+32.3%` | `+10.9%` | `0` vs `4` |
+| dsh worst latency single seed | `dsh` P2 `C=96k` `s20261127` | `80.5k/110.6k` (`-27.2%`) | `4.48M/3.14M` (`+42.6%`) | `-23.9%` | `+5.8%` | `+23.2%` | `+172.0%` | `0` vs `3` |
+| dsh worst peak single seed | `dsh` P3B `Q=50k` `s20261126` | `77.8k/62.7k` (`+24.0%`) | `3.01M/2.56M` (`+17.6%`) | `-63.0%` | `-42.3%` | `-21.9%` | `-10.5%` | `0` vs `16` |
+| dsh worst uncached single seed | `dsh` P2 `C=96k` `s20261128` | `93.5k/112.2k` (`-16.7%`) | `3.39M/3.37M` (`+0.7%`) | `-10.8%` | `-5.2%` | `-2.3%` | `+28.5%` | `0` vs `3` |
+
+- **Degraded ceiling-blind `T1` (`P3A C = 64k`)**: Even when `T1` omits the host ceiling parameter, Codex `T1` completes `2/2` (`106.6k` peak, `3.49M` billed, `15.5` compactions, `465.0s`) whereas `C0` times out `2/2` (`>900s`, `>8.15M` billed, `39.0` compactions); on `dsh`, `T1` still beats `C0` across every metric (`-0.8%` peak, `-9.5%` billed, `-7.6%` uncached, `-8.4%` eff `@0.10x`, `-13.7%` elapsed).
+- **Offline synthetic worst-vs-best floor (`n = 36` per arm vs. best `native_compact` = `197,949` billed)**: Even the single worst `relay` trial (`112,037` billed, `93.2k` peak, `36/36` pass) stays **`-43.4%`** below the best `native_compact` trial (`197,949-256,472` billed, max `+29.6%` above its own best, `12/36` pass); `ablation_no_lookahead` worst is `-27.9%` (`142,774` billed, `36/36` pass) and `ablation_no_focus` worst is `-15.5%` (`167,198` billed, `36/36` pass).
+
 ## 5. Privacy-Gated Historical Summary (`bench/telemetry/production_summary_v1.jsonl`)
 
 Only a single coarse-binned summary row is published for cohorts passing all three privacy gates (`>= 10` observations, `>= 5` distinct projects, `<= 50%` single-project share, and non-differentiable across releases):

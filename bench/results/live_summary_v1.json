@@ -144,5 +144,474 @@
       "full_session": {"steps": 130, "peak": 352118, "billed": 29711936, "cached": 29409152, "uncached": 302784, "output": 54967, "cache_hit_pct": 98.98, "elapsed_s": 597.4},
       "post_task_delta": {"steps": 70, "billed": 20935229}
     }
+  },
+  "worst_case_vs_auto": {
+    "scope": "36 unique paired live seeds (T2 vs C0/host-auto across P2 + P3A + P3B; 34 both-ok + 2 Codex C=64k C0 timeouts) + 252 offline synthetic events",
+    "effective_cost_formula": "uncached + alpha * (billed - uncached)",
+    "effective_cost_alphas": [
+      0.1,
+      0.25
+    ],
+    "paired_live_seeds": {
+      "total_pairs": 36,
+      "both_ok_pairs": 34,
+      "auto_timeout_t2_ok_pairs": 2,
+      "codex_pairs": 18,
+      "dsh_pairs": 18,
+      "win_rates": {
+        "zero_compactions": {
+          "label": "Zero Compactions",
+          "t2_wins": 36,
+          "total": 36,
+          "win_rate_pct": 100.0,
+          "codex_wins": 18,
+          "codex_total": 18,
+          "dsh_wins": 18,
+          "dsh_total": 18,
+          "note": "T2 0 vs Auto 1-40 (2 Codex 64k timeouts)"
+        },
+        "uncached_input": {
+          "label": "Uncached Input",
+          "t2_wins": 36,
+          "total": 36,
+          "win_rate_pct": 100.0,
+          "codex_wins": 18,
+          "codex_total": 18,
+          "dsh_wins": 18,
+          "dsh_total": 18,
+          "note": "Worst mean -17.5%; worst seed -10.8%"
+        },
+        "effective_cost_10pct_cache": {
+          "label": "Eff. Cost @0.10x cache",
+          "t2_wins": 34,
+          "total": 36,
+          "win_rate_pct": 94.4,
+          "codex_wins": 18,
+          "codex_total": 18,
+          "dsh_wins": 16,
+          "dsh_total": 18,
+          "note": "Only 2 dsh seeds higher (+5.8%, +14.8%)"
+        },
+        "peak_context": {
+          "label": "Peak Context",
+          "t2_wins": 34,
+          "total": 36,
+          "win_rate_pct": 94.4,
+          "codex_wins": 18,
+          "codex_total": 18,
+          "dsh_wins": 16,
+          "dsh_total": 18,
+          "note": "Only 2 dsh P3B seeds (+21.2%, +24.0%)"
+        },
+        "effective_cost_25pct_cache": {
+          "label": "Eff. Cost @0.25x cache",
+          "t2_wins": 32,
+          "total": 36,
+          "win_rate_pct": 88.9,
+          "codex_wins": 18,
+          "codex_total": 18,
+          "dsh_wins": 14,
+          "dsh_total": 18,
+          "note": "Only 4 dsh seeds higher"
+        },
+        "raw_billed_input": {
+          "label": "Raw Billed Input",
+          "t2_wins": 30,
+          "total": 36,
+          "win_rate_pct": 83.3,
+          "codex_wins": 18,
+          "codex_total": 18,
+          "dsh_wins": 12,
+          "dsh_total": 18,
+          "note": "Codex 18/18; all 6 inversions on dsh"
+        },
+        "wall_clock_time": {
+          "label": "Wall-Clock Time",
+          "t2_wins": 21,
+          "total": 36,
+          "win_rate_pct": 58.3,
+          "codex_wins": 16,
+          "codex_total": 18,
+          "dsh_wins": 5,
+          "dsh_total": 18,
+          "note": "Codex 16/18 faster; dsh 5/18 (hop cold-start)"
+        }
+      }
+    },
+    "worst_mean_cells": {
+      "codex_worst_mean_cell": {
+        "suite": "p3a",
+        "engine": "codex",
+        "task": "journal-migration",
+        "condition": "C=128k",
+        "n_pairs": 2,
+        "t2": {
+          "peak": 78908,
+          "billed": 1836835,
+          "uncached": 246691,
+          "eff10": 405705,
+          "eff25": 644227,
+          "elapsed_s": 251.2,
+          "compactions": 0.0
+        },
+        "auto": {
+          "peak": 139339,
+          "billed": 2704728,
+          "uncached": 526552,
+          "eff10": 744370,
+          "eff25": 1071096,
+          "elapsed_s": 253.9,
+          "compactions": 3.5
+        },
+        "delta_pct": {
+          "peak": -43.4,
+          "billed": -32.1,
+          "uncached": -53.1,
+          "eff10": -45.5,
+          "eff25": -39.9,
+          "elapsed_s": -1.1
+        }
+      },
+      "dsh_worst_billed_mean_cell": {
+        "suite": "p3b",
+        "engine": "dsh",
+        "task": "journal-migration",
+        "condition": "Q=90k",
+        "n_pairs": 2,
+        "t2": {
+          "peak": 106993,
+          "billed": 4538731,
+          "uncached": 292971,
+          "eff10": 717547,
+          "eff25": 1354411,
+          "elapsed_s": 408.4,
+          "compactions": 0.0
+        },
+        "auto": {
+          "peak": 100050,
+          "billed": 3329506,
+          "uncached": 411490,
+          "eff10": 703292,
+          "eff25": 1140994,
+          "elapsed_s": 333.8,
+          "compactions": 4.0
+        },
+        "delta_pct": {
+          "peak": 6.9,
+          "billed": 36.3,
+          "uncached": -28.8,
+          "eff10": 2.0,
+          "eff25": 18.7,
+          "elapsed_s": 22.4
+        }
+      },
+      "dsh_worst_latency_mean_cell": {
+        "suite": "p2",
+        "engine": "dsh",
+        "task": "cache-refactor",
+        "condition": "C=96k",
+        "n_pairs": 3,
+        "t2": {
+          "peak": 80693,
+          "billed": 3557185,
+          "uncached": 321302,
+          "eff10": 644891,
+          "eff25": 1130273,
+          "elapsed_s": 443.7,
+          "compactions": 0.0
+        },
+        "auto": {
+          "peak": 111255,
+          "billed": 3311484,
+          "uncached": 389415,
+          "eff10": 681622,
+          "eff25": 1119932,
+          "elapsed_s": 281.0,
+          "compactions": 3.0
+        },
+        "delta_pct": {
+          "peak": -27.5,
+          "billed": 7.4,
+          "uncached": -17.5,
+          "eff10": -5.4,
+          "eff25": 0.9,
+          "elapsed_s": 57.9
+        }
+      }
+    },
+    "extreme_single_seeds": {
+      "codex_worst_seed": {
+        "suite": "p3a",
+        "engine": "codex",
+        "task": "journal-migration",
+        "condition": "C=128k",
+        "seed": 20261127,
+        "t2": {
+          "peak": 78462,
+          "billed": 1863310,
+          "uncached": 244110,
+          "eff10": 406030,
+          "eff25": 648910,
+          "elapsed_s": 257.2,
+          "compactions": 0
+        },
+        "auto": {
+          "peak": 144654,
+          "billed": 2768849,
+          "uncached": 487761,
+          "eff10": 715870,
+          "eff25": 1058033,
+          "elapsed_s": 239.6,
+          "compactions": 3
+        },
+        "delta_pct": {
+          "peak": -45.8,
+          "billed": -32.7,
+          "uncached": -50.0,
+          "eff10": -43.3,
+          "eff25": -38.7,
+          "elapsed_s": 7.3
+        }
+      },
+      "dsh_worst_billed_seed": {
+        "suite": "p3b",
+        "engine": "dsh",
+        "task": "journal-migration",
+        "condition": "Q=90k",
+        "seed": 20261127,
+        "t2": {
+          "peak": 126046,
+          "billed": 4980694,
+          "uncached": 309590,
+          "eff10": 776700,
+          "eff25": 1477366,
+          "elapsed_s": 409.0,
+          "compactions": 0
+        },
+        "auto": {
+          "peak": 104026,
+          "billed": 3318297,
+          "uncached": 382873,
+          "eff10": 676415,
+          "eff25": 1116729,
+          "elapsed_s": 368.9,
+          "compactions": 4
+        },
+        "delta_pct": {
+          "peak": 21.2,
+          "billed": 50.1,
+          "uncached": -19.1,
+          "eff10": 14.8,
+          "eff25": 32.3,
+          "elapsed_s": 10.9
+        }
+      },
+      "dsh_worst_latency_seed": {
+        "suite": "p2",
+        "engine": "dsh",
+        "task": "cache-refactor",
+        "condition": "C=96k",
+        "seed": 20261127,
+        "t2": {
+          "peak": 80495,
+          "billed": 4479414,
+          "uncached": 328630,
+          "eff10": 743708,
+          "eff25": 1366326,
+          "elapsed_s": 578.0,
+          "compactions": 0
+        },
+        "auto": {
+          "peak": 110602,
+          "billed": 3140889,
+          "uncached": 432025,
+          "eff10": 702911,
+          "eff25": 1109241,
+          "elapsed_s": 212.5,
+          "compactions": 3
+        },
+        "delta_pct": {
+          "peak": -27.2,
+          "billed": 42.6,
+          "uncached": -23.9,
+          "eff10": 5.8,
+          "eff25": 23.2,
+          "elapsed_s": 172.0
+        }
+      },
+      "dsh_worst_peak_seed": {
+        "suite": "p3b",
+        "engine": "dsh",
+        "task": "journal-migration",
+        "condition": "Q=50k",
+        "seed": 20261126,
+        "t2": {
+          "peak": 77773,
+          "billed": 3009422,
+          "uncached": 304526,
+          "eff10": 575016,
+          "eff25": 980750,
+          "elapsed_s": 319.1,
+          "compactions": 0
+        },
+        "auto": {
+          "peak": 62723,
+          "billed": 2558979,
+          "uncached": 822019,
+          "eff10": 995715,
+          "eff25": 1256259,
+          "elapsed_s": 356.7,
+          "compactions": 16
+        },
+        "delta_pct": {
+          "peak": 24.0,
+          "billed": 17.6,
+          "uncached": -63.0,
+          "eff10": -42.3,
+          "eff25": -21.9,
+          "elapsed_s": -10.5
+        }
+      },
+      "dsh_worst_uncached_seed": {
+        "suite": "p2",
+        "engine": "dsh",
+        "task": "cache-refactor",
+        "condition": "C=96k",
+        "seed": 20261128,
+        "t2": {
+          "peak": 93480,
+          "billed": 3391648,
+          "uncached": 347040,
+          "eff10": 651501,
+          "eff25": 1108192,
+          "elapsed_s": 428.8,
+          "compactions": 0
+        },
+        "auto": {
+          "peak": 112228,
+          "billed": 3369050,
+          "uncached": 389210,
+          "eff10": 687194,
+          "eff25": 1134170,
+          "elapsed_s": 333.8,
+          "compactions": 3
+        },
+        "delta_pct": {
+          "peak": -16.7,
+          "billed": 0.7,
+          "uncached": -10.8,
+          "eff10": -5.2,
+          "eff25": -2.3,
+          "elapsed_s": 28.5
+        }
+      }
+    },
+    "degraded_t1_c64k": {
+      "codex": {
+        "suite": "p3a",
+        "condition": "C=64k",
+        "n_pairs": 2,
+        "t1": {
+          "peak": 106573,
+          "billed": 3493315,
+          "uncached": 742531,
+          "eff10": 1017609,
+          "eff25": 1430227,
+          "elapsed_s": 465.0,
+          "compactions": 15.5,
+          "done": "2/2"
+        },
+        "auto": {
+          "done": "0/2",
+          "timeout": true,
+          "compactions": 39.0,
+          "elapsed_s_min": 900.0,
+          "billed_before_timeout": [
+            8149775,
+            8502700
+          ],
+          "billed_before_timeout_min": 8149775
+        }
+      },
+      "dsh": {
+        "suite": "p3a",
+        "condition": "C=64k",
+        "n_pairs": 2,
+        "t1": {
+          "peak": 79089,
+          "billed": 3190129,
+          "uncached": 525105,
+          "eff10": 791607,
+          "eff25": 1191361,
+          "elapsed_s": 267.3,
+          "compactions": 6.5,
+          "done": "2/2"
+        },
+        "auto": {
+          "peak": 79743,
+          "billed": 3524856,
+          "uncached": 568376,
+          "eff10": 864024,
+          "eff25": 1307496,
+          "elapsed_s": 309.9,
+          "compactions": 7.0,
+          "done": "2/2"
+        },
+        "delta_pct": {
+          "peak": -0.8,
+          "billed": -9.5,
+          "uncached": -7.6,
+          "eff10": -8.4,
+          "eff25": -8.9,
+          "elapsed_s": -13.7
+        }
+      }
+    },
+    "offline_synthetic_bounds": {
+      "n": 36,
+      "best_native_compact_billed": 197949,
+      "arms": {
+        "relay": {
+          "passed": 36,
+          "total": 36,
+          "pass_rate_pct": 100.0,
+          "peak_min": 90800,
+          "peak_max": 93198,
+          "billed_min": 108245,
+          "billed_max": 112037,
+          "worst_billed_vs_best_auto_pct": -43.4
+        },
+        "ablation_no_lookahead": {
+          "passed": 36,
+          "total": 36,
+          "pass_rate_pct": 100.0,
+          "peak_min": 120336,
+          "peak_max": 122582,
+          "billed_min": 140366,
+          "billed_max": 142774,
+          "worst_billed_vs_best_auto_pct": -27.9
+        },
+        "ablation_no_focus": {
+          "passed": 36,
+          "total": 36,
+          "pass_rate_pct": 100.0,
+          "peak_min": 90844,
+          "peak_max": 93104,
+          "billed_min": 108391,
+          "billed_max": 167198,
+          "worst_billed_vs_best_auto_pct": -15.5
+        },
+        "native_compact": {
+          "passed": 12,
+          "total": 36,
+          "pass_rate_pct": 33.3,
+          "peak_min": 113919,
+          "peak_max": 116118,
+          "billed_min": 197949,
+          "billed_max": 256472,
+          "worst_billed_vs_best_auto_pct": 29.6
+        }
+      }
+    }
   }
 }

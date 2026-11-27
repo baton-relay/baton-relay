@@ -229,6 +229,31 @@ Real coding-agent evaluations across **108 unique live CLI trials** (`120` sched
 - **Quality Budget Pareto (Study P3B, `Q in {50k..160k}`)**: Across both engines, `baton (T2)` cuts peak occupancy `-52.6%` to `-75.6%` and billed input `-31.2%` to `-60.8%` vs unconstrained `continuous`, with `0` compactions and `-24.7%` to `-81.4%` uncached input vs matched `host-auto` (sharp Pareto knee at `Q = 120k` on Codex: `89.6k` peak, `1.70M` billed, `249.9s`).
 - **Desktop Client Parity & Quadratic Prefix Tax**: **Codex Desktop** (`475k` window) and **DeepSeek Harness Desktop** (`dsh-desktop`, `1M / 727k` threshold) match CLI `continuous` peak within `3%` (`244.1k` and `265.4k`) with `0` compactions, yet even with `96.32%-97.22%` cache hit rates they bill **`6.99M` (`4.11x` CLI `baton T2 Q=120k`)** and **`8.78M` (`2.02x-2.64x` CLI `baton T2`)** during the task window -- and post-task follow-up turns at `250k+` waterline add `+2.25M` (9 steps, `9.23M` full) on Codex Desktop and `+20.94M` (70 steps, `29.71M` full, `352.1k` peak) on DSH Desktop.
 
+### Worst-Case vs. Auto-Compaction (36 Paired Live Seeds & Offline Bounds)
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-worst-case-vs-auto-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-worst-case-vs-auto-light.svg">
+    <img alt="Worst-Case vs Auto-Compaction Across 36 Paired Live Seeds" src="docs/assets/fig-worst-case-vs-auto-light.svg" width="920">
+  </picture>
+</div>
+
+Auditing every one of the **36 unique paired live seeds** (`18` Codex + `18` `dsh` across P2, P3A, and P3B; counting the `2` expected Codex `C = 64k` `C0` timeouts as `T2` wins) in `bench/results/live_summary_v1.json["worst_case_vs_auto"]` shows both the unconditional floor and the exact worst-case trade-offs (`effective_cost = uncached + alpha * (billed - uncached)`):
+
+| Metric (`T2 < Auto`) | Overall Win Rate | Codex | DeepSeek (`dsh`) | Exact Worst-Case Bound |
+| --- | ---: | ---: | ---: | --- |
+| **Zero Compactions** | **36/36 (100.0%)** | 18/18 | 18/18 | `T2` `0` vs. Auto `1-40` (`2` Codex `64k` timeouts) |
+| **Uncached Input** | **36/36 (100.0%)** | 18/18 | 18/18 | Worst cell mean `-17.5%`; worst seed `-10.8%` |
+| **Eff. Cost `@0.10x` cache** | **34/36 (94.4%)** | 18/18 | 16/18 | Only `2` `dsh` seeds higher (`+5.8%`, `+14.8%`) |
+| **Peak Context** | **34/36 (94.4%)** | 18/18 | 16/18 | Only `2` `dsh` P3B seeds higher (`+21.2%`, `+24.0%`) |
+| **Eff. Cost `@0.25x` cache** | **32/36 (88.9%)** | 18/18 | 14/18 | Only `4` `dsh` seeds higher (max `+32.3%`) |
+| **Raw Billed Input** | **30/36 (83.3%)** | 18/18 | 12/18 | Codex `18/18`; all `6` inversions are `dsh`-only (max `+50.1%`) |
+| **Wall-Clock Time** | **21/36 (58.3%)** | 16/18 | 5/18 | Codex `16/18` faster; `dsh` trades hop cold-start (worst mean `+57.9%`) |
+
+- **Codex worst mean cell (`P3A C=128k journal-migration`)**: `T2` still beats `C0` on every metric (`-43.4%` peak, `-32.1%` billed, `-53.1%` uncached, `-45.5%` eff `@0.10x`, `-1.1%` time; worst single seed `s27` still `-45.8%` peak, `-32.7%` billed, `-43.3%` eff `@0.10x`, `+7.3%` time).
+- **DeepSeek (`dsh`) worst inversions**: Worst billed mean cell (`P3B Q=90k journal-migration`) bills `+36.3%` raw (`+2.0%` eff `@0.10x`, `+6.9%` peak, `+22.4%` time) while cutting uncached input `-28.8%` with `0` vs `4.0` compactions; worst latency mean cell (`P2 C=96k cache-refactor`) adds `+57.9%` wall time (`443.7s` vs `281.0s`, `+7.4%` raw billed) while cutting peak `-27.5%`, uncached `-17.5%`, and eff `@0.10x` `-5.4%`. See [BENCHMARKS.md](BENCHMARKS.md#45-worst-case-vs-auto-compaction-analysis-36-paired-live-seeds--offline-bounds) for extreme single-seed, degraded `T1 @ C=64k`, and offline worst-vs-best bounds.
+
 ## Offline Synthetic SWE Benchmark Summary
 
 <div align="center">
