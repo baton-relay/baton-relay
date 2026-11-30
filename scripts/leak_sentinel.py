@@ -25,6 +25,25 @@ _SECRET_TOKEN_RE = re.compile(
 )
 _PRIVATE_PROD_HANDOFF_RE = re.compile(r"\bho_202[0-9]{5}_[0-9]{6}_[0-9a-f]{6}\b")
 _SKIP_DIRS = {".git", "__pycache__", "dist", ".venv", "venv"}
+_CJK_ALLOWED_FILES = frozenset({"README.zh-CN.md"})
+_README_LANG_SWITCH_MAX_LINE = 10
+_README_LANG_SWITCH_LINE_RE = re.compile(
+    r"^\s*(?:<p[^>]*>\s*)?(?:\*\*English\*\*|<strong>English</strong>)\s*\|\s*"
+    r"(?:\[\u7b80\u4f53\u4e2d\u6587\]\(README\.zh-CN\.md\)|"
+    r"<a\s+href=\"README\.zh-CN\.md\">\u7b80\u4f53\u4e2d\u6587</a>)"
+    r"(?:\s*</p>)?\s*$"
+)
+
+
+def _strip_allowed_readme_switch_lines(text: str) -> str:
+    kept: list[str] = []
+    matched = 0
+    for idx, line in enumerate(text.splitlines()):
+        if idx < _README_LANG_SWITCH_MAX_LINE and matched == 0 and _README_LANG_SWITCH_LINE_RE.match(line):
+            matched += 1
+            continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def _load_extra_terms(path: Path | None) -> list[str]:
@@ -44,8 +63,10 @@ def _scan_text(
     findings: list[dict[str, Any]],
     *,
     allow_sentinel_self: bool = False,
+    allow_cjk: bool = False,
+    cjk_text: str | None = None,
 ) -> None:
-    if _CJK_RE.search(text):
+    if not allow_cjk and _CJK_RE.search(text if cjk_text is None else cjk_text):
         findings.append({"target": label, "rule": "CJK_OR_FULLWIDTH_CHAR"})
     if not allow_sentinel_self:
         if _WIN_ABS_PATH_RE.search(text):
@@ -76,6 +97,8 @@ def _scan_zip_archive(
     with zipfile.ZipFile(zip_path, "r") as zf:
         for info in zf.infolist():
             members += 1
+            if Path(info.filename).name in _CJK_ALLOWED_FILES:
+                findings.append({"target": f"{prefix}:{info.filename}", "rule": "LOCALIZED_DOC_IN_ARCHIVE"})
             if info.filename.endswith(".pyc") or "__pycache__" in info.filename:
                 findings.append({"target": f"{prefix}:{info.filename}", "rule": "BYTECODE_IN_ARCHIVE"})
             if info.date_time != (1980, 1, 1, 0, 0, 0):
@@ -90,6 +113,13 @@ def _scan_zip_archive(
                 with zipfile.ZipFile(io.BytesIO(raw), "r") as inner:
                     for iinfo in inner.infolist():
                         members += 1
+                        if Path(iinfo.filename).name in _CJK_ALLOWED_FILES:
+                            findings.append(
+                                {
+                                    "target": f"{prefix}:{info.filename}!{iinfo.filename}",
+                                    "rule": "LOCALIZED_DOC_IN_ARCHIVE",
+                                }
+                            )
                         if iinfo.filename.endswith(".pyc") or "__pycache__" in iinfo.filename:
                             findings.append(
                                 {"target": f"{prefix}:{info.filename}!{iinfo.filename}", "rule": "BYTECODE_IN_PYZ"}
@@ -131,7 +161,17 @@ def run_sentinel(
         except UnicodeDecodeError:
             findings.append({"target": rel, "rule": "NON_UTF8_FILE_IN_SOURCE_TREE"})
             continue
-        _scan_text(rel, text, extra_terms, findings, allow_sentinel_self=(rel == "scripts/leak_sentinel.py"))
+        allow_cjk = rel in _CJK_ALLOWED_FILES
+        cjk_text = _strip_allowed_readme_switch_lines(text) if rel == "README.md" else None
+        _scan_text(
+            rel,
+            text,
+            extra_terms,
+            findings,
+            allow_sentinel_self=(rel == "scripts/leak_sentinel.py"),
+            allow_cjk=allow_cjk,
+            cjk_text=cjk_text,
+        )
 
     # Verify zero tracked .pyz files in Git
     tracked = subprocess.run(
