@@ -104,8 +104,29 @@ Running multiple coding agents or plugin managers on the same workstation can re
 
 ## 5. Host Verification & GitHub Topics Policy
 
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-cross-platform-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-cross-platform-light.svg">
+    <img alt="Cross-Platform Architecture and v0.1.0 Honest Verification Matrix" src="docs/assets/fig-cross-platform-light.svg" width="920">
+  </picture>
+</div>
+
 > [!WARNING]
-> **v0.1.0 Live-Test Coverage:** Only **Antigravity**, **Codex CLI**, and **DeepSeek CLI (`dsh`)** have completed end-to-end live-host verification in `v0.1.0`. **Claude Code** plugin templates, T1 hooks, and T2 adapters are **Experimental / Not Live-Tested — Use with Caution** (offline contract tests only; production use is at user risk).
+> **v0.1.0 Live-Test Coverage & Claude Code Caution:** End-to-end live-host verification in `v0.1.0` covers only **Antigravity (`agy 1.5.15`, Desktop & AGY CLI parity)**, **Codex (CLI & Desktop)**, and **DeepSeek (`dsh` CLI & Desktop)**. **Claude Code** (plugin templates, T1 hooks, and T2 adapter `--runner claude`) is **Experimental / Not Live-Tested (Offline Only) — Use with Caution**: it passes offline contract tests only and has never been run end-to-end against a live Claude Code host, so live hook payloads, transcript tail schemas, or permission interactions may differ in production. **Gemini CLI** passes offline contracts only (`Live Pending`), and **Cursor / OpenCode / Cline** use `T0 Structural Fallback`.
+
+### Full Host Telemetry & Capability Matrix
+
+| Host / Client | Telemetry Accuracy & Hook Visibility | Relay Tier (`T0/T1/T2/Native`) | Default Gate Profile | Release Status & Known Caveats |
+| --- | --- | --- | --- | --- |
+| **Antigravity (`agy 1.5.15`)** | Exact single-turn JSONL when emitted (`unknown` if omitted); visible `PreInvocation`/`PreToolUse`/`SessionStart` | Native 5-hook plugin + Connect RPC (T0 compatible) | `antigravity-1m` (provisional `1M/32K -> 75K/100K/120K`) | **Live-Verified (`agy 1.5.15`)**: strict `agy plugin validate` (`0` errors, `0` warnings) passed; `PostInvocation` token fields optional and auto-compact limit undocumented (Desktop `124.4k-127.6k` / `2.12M-2.30M` & `AGY CLI` `124.3k` / `2.15M` parity verified, `5/5` pass) |
+| **Codex (CLI & Desktop)** | Single-turn `inclusive` occupancy via rollout `last_token_usage`, `app-server` `thread/tokenUsage/updated` (`last`), or `turn.completed.usage`; Desktop parity tested (`475k` window) | T0 + T2 (`codex exec -C <worktree>`) | `codex-272k` / `codex-400k` / `codex-1m` (`75K/100K/120K`) | **Live-Verified (CLI & Desktop end-to-end; see [BENCHMARKS.md](BENCHMARKS.md))**: CLI P2/P3A/P3B (`0` compactions) + Desktop parity (`5/5` pass, `244.1k` peak, `6.99M` task / `9.23M` full billed = `4.11x` CLI `baton T2 Q=120k`) |
+| **DeepSeek (`dsh` CLI & Desktop)** | Single-turn `exclusive` occupancy (`inputTokens + cacheReadTokens + cacheWriteTokens`) from committed `assistant/message` (`data.usage`); Desktop parity tested (`1M / 727k` threshold) | T0 + T1 + T2 (`dsh --profile headless --json -`) | `default` (`1M` nominal -> `75K/100K/120K`; pass `--compact-limit` when capped) | **Live-Verified (CLI & Desktop end-to-end; see [BENCHMARKS.md](BENCHMARKS.md))**: CLI P2/P3A/P3B (`0` compactions) + Desktop parity (`5/5` pass, `265.4k` task / `352.1k` full peak, `8.78M` task / `29.71M` full billed = `2.02x-2.64x` CLI `baton T2`, `+20.94M` tail) |
+| **Claude Code** | Exact 3-part occupancy (`input + cached + cache_creation`) via `message.usage` `256 KiB` tail or `context_window.current_usage`; permission-neutral `PreToolUse` (`additionalContext` only); `transcript_bytes` demoted to advisory | T0 + T1 (`PreToolUse`, `Stop`) + T2 (`claude -p`) | `claude-200k` / `claude-1m` (`75K/100K/120K`, experimental) | **Experimental / Not Live-Tested (Offline Only) — Use with Caution**: offline snippets & contract tests only (not live-tested on a real Claude Code host); `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers `C` (`--compact-limit`) |
+| **Gemini CLI** | Exact `promptTokenCount` persisted via `AfterModel` to `state_dir`; `AfterTool`/`BeforeAgent` emit model-visible `additionalContext`; compat `AfterAgent` has `model_visible_injection: false` | T0 + T1 + T2 (`gemini -p`) | `gemini-1m` (`1048576/0/C=524288`, `separate_input -> 75K/100K/120K`) | **Offline Contracts (Live Pending)**: offline snippets & contract tests green; legacy `BeforeTool`/`AfterAgent`-only layouts lack `promptTokenCount` persistence |
+| **Cursor / OpenCode / Cline (T0 Hosts)** | No verified external single-turn token telemetry (`confidence: "unknown"`); no verified T1 hooks | T0 Manual CLI + Structural Fallback (`baton.py` / `baton.pyz`) | `shared-128k` (`51K/69K/83K`), `shared-64k` (`21K/29K/35K`), or `default` | **T0 Structural Fallback**: pack via T0 fallback at stage `exit_gate`, `12` top-level tool rounds, or `128 KiB` delivered tool output (`<state_dir>/plans/<workspace_key>.plan.json`) |
+
+### GitHub Topics Policy & Install Listing
 
 | Host | Live Install Status | Direct Install Listed? | GitHub Topic Policy |
 | --- | --- | --- | --- |

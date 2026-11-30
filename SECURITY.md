@@ -26,10 +26,46 @@ Whenever `resume` emits snapshot text or a `--focus` slice, `src/baton_core/fenc
 
 ## 3. Integrity Verification & Anti-Tamper Controls
 
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-tamper-demo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-tamper-demo-light.svg">
+    <img alt="60-Second Offline Tamper-Guard Flow" src="docs/assets/fig-tamper-demo-light.svg" width="900">
+  </picture>
+</div>
+
 - **Full SHA-256 Only**: Snapshots (`<= 4096 B`), manifests (`<= 16 KiB`), up to 16 tracked artifacts, and `--focus` slices store full 64-hex SHA-256 digests. Digests are never truncated under budget pressure.
 - **Protected Reference Digests**: `resume` verifies on-disk snapshot and manifest bytes against full SHA-256 digests recorded in the user-local SQLite coordinator before parsing, preventing simultaneous tampering of workspace files and expected hashes.
 - **Dual-End Read-Only Git Baseline**: Captures `head_oid`, branch, and dirty status via read-only Git invocations (disabling interactive prompts and optional index writes). Any artifact mismatch (`ARTIFACT_DRIFT`), `HEAD` movement (`GIT_HEAD_DRIFT`), or unexpected worktree modification (`GIT_WORKTREE_DRIFT`) blocks claim with `exit 4` while leaving the handoff `ready`.
 - **Single-Handle Path & Symlink Containment**: Tracked artifacts and `--focus` targets resolve strictly inside `worktree_root`, rejecting parent traversal (`..`), out-of-root symlinks, oversized scans (`> 2 MiB`), oversized lines (`> 4 KiB`), and `> 60` focus lines.
+
+### Offline Fixed-HEAD Tamper Verification (`baton.py demo`)
+
+Running `python3 -B skills/baton-relay/scripts/baton.py demo` (or `baton.pyz demo`) inside an isolated temporary Git worktree verifies three invariants offline with zero model calls:
+
+1. Creates a two-stage baton plan and packs a canonical six-section snapshot (`<= 4096 B`) with a tracked file full SHA-256 digest and a streaming `src/cache_keys.py#L1-L10` focus slice.
+2. Mutates `src/cache_keys.py` **without moving Git `HEAD`**, then invokes `resume` and asserts explicit `ARTIFACT_DRIFT` rejection (`exit 4`) while keeping the handoff unclaimed (`status: "ready"`).
+3. Restores the exact original bytes, re-runs `resume`, verifies the digest passes and emits a fresh 128-bit randomly fenced focus payload, atomically claims once (`ready -> in_progress`), and confirms a second claim fails with `ALREADY_CLAIMED` (`exit 7`).
+
+Representative JSON summary printed by `baton.py demo`:
+
+```json
+{
+  "ok": true,
+  "demo": "fixed_head_artifact_drift_guard",
+  "snapshot_limit_bytes": 4096,
+  "artifact_rel_path": "src/cache_keys.py",
+  "tamper_check": {
+    "detected_code": "ARTIFACT_DRIFT",
+    "remained_unclaimed": true
+  },
+  "recovery_check": {
+    "claimed_status": "in_progress",
+    "focus_fenced": true,
+    "duplicate_claim_blocked": true
+  }
+}
+```
 
 ## 4. Antigravity Loopback RPC & Hook Hardening
 
