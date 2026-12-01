@@ -84,8 +84,8 @@ python3 -B skills/baton-relay/scripts/baton.py --worktree . --json resume --id <
 python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k --log-file usage.jsonl --cache-semantics inclusive --usage-scope single_turn
 ```
 
-> [!WARNING]
-> **坦诚边界说明：Claude Code 目前为实验性且尚未实机验证，请谨慎使用。** `v0.1.0` 的端到端真实宿主验证仅覆盖 **Antigravity（`agy 1.5.15`，Desktop 与 AGY CLI 对等）**、**Codex（CLI 与 Desktop）** 以及 **DeepSeek（`dsh` CLI 与 Desktop）**。**Claude Code** 插件（`.claude-plugin/`）、T1 钩子（`PreToolUse`、`Stop`）与 T2 运行器（`--runner claude`）目前仅通过离线契约测试，**尚未在真实 Claude Code 宿主下完成端到端实机测试**（基准图中的 `Claude Desktop Code` 仅为无辅助单会话对等基线）。
+> [!NOTE]
+> **坦诚实机验证范围（`v0.1.0`）**：端到端真实宿主验证已覆盖 **Antigravity（`agy 1.5.15`，Desktop 与 AGY CLI 对等）**、**Codex（CLI 与 Desktop）**、**DeepSeek（`dsh` CLI 与 Desktop）** 以及 **Claude Code（`2.1.330`，Windows 11 Plan OAuth，`C0-C4` 5/5 通过）**。Claude Code 三项边界说明如下：（1）实机 `C2` 的 `Read(limit=60)` 正常放行，非空 `additionalContext` 注入由离线 `C0` 契约覆盖；（2）`Stop` 钩子扩展键（`action`/`advisory`/`usage`）在 Claude Code `2.1.330` 下实测为 `outcome=success`；（3）`1M/128K` 大窗口模型（如 `claude-fable-5-2`，有效上限 `U=872K >> 132K`）仍稳锁 `75K / 100K / 120K` 质量上限（`Q=120K`）。T2 流式遥测与费用解析补丁已通过离线契约测试，待 `R2` 实机补测回传；Windows Claude Desktop 内置 CLI 默认不在 `%PATH%` 中，可在 `%LOCALAPPDATA%\Claude-Data\...\claude.exe` 下定位。基准图中的 `Claude Desktop Code` 仍为无辅助单会话对等基线。
 
 ## 宿主支持矩阵
 
@@ -94,7 +94,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 | **Antigravity（`agy 1.5.15`）** | 原生 5 钩子 + Connect RPC（`antigravity-1m`，暂定 `75K/100K/120K`） | **已实机验证**（`agy plugin validate` 0 错 0 告警；Desktop 与 AGY CLI 对等） |
 | **Codex（CLI 与 Desktop）** | T0 + T2（`codex-272k` / `codex-400k` / `codex-1m`，`inclusive`） | **已实机验证**（CLI P2/P3A/P3B `0` 压缩，Desktop 对等） |
 | **DeepSeek（`dsh` CLI 与 Desktop）** | T0 + T1 + T2（`default`，`exclusive`，`--compact-limit`） | **已实机验证**（CLI P2/P3A/P3B 与 Desktop 对等） |
-| **Claude Code** | T0 + T1 + T2（`claude-200k` / `claude-1m`，三段缓存） | **实验性 / 尚未实机验证，请谨慎使用**（仅过离线契约） |
+| **Claude Code（`2.1.330`）** | T0 + T1 + T2（`claude-200k` / `claude-1m`，三段缓存；锁 `75K/100K/120K`） | **已实机验证（Plan OAuth，`C0-C4` 5/5 通过）**（`C2` 放行 `Read(limit=60)`，`Stop` 扩展键 `outcome=success`，T2 流式遥测/费用补丁已过离线测试，待 `R2` 实机复核） |
 | **Gemini CLI** | T0 + T1 + T2（`gemini-1m`，`AfterModel` 令牌采集） | **仅过离线契约**（待实机验证） |
 | **Cursor / OpenCode / Cline** | T0 CLI + 结构兜底（`shared-128k` `51K/69K/83K`，`shared-64k` `21K/29K/35K`） | **T0 结构兜底**（`exit_gate`、`12` 轮或 `128 KiB` 工具输出） |
 

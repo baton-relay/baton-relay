@@ -339,7 +339,10 @@ class T2LoopContractTests(unittest.TestCase):
             wt = Path(tmp) / "repo"
             wt.mkdir()
             nasty_prompt = "Check app.py; rm -rf / && $(whoami) | cat"
-            self.assertEqual(build_runner_command("claude", wt, nasty_prompt), ["claude", "-p", nasty_prompt])
+            self.assertEqual(
+                build_runner_command("claude", wt, nasty_prompt),
+                ["claude", "-p", "--output-format", "stream-json", "--verbose", nasty_prompt],
+            )
             self.assertEqual(build_runner_command("gemini", wt, nasty_prompt), ["gemini", "-p", nasty_prompt])
             self.assertEqual(
                 build_runner_command("codex", wt, nasty_prompt),
@@ -540,6 +543,7 @@ class T2LoopContractTests(unittest.TestCase):
             )
 
             sleeps: list[float] = []
+            seen_prompts: list[str] = []
             now_val = [1000.0]
 
             def fake_clock() -> float:
@@ -547,7 +551,9 @@ class T2LoopContractTests(unittest.TestCase):
                 return now_val[0]
 
             def subproc_stub_exec(cmd: list[str], target_wt: Path, ctx: dict[str, Any]) -> RunnerOutcome:
-                self.assertEqual(cmd[0:2], ["claude", "-p"])
+                self.assertEqual(cmd[0:5], ["claude", "-p", "--output-format", "stream-json", "--verbose"])
+                prompt_val = ctx.get("stdin_text") if ctx.get("stdin_text") is not None else cmd[-1]
+                seen_prompts.append(str(prompt_val))
                 hop = int(ctx["hop"])
                 cfg = {
                     "repo_root": str(REPO_ROOT),
@@ -591,7 +597,9 @@ class T2LoopContractTests(unittest.TestCase):
             h1 = res["iterations"][1]["handoff_id"]
             self.assertIsNotNone(h1)
             self.assertTrue(str(res["iterations"][1]["creation_tag"]).startswith(f"baton-relay:{h1}:"))
-            self.assertIn(h1, res["iterations"][1]["command"][2])
+            self.assertTrue(res["iterations"][1]["stdin_used"])
+            self.assertEqual(res["iterations"][1]["command"], ["claude", "-p", "--output-format", "stream-json", "--verbose"])
+            self.assertIn(h1, seen_prompts[1])
             self.assertEqual(res["total_cost_usd"], 0.6)
             self.assertEqual(len(sleeps), 1)
             self.assertGreater(sleeps[0], 0.0)

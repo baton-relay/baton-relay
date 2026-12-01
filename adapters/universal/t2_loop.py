@@ -84,12 +84,13 @@ _PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
 ALLOWED_TEMPLATE_PLACEHOLDERS = frozenset({"worktree", "prompt", "state_dir", "python", "baton_pyz"})
 
 RUNNER_TEMPLATES: dict[str, tuple[str, ...]] = {
-    "claude": ("claude", "-p", "{prompt}"),
+    "claude": ("claude", "-p", "--output-format", "stream-json", "--verbose", "{prompt}"),
     "gemini": ("gemini", "-p", "{prompt}"),
     "codex": ("codex", "exec", "-C", "{worktree}", "{prompt}"),
     "dsh": ("dsh", "--profile", "headless", "--json", "-"),
 }
 STDIN_RUNNER_TEMPLATES: dict[str, tuple[str, ...]] = {
+    "claude": ("claude", "-p", "--output-format", "stream-json", "--verbose"),
     "codex": ("codex", "exec", "--json", "-C", "{worktree}", "-"),
     "dsh": ("dsh", "--profile", "headless", "--json", "-"),
 }
@@ -219,10 +220,10 @@ def prepare_runner_invocation(
         raise ValidationError("UNSUPPORTED_RUNNER", f"Unsupported T2 runner: {runner!r}")
 
     template = RUNNER_TEMPLATES[runner]
-    if runner == "codex":
+    if runner in ("codex", "claude"):
         long_or_multiline = len(prompt.encode("utf-8")) > 4096 or "\n" in prompt
         if use_stdin is True or (use_stdin is None and long_or_multiline):
-            template = STDIN_RUNNER_TEMPLATES["codex"]
+            template = STDIN_RUNNER_TEMPLATES[runner]
     elif runner == "dsh":
         template = STDIN_RUNNER_TEMPLATES["dsh"]
 
@@ -386,6 +387,14 @@ def _get_t1_hooks() -> Any:
 
 def _extract_stream_obs(runner: str, obj: dict[str, Any]) -> UsageObservation | None:
     t1 = _get_t1_hooks()
+    if runner == "claude" or (obj.get("type") == "assistant" and isinstance(obj.get("message"), dict)):
+        fn = getattr(_cg_mod, "extract_claude_stream_observation", None) or (
+            getattr(t1, "extract_claude_stream_observation", None) if t1 is not None else None
+        )
+        if callable(fn):
+            obs = fn(obj)
+            if obs is not None:
+                return obs
     if runner == "codex" or "tokenUsage" in obj or obj.get("type") in ("event_msg", "turn.completed"):
         fn = getattr(_cg_mod, "extract_codex_usage_observation", None) or (
             getattr(t1, "extract_codex_usage_observation", None) if t1 is not None else None
@@ -539,6 +548,59 @@ def _extract_codex_billing_compat(obj: dict[str, Any]) -> dict[str, int] | None:
     return None
 
 
+def _extract_claude_billing_compat(obj: dict[str, Any]) -> dict[str, Any] | None:
+    fn = getattr(_cg_mod, "extract_claude_result_billing", None)
+    if callable(fn):
+        return fn(obj)
+    if str(obj.get("type") or "").strip() != "result":
+        return None
+    cost_usd: float | None = None
+    raw_cost = obj.get("total_cost_usd")
+    if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool) and float(raw_cost) >= 0.0:
+        cost_usd = float(raw_cost)
+    elif isinstance(obj.get("modelUsage"), dict) and obj["modelUsage"]:
+        total = 0.0
+        found_cost = False
+        for item in obj["modelUsage"].values():
+            if isinstance(item, dict):
+                c = item.get("costUSD")
+                if isinstance(c, (int, float)) and not isinstance(c, bool) and float(c) >= 0.0:
+                    total += float(c)
+                    found_cost = True
+        if found_cost:
+            cost_usd = total
+    b_inp: int | None = None
+    b_cached: int | None = None
+    b_create: int | None = None
+    b_uncached: int | None = None
+    b_out: int | None = None
+    u = obj.get("usage")
+    if isinstance(u, dict):
+        raw_inp = u.get("input_tokens")
+        if isinstance(raw_inp, (int, float)) and not isinstance(raw_inp, bool) and int(raw_inp) >= 0:
+            cr = u.get("cache_read_input_tokens") if "cache_read_input_tokens" in u else u.get("cached_tokens")
+            cc = u.get("cache_creation_input_tokens") if "cache_creation_input_tokens" in u else u.get("cache_creation_tokens")
+            out = u.get("output_tokens")
+            cr_i = int(cr or 0) if isinstance(cr, (int, float)) and not isinstance(cr, bool) else 0
+            cc_i = int(cc or 0) if isinstance(cc, (int, float)) and not isinstance(cc, bool) else 0
+            out_i = int(out or 0) if isinstance(out, (int, float)) and not isinstance(out, bool) else 0
+            b_uncached = int(raw_inp)
+            b_cached = cr_i
+            b_create = cc_i
+            b_inp = b_uncached + cc_i + cr_i
+            b_out = out_i
+    if cost_usd is None and b_inp is None:
+        return None
+    return {
+        "cost_usd": cost_usd,
+        "billing_input_tokens": b_inp,
+        "billing_cached_input_tokens": b_cached,
+        "billing_output_tokens": b_out,
+        "billing_cache_creation_tokens": b_create,
+        "billing_uncached_input_tokens": b_uncached,
+    }
+
+
 def _extract_codex_rollout_obs_compat(rollout_path: Path) -> tuple[list[UsageObservation], dict[str, int] | None]:
     obs_fn = getattr(_cg_mod, "extract_codex_rollout_observations", None)
     bill_fn = getattr(_cg_mod, "extract_codex_rollout_billing", None)
@@ -589,6 +651,7 @@ class _UsageStreamMonitor:
         self.billing_input_tokens: int | None = None
         self.billing_cached_input_tokens: int | None = None
         self.billing_output_tokens: int | None = None
+        self.cost_usd: float = 0.0
 
     def _apply_obs_metrics(self, obs: UsageObservation) -> None:
         eff = obs.effective_context_tokens()
@@ -624,6 +687,20 @@ class _UsageStreamMonitor:
             return False
         if obs.request_id:
             if obs.request_id in self._seen_req:
+                for idx in range(len(self._observations) - 1, -1, -1):
+                    prev = self._observations[idx]
+                    if prev.request_id == obs.request_id:
+                        if prev == obs:
+                            return False
+                        self._observations[idx] = obs
+                        valid_effs = [
+                            e for e in (o.effective_context_tokens() for o in self._observations) if e is not None
+                        ]
+                        self.peak_context_tokens = max(valid_effs) if valid_effs else None
+                        self._apply_obs_metrics(obs)
+                        if callable(self._on_telemetry) and prev.effective_context_tokens() != eff:
+                            self._on_telemetry(obs, eff, self.gate_action)
+                        return True
                 return False
             self._seen_req.add(obs.request_id)
         self._observations.append(obs)
@@ -652,6 +729,15 @@ class _UsageStreamMonitor:
             self.billing_input_tokens = billing["billing_input_tokens"]
             self.billing_cached_input_tokens = billing["billing_cached_input_tokens"]
             self.billing_output_tokens = billing["billing_output_tokens"]
+            updated = True
+        claude_billing = _extract_claude_billing_compat(obj)
+        if claude_billing is not None:
+            if claude_billing.get("cost_usd") is not None:
+                self.cost_usd = float(claude_billing["cost_usd"])
+            if claude_billing.get("billing_input_tokens") is not None:
+                self.billing_input_tokens = int(claude_billing["billing_input_tokens"])
+                self.billing_cached_input_tokens = int(claude_billing["billing_cached_input_tokens"] or 0)
+                self.billing_output_tokens = int(claude_billing["billing_output_tokens"] or 0)
             updated = True
         obs = _extract_stream_obs(self.runner, obj)
         if obs is not None and self._record_obs(obs):
@@ -855,6 +941,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
     rc = proc.poll()
     return RunnerOutcome(
         returncode=int(rc if rc is not None else -1),
+        cost_usd=monitor.cost_usd,
         stdout="".join(stdout_lines),
         stderr="".join(stderr_lines),
         peak_context_tokens=monitor.peak_context_tokens,

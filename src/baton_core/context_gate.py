@@ -110,13 +110,20 @@ def extract_event_metadata(event: Mapping[str, Any]) -> tuple[int | None, str | 
         step_raw = event.get("stepIndex")
     step_idx = int(step_raw) if isinstance(step_raw, (int, float)) and not isinstance(step_raw, bool) else None
 
-    parent = event.get("parentConversationId") or event.get("parent_conversation_id") or event.get("parent")
-    parent_str = str(parent).strip() if parent else None
+    parent = (
+        event.get("parentConversationId")
+        or event.get("parent_conversation_id")
+        or event.get("parent_tool_use_id")
+        or event.get("parentToolUseId")
+        or event.get("parent")
+    )
+    parent_str = (str(parent).strip() or None) if parent else None
 
     nesting = event.get("nesting_depth")
     is_subagent = (
         bool(parent_str)
         or bool(event.get("isSidechain"))
+        or bool(event.get("is_sidechain"))
         or (isinstance(nesting, int) and not isinstance(nesting, bool) and nesting >= 1)
     )
     return step_idx, parent_str, is_subagent
@@ -317,6 +324,124 @@ def read_claude_transcript_observations(
     if last_usage_epoch < compaction_epoch:
         return []
     return list(dedup.values())[-max_points:]
+
+
+def extract_claude_stream_observation(event: Mapping[str, Any]) -> UsageObservation | None:
+    """Extract single-turn Claude stream-json assistant usage, excluding subagents and result summaries."""
+    if str(event.get("type") or "").strip() != "assistant":
+        return None
+    if str(event.get("usage_scope") or "").strip() == "cumulative":
+        return None
+
+    step_idx, parent_id, is_sub = extract_event_metadata(event)
+    if is_sub:
+        return None
+
+    msg = event.get("message")
+    usage: Mapping[str, Any] | None = None
+    if isinstance(msg, Mapping):
+        if isinstance(msg.get("usage"), Mapping):
+            usage = msg["usage"]
+    elif msg is None and isinstance(event.get("usage"), Mapping):
+        usage = event["usage"]
+    if usage is None or str(usage.get("usage_scope") or "").strip() == "cumulative":
+        return None
+
+    inp = _to_int(usage.get("input_tokens"))
+    if inp is None or inp < 0:
+        return None
+
+    has_cached = "cache_read_input_tokens" in usage or "cached_tokens" in usage
+    has_create = "cache_creation_input_tokens" in usage or "cache_creation_tokens" in usage
+    cached = _to_int(
+        usage.get("cache_read_input_tokens") if "cache_read_input_tokens" in usage else usage.get("cached_tokens")
+    )
+    cache_create = _to_int(
+        usage.get("cache_creation_input_tokens")
+        if "cache_creation_input_tokens" in usage
+        else usage.get("cache_creation_tokens")
+    )
+    if not has_cached and not has_create:
+        cached = 0
+
+    out = _to_int(usage.get("output_tokens"))
+    model, req_id = _extract_model_and_req_id(event, usage)
+    return UsageObservation(
+        input_tokens=inp,
+        cached_tokens=cached,
+        output_tokens=out,
+        cache_semantics="excluded_from_input",
+        usage_scope="single_turn",
+        confidence="context_exact",
+        source="claude_stream_json",
+        step_idx=step_idx,
+        parent_conversation_id=parent_id,
+        cache_creation_tokens=cache_create,
+        request_id=req_id,
+        model=model,
+    )
+
+
+def extract_claude_result_billing(event: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Extract cumulative cost and inclusive billing token totals from Claude stream-json result event."""
+    if str(event.get("type") or "").strip() != "result":
+        return None
+
+    cost_usd: float | None = None
+    raw_cost = event.get("total_cost_usd")
+    if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool) and float(raw_cost) >= 0.0:
+        cost_usd = float(raw_cost)
+    elif isinstance(event.get("modelUsage"), Mapping) and event["modelUsage"]:
+        total = 0.0
+        found_cost = False
+        for item in event["modelUsage"].values():
+            if not isinstance(item, Mapping):
+                continue
+            item_cost = item.get("costUSD")
+            if isinstance(item_cost, (int, float)) and not isinstance(item_cost, bool) and float(item_cost) >= 0.0:
+                total += float(item_cost)
+                found_cost = True
+        if found_cost:
+            cost_usd = total
+
+    billing_input_tokens: int | None = None
+    billing_cached_input_tokens: int | None = None
+    billing_cache_creation_tokens: int | None = None
+    billing_uncached_input_tokens: int | None = None
+    billing_output_tokens: int | None = None
+
+    u = event.get("usage")
+    if isinstance(u, Mapping):
+        raw_inp = _to_int(u.get("input_tokens"))
+        if raw_inp is not None and raw_inp >= 0:
+            cache_read = _to_int(
+                u.get("cache_read_input_tokens") if "cache_read_input_tokens" in u else u.get("cached_tokens")
+            )
+            cache_create = _to_int(
+                u.get("cache_creation_input_tokens")
+                if "cache_creation_input_tokens" in u
+                else u.get("cache_creation_tokens")
+            )
+            out = _to_int(u.get("output_tokens"))
+            cr_val = int(cache_read or 0)
+            cc_val = int(cache_create or 0)
+            billing_uncached_input_tokens = raw_inp
+            billing_cached_input_tokens = cr_val
+            billing_cache_creation_tokens = cc_val
+            billing_input_tokens = raw_inp + cc_val + cr_val
+            billing_output_tokens = int(out or 0)
+
+    if cost_usd is None and billing_input_tokens is None:
+        return None
+
+    return {
+        "cost_usd": cost_usd,
+        "billing_input_tokens": billing_input_tokens,
+        "billing_cached_input_tokens": billing_cached_input_tokens,
+        "billing_output_tokens": billing_output_tokens,
+        "billing_cache_creation_tokens": billing_cache_creation_tokens,
+        "billing_uncached_input_tokens": billing_uncached_input_tokens,
+    }
 
 
 def extract_codex_usage_observation(event: Mapping[str, Any]) -> UsageObservation | None:

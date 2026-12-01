@@ -80,8 +80,8 @@ python3 -B skills/baton-relay/scripts/baton.py --worktree . --json resume --id <
 python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k --log-file usage.jsonl --cache-semantics inclusive --usage-scope single_turn
 ```
 
-> [!WARNING]
-> **Honest Scope — Claude Code is Experimental / Not Live-Tested — Use with Caution:** End-to-end `v0.1.0` live-host verification covers only **Antigravity (`agy 1.5.15`, Desktop & AGY CLI parity)**, **Codex (CLI & Desktop)**, and **DeepSeek (`dsh` CLI & Desktop)**. The **Claude Code** plugin (`.claude-plugin/`), T1 hooks (`PreToolUse`, `Stop`), and T2 runner (`--runner claude`) pass offline contract tests only and have **never been live-tested** on a real Claude Code host (`Claude Desktop Code` in the benchmark figure is an unassisted single-session parity baseline only).
+> [!NOTE]
+> **Honest Live Verification Scope (`v0.1.0`):** End-to-end live-host verification covers **Antigravity (`agy 1.5.15`, Desktop & AGY CLI parity)**, **Codex (CLI & Desktop)**, **DeepSeek (`dsh` CLI & Desktop)**, and **Claude Code (`2.1.330`, Windows 11 Plan OAuth, `C0-C4` 5/5 PASS)**. Three Claude Code boundaries are documented explicitly: (1) live `C2` `Read(limit=60)` passed through without hitting the large-read cap, so non-empty `additionalContext` injection is covered by offline `C0` contract tests; (2) `Stop` hook extension keys (`action`/`advisory`/`usage`) were accepted with `outcome=success` on Claude Code `2.1.330`; (3) `1M/128K` models (e.g., `claude-fable-5-2`, `U=872K >> 132K`) still lock the `75K / 100K / 120K` quality ceiling (`Q=120K`). T2 streaming telemetry (`peak_context_tokens` / `total_cost_usd` / `parent_tool_use_id` filtering) was patched after `C3` and verified offline pending live `R2` re-capture; Windows Claude Desktop users whose bundled CLI is not on `%PATH%` can locate it under `%LOCALAPPDATA%\Claude-Data\...\claude.exe`. `Claude Desktop Code` in the benchmark figure remains an unassisted single-session parity baseline.
 
 ## Host Support Matrix
 
@@ -90,7 +90,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 | **Antigravity (`agy 1.5.15`)** | Native 5-hook + Connect RPC (`antigravity-1m`, provisional `75K/100K/120K`) | **Live-Verified** (`agy plugin validate` 0 err/warn; Desktop & AGY CLI parity) |
 | **Codex (CLI & Desktop)** | T0 + T2 (`codex-272k` / `codex-400k` / `codex-1m`, `inclusive`) | **Live-Verified** (CLI P2/P3A/P3B `0` compactions & Desktop parity) |
 | **DeepSeek (`dsh` CLI & Desktop)** | T0 + T1 + T2 (`default`, `exclusive`, `--compact-limit`) | **Live-Verified** (CLI P2/P3A/P3B & Desktop parity) |
-| **Claude Code** | T0 + T1 + T2 (`claude-200k` / `claude-1m`, 3-part cache) | **Experimental / Not Live-Tested — Use with Caution** (offline contracts only) |
+| **Claude Code (`2.1.330`)** | T0 + T1 + T2 (`claude-200k` / `claude-1m`, 3-part cache; `75K/100K/120K` ceiling) | **Live-Verified (Plan OAuth, `C0-C4` 5/5 PASS)** (`C2` `Read(limit=60)` passthrough; `Stop` ext keys `outcome=success`; T2 stream telemetry/cost patched & verified offline, `R2` live re-capture pending) |
 | **Gemini CLI** | T0 + T1 + T2 (`gemini-1m`, `AfterModel` token capture) | **Offline Contracts** (`Live Pending`) |
 | **Cursor / OpenCode / Cline** | T0 CLI + Structural Fallback (`shared-128k` `51K/69K/83K`, `shared-64k` `21K/29K/35K`) | **T0 Structural Fallback** (`exit_gate`, `12` rounds, or `128 KiB` tool output) |
 
