@@ -21,6 +21,7 @@ from _fig_cross_platform import render_cross_platform  # noqa: E402
 from _fig_diagrams import render_banner, render_tamper_demo  # noqa: E402
 from _fig_four_ai_robustness import render_four_ai_robustness  # noqa: E402
 from _fig_live_benchmarks import render_live_benchmarks  # noqa: E402
+from _fig_optimization_bounds import render_optimization_bounds  # noqa: E402
 from _fig_theme import load_summary  # noqa: E402
 from _fig_worst_case import render_worst_case  # noqa: E402
 
@@ -33,9 +34,14 @@ def build_all_figures(summary_path: Path, live_summary_path: Path | None = None)
     figures: dict[str, bytes] = {}
     for theme in ("light", "dark"):
         figures[f"banner-{theme}.svg"] = render_banner(theme).encode("utf-8")
+        figures[f"banner-zh-{theme}.svg"] = render_banner(theme, lang="zh").encode("utf-8")
         figures[f"fig-clean-window-{theme}.svg"] = render_clean_window(theme, summary).encode("utf-8")
+        figures[f"fig-clean-window-zh-{theme}.svg"] = render_clean_window(theme, summary, lang="zh").encode("utf-8")
         figures[f"fig-tamper-demo-{theme}.svg"] = render_tamper_demo(theme).encode("utf-8")
         figures[f"fig-four-ai-robustness-{theme}.svg"] = render_four_ai_robustness(theme, live_summary).encode("utf-8")
+        figures[f"fig-four-ai-robustness-zh-{theme}.svg"] = render_four_ai_robustness(theme, live_summary, lang="zh").encode("utf-8")
+        figures[f"fig-optimization-bounds-{theme}.svg"] = render_optimization_bounds(theme, live_summary).encode("utf-8")
+        figures[f"fig-optimization-bounds-zh-{theme}.svg"] = render_optimization_bounds(theme, live_summary, lang="zh").encode("utf-8")
         figures[f"fig-live-benchmarks-{theme}.svg"] = render_live_benchmarks(theme, live_summary).encode("utf-8")
         figures[f"fig-worst-case-vs-auto-{theme}.svg"] = render_worst_case(theme, live_summary).encode("utf-8")
         figures[f"fig-cross-platform-{theme}.svg"] = render_cross_platform(theme).encode("utf-8")

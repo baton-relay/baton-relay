@@ -2,9 +2,9 @@
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-    <img alt="Baton Relay: Adaptive Clean-Window Handoff" src="docs/assets/banner-light.svg" width="680">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-zh-light.svg">
+    <img alt="Baton Relay：自适应净窗接力" src="docs/assets/banner-zh-light.svg" width="680">
   </picture>
 </div>
 
@@ -14,13 +14,13 @@ Baton Relay 将双层预瞄相结合：一方面通过 `baton_plan` 的 `exit_ga
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-clean-window-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-clean-window-light.svg">
-    <img alt="Clean-Window Two-Tier Lookahead Relay vs Auto-Compaction" src="docs/assets/fig-clean-window-light.svg" width="900">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-clean-window-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-clean-window-zh-light.svg">
+    <img alt="双层预瞄净窗接力与自动压缩对比" src="docs/assets/fig-clean-window-zh-light.svg" width="900">
   </picture>
 </div>
 
-*图 1：双层预瞄净窗接力与线程内自动压缩对比（复现英文原版双主题矢量图：Baton 1 经战略 `plan exit_gate` 切棒，Baton 2 在 `75k-100k` 区间由战术斜率预瞄触发切棒，Baton 3 在洁净窗口自然收尾，全程零线程内压缩）。*
+*图 1：双层预瞄净窗接力与线程内自动压缩对比（Baton 1 经战略 `plan exit_gate` 切棒，Baton 2 在 `75k-100k` 区间由战术斜率预瞄触发切棒，Baton 3 在洁净窗口自然收尾，全程零线程内压缩）。*
 
 ## 60 秒离线防篡改演示
 
@@ -47,9 +47,9 @@ python3 -B baton.pyz demo                             # 发行版 zipapp 运行�
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-four-ai-robustness-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-four-ai-robustness-light.svg">
-    <img alt="Cross-Ecosystem Robustness: 4 AI Families (6 Clients) vs Baton Relay" src="docs/assets/fig-four-ai-robustness-light.svg" width="920">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-four-ai-robustness-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-four-ai-robustness-zh-light.svg">
+    <img alt="跨生态算法稳健性：4 大 AI 家族（6 组客户端）对比 Baton Relay" src="docs/assets/fig-four-ai-robustness-zh-light.svg" width="920">
   </picture>
 </div>
 
@@ -64,15 +64,18 @@ python3 -B baton.pyz demo                             # 发行版 zipapp 运行�
 
 ### 最优与最差实测优化边界（`live_summary_v1.json`）
 
-| 指标维度 | 最优情况增益（`T2` 对比基线） | 最差单元均值（`T2` 对比 `C0`/`host-auto`） | 最差单种子边界（`36` 组真实配对） |
-| --- | --- | --- | --- |
-| **峰值上下文** | 对比 `continuous` 降 **`-75.6%`**（Codex `Q=50k`）；对比 `dsh-desktop` 降 **`-66.2%`**；对比 `host-auto` 降 **`-50.7%`** | Codex 最差仍降 **`-33.1%`**（`Q=160k`）；`dsh` **`+9.3%`**（`Q=50k`，`0` 对比 `14.5` 次压缩） | `34/36` 胜出（Codex `18/18`）；`dsh` 最差 **`+24.0%`**（`Q=50k`，未缓存仍降 `-63.0%`） |
-| **计费与未缓存输入** | 计费对比 `dsh-desktop` 降 **`-80.6%`**、对比 `host-auto` 降 **`-75.2%`**；未缓存降 **`-81.4%`**（Codex `Q=50k`） | 未缓存全单元胜出，最差仍降 **`-17.5%`**（`dsh P2 cache`；Codex `-38.4%`）；计费 Codex **`-32.1%`**、`dsh` **`+36.3%`**（`Q=90k`） | 未缓存 **`36/36` 全胜**（最差 **`-10.8%`**）；计费 `30/36` 胜（Codex `18/18`；`dsh` 最差 **`+50.1%`**） |
-| **有效 API 成本（`@0.10x` 缓存）** | 对比 `host-auto` 降 **`-79.6%`**（Codex `Q=50k`）；离线合成最差 `relay` 仍低于最优 `native_compact` **`-43.4%`** | Codex 最差仍降 **`-38.0%`**（`Q=160k`，`C=128k` 为 `-45.5%`）；`dsh` **`+2.0%`**（`Q=90k`，`@0.25x` 为 `+18.7%`） | `34/36` 胜出（Codex `18/18`）；仅 `2` 颗 `dsh` 种子略高（**`+5.8%`**、**`+14.8%`**） |
-| **墙钟耗时与兜底底线** | 对比 `host-auto` 快 **`-57.2%`**（`299.6s` 对比 `699.8s`）；避免 `2/2` 次 Codex `C=64k C0` 超时（`>900s`，`39` 次压缩） | Codex 最差仍快 **`-1.1%`**（`C=128k`）；`dsh` **`+57.9%`**（`P2 cache`）；对比 `continuous` 增 `+21.8%` 至 `+73.5%` | `21/36` 更快（Codex `16/18`，最慢 `+7.3%`；`dsh` `5/18`，最慢 **`+172.0%`** 换棒冷启）；**`36/36` 全程 `0` 压缩** |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-optimization-bounds-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-optimization-bounds-zh-light.svg">
+    <img alt="最优与最差实测优化边界（36 组真实配对种子）" src="docs/assets/fig-optimization-bounds-zh-light.svg" width="920">
+  </picture>
+</div>
+
+*图 3：最优与最差实测优化边界（覆盖 36 组真实配对种子与桌面基线；绿点为 T2 增益，琥珀点为 `dsh` 局部反转；全程 `36/36` 零压缩并避免 `2/2` 次 Codex `C=64k` 超时）。*
 
 > [!NOTE]
-> **英文在线附录（完整数据与审计轨迹）**：全部四张基准图（`fig-live-benchmarks`、`fig-four-ai-robustness`、`fig-worst-case-vs-auto`、`fig-benchmark`）、完整 P2 / P3A / P3B / 六客户端表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，均详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
+> **英文在线附录（完整数据与审计轨迹）**：全部 5 张基准图、完整 P2 / P3A / P3B / 六客户端表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
 
 ## 快速开始与双套件交付
 
@@ -92,7 +95,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 ```
 
 > [!NOTE]
-> **坦诚实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`，Desktop 与 AGY CLI）**、**Codex（CLI 与 Desktop）**、**DeepSeek（`dsh` CLI 与 Desktop）** 及 **Claude Code（`2.1.330`，Windows 11 Plan OAuth，`C0-C4` 5/5 与 `R3` 2 跳 T2 遥测/费用全绿）**。Claude Code 三项边界：（1）实机 `C2` 放行 `Read(limit=60)`，非空 `additionalContext` 注入由离线 `C0` 契约覆盖；（2）`Stop` 扩展键（`action`/`advisory`/`usage`）实测 `outcome=success`；（3）`1M/128K` 大窗口模型（如 `claude-fable-5-2`，`U=872K >> 132K`）仍稳锁 `75K/100K/120K` 质量上限（`Q=120K`）。`R3`（`claude-opus-5-5`）已实证 2 跳 T2 流式遥测/费用（`peak_context_tokens=47,595`、`total_cost_usd=$0.7131`，T1/T2 令牌逐字一致 `40,804`/`47,595`）与 Windows `MAX_PATH` 安全；Windows Claude Desktop 内置 CLI 位于 `%LOCALAPPDATA%\Claude-Data\...\claude.exe`。基准图中的 `Claude Desktop Code` 仍为无辅助单会话基线。
+> **实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`）**、**Codex**、**DeepSeek（`dsh`）**（含 CLI 与 Desktop）及 **Claude Code（`2.1.330` Plan OAuth，`C0-C4` 与 `R3` 全绿）**。Claude Code 三项边界（`C2` 放行、`Stop` 扩展键、`Q=120K` 上限）、`R3` 2 跳流式遥测/费用及 Windows CLI 路径详见 [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330)；基准图中的 `*Claude Desktop Code` 仅为无辅助单会话基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）。
 
 ## 宿主支持矩阵
 
@@ -113,7 +116,7 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 
 | 英文附录 / 参考文档 | 核心内容 |
 | --- | --- |
-| [BENCHMARKS.md](BENCHMARKS.md) | 4 张基准图、P2/P3A/P3B/Desktop 数据表、36 种子最坏情形审计、四档延迟与复现指南 |
+| [BENCHMARKS.md](BENCHMARKS.md) | 5 张基准图、P2/P3A/P3B/Desktop 数据表、36 种子最坏情形审计、四档延迟与复现指南 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 单核布局、四域 SQLite CAS 互斥锁、Antigravity RPC 与钩子、T0/T1/T2 与 `Q/I/C/M` 闸门 |
 | [INSTALL.md](INSTALL.md) | 供应链核验、Antigravity 与通用 Skill 安装、`fig-cross-platform` 与完整五列宿主矩阵 |
 | [SECURITY.md](SECURITY.md) | 威胁模型、`fig-tamper-demo` 与 `baton.py demo` JSON、128 位围栏、回环 RPC 与泄露哨兵 |

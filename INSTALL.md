@@ -113,7 +113,7 @@ Running multiple coding agents or plugin managers on the same workstation can re
 </div>
 
 > [!NOTE]
-> **v0.1.0 Live-Test Coverage:** End-to-end live-host verification in `v0.1.0` covers **Antigravity (`agy 1.5.15`, Desktop & AGY CLI parity)**, **Codex (CLI & Desktop)**, **DeepSeek (`dsh` CLI & Desktop)**, and **Claude Code (`2.1.330`, Windows 11 Plan OAuth, `C0-C4` 5/5 PASS + `R3` 2-hop T2 streaming telemetry/cost & Windows `MAX_PATH` live PASS)**. **Gemini CLI** passes offline contracts only (`Live Pending`), and **Cursor / OpenCode / Cline** use `T0 Structural Fallback`.
+> **v0.1.0 Live-Test Coverage:** End-to-end live-host verification in `v0.1.0` covers **Antigravity (`agy 1.5.15`, Desktop & AGY CLI parity)**, **Codex (CLI & Desktop)**, **DeepSeek (`dsh` CLI & Desktop)**, and **Claude Code (`2.1.330`, Windows 11 Plan OAuth, `C0-C4` 5/5 PASS + `R3` 2-hop T2 streaming telemetry/cost & Windows `MAX_PATH` live PASS)**. **Gemini CLI** passes offline contracts only (`Live Pending`), **Cursor / OpenCode / Cline** use `T0 Structural Fallback`, and `*Claude Desktop Code` in the benchmark cohort ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)) remains an unassisted single-session parity baseline only.
 
 ### Full Host Telemetry & Capability Matrix
 

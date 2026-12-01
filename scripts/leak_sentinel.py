@@ -25,7 +25,19 @@ _SECRET_TOKEN_RE = re.compile(
 )
 _PRIVATE_PROD_HANDOFF_RE = re.compile(r"\bho_202[0-9]{5}_[0-9]{6}_[0-9a-f]{6}\b")
 _SKIP_DIRS = {".git", "__pycache__", "dist", ".venv", "venv"}
-_CJK_ALLOWED_FILES = frozenset({"README.zh-CN.md"})
+_CJK_ALLOWED_FILES = frozenset({
+    "README.zh-CN.md",
+    "scripts/_fig_i18n_zh.py",
+    "docs/assets/banner-zh-light.svg",
+    "docs/assets/banner-zh-dark.svg",
+    "docs/assets/fig-clean-window-zh-light.svg",
+    "docs/assets/fig-clean-window-zh-dark.svg",
+    "docs/assets/fig-four-ai-robustness-zh-light.svg",
+    "docs/assets/fig-four-ai-robustness-zh-dark.svg",
+    "docs/assets/fig-optimization-bounds-zh-light.svg",
+    "docs/assets/fig-optimization-bounds-zh-dark.svg",
+})
+_CJK_ALLOWED_BASENAMES = frozenset(Path(p).name for p in _CJK_ALLOWED_FILES)
 _README_LANG_SWITCH_MAX_LINE = 10
 _README_LANG_SWITCH_LINE_RE = re.compile(
     r"^\s*(?:<p[^>]*>\s*)?(?:\*\*English\*\*|<strong>English</strong>)\s*\|\s*"
@@ -97,7 +109,7 @@ def _scan_zip_archive(
     with zipfile.ZipFile(zip_path, "r") as zf:
         for info in zf.infolist():
             members += 1
-            if Path(info.filename).name in _CJK_ALLOWED_FILES:
+            if Path(info.filename).name in _CJK_ALLOWED_BASENAMES:
                 findings.append({"target": f"{prefix}:{info.filename}", "rule": "LOCALIZED_DOC_IN_ARCHIVE"})
             if info.filename.endswith(".pyc") or "__pycache__" in info.filename:
                 findings.append({"target": f"{prefix}:{info.filename}", "rule": "BYTECODE_IN_ARCHIVE"})
@@ -113,7 +125,7 @@ def _scan_zip_archive(
                 with zipfile.ZipFile(io.BytesIO(raw), "r") as inner:
                     for iinfo in inner.infolist():
                         members += 1
-                        if Path(iinfo.filename).name in _CJK_ALLOWED_FILES:
+                        if Path(iinfo.filename).name in _CJK_ALLOWED_BASENAMES:
                             findings.append(
                                 {
                                     "target": f"{prefix}:{info.filename}!{iinfo.filename}",

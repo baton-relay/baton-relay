@@ -6,14 +6,22 @@
 
 from __future__ import annotations
 
+from _fig_i18n_zh import BANNER_ZH
 from _fig_theme import THEMES, logo_mark, pill, svg_open, text_el
 
 
-def render_banner(theme_name: str) -> str:
+def render_banner(theme_name: str, lang: str = "en") -> str:
+    is_zh = lang == "zh"
     t = THEMES[theme_name]
     w, h = 760, 116
+    aria = BANNER_ZH["aria"] if is_zh else "Baton Relay banner"
+    sub = (
+        BANNER_ZH["subtitle"]
+        if is_zh
+        else "Adaptive Q/I/C/M Clean-Window Handoff \u00b7 <= 4096 B \u00b7 Full SHA-256 \u00b7 Cross-Platform \u00b7 Zero Dependencies"
+    )
     lines: list[str] = [
-        svg_open(w, h, "Baton Relay banner"),
+        svg_open(w, h, aria),
         "  <defs>",
         '    <linearGradient id="bannerBg" x1="0" y1="0" x2="1" y2="1">',
         f'      <stop offset="0%" stop-color="{t["canvas"]}"/>',
@@ -30,10 +38,11 @@ def render_banner(theme_name: str) -> str:
         "  " + text_el(
             128,
             86,
-            "Adaptive Q/I/C/M Clean-Window Handoff \u00b7 <= 4096 B \u00b7 Full SHA-256 \u00b7 Cross-Platform \u00b7 Zero Dependencies",
+            sub,
             fill=t["text_sec"],
-            size=11.3,
+            size=11.2 if is_zh else 11.3,
             weight=500,
+            zh=is_zh,
         ),
         "</svg>",
     ])

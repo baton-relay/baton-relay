@@ -60,15 +60,16 @@ In an isolated temporary Git worktree (zero API keys, zero repo mutations), the 
 
 ### Best-Case vs. Worst-Case Optimization Bounds (`live_summary_v1.json`)
 
-| Metric | Best-Case Gain (`T2` vs. Baseline) | Worst-Case Mean Cell (`T2` vs. `C0`/`host-auto`) | Worst Single Live Seed (`36` Paired Seeds) |
-| --- | --- | --- | --- |
-| **Peak Context** | **`-75.6%`** vs `continuous` (Codex `Q=50k`); **`-66.2%`** vs `dsh-desktop`; **`-50.7%`** vs `host-auto` | Codex **`-33.1%`** (`Q=160k`); `dsh` **`+9.3%`** (`Q=50k`, `0` vs `14.5` comp.) | `34/36` win (Codex `18/18`); `dsh` max **`+24.0%`** (`Q=50k`, uncached `-63.0%`) |
-| **Billed & Uncached Input** | Billed **`-80.6%`** vs `dsh-desktop` & **`-75.2%`** vs `host-auto`; uncached **`-81.4%`** (Codex `Q=50k`) | Uncached **`-17.5%`** (`dsh P2 cache`, all win; Codex `-38.4%`); billed Codex **`-32.1%`**, `dsh` **`+36.3%`** (`Q=90k`) | Uncached **`36/36` win** (worst **`-10.8%`**); billed `30/36` win (Codex `18/18`; `dsh` max **`+50.1%`**) |
-| **Eff. API Cost (`@0.10x` cache)** | **`-79.6%`** vs `host-auto` (Codex `Q=50k`); offline worst `relay` still **`-43.4%`** vs best `native_compact` | Codex **`-38.0%`** (`Q=160k`, `C=128k -45.5%`); `dsh` **`+2.0%`** (`Q=90k`, `@0.25x +18.7%`) | `34/36` win (Codex `18/18`); only `2` `dsh` seeds higher (**`+5.8%`**, **`+14.8%`**) |
-| **Wall-Clock & Failure Floor** | **`-57.2%`** vs `host-auto` (`299.6s` vs `699.8s`); averts `2/2` Codex `C=64k C0` timeouts (`>900s`, `39` comp.) | Codex **`-1.1%`** (`C=128k`); `dsh` **`+57.9%`** (`P2 cache`); vs `continuous` `+21.8%..+73.5%` | `21/36` faster (Codex `16/18`, max `+7.3%`; `dsh` `5/18`, max **`+172.0%`** hop cold-start); **`36/36` `0` comp.** |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-optimization-bounds-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-optimization-bounds-light.svg">
+    <img alt="Best-Case vs. Worst-Case Optimization Bounds across 36 Live Paired Seeds" src="docs/assets/fig-optimization-bounds-light.svg" width="920">
+  </picture>
+</div>
 
 > [!NOTE]
-> **Online Appendix: Full Data & Audit Trail**: See **[BENCHMARKS.md](BENCHMARKS.md)** for all four benchmark figures (`fig-live-benchmarks`, `fig-four-ai-robustness`, `fig-worst-case-vs-auto`, `fig-benchmark`), full P2 / P3A / P3B / 6-client tables, 36-seed worst-case & inversion audit, 4-tier latency methodology, synthetic ablations, and privacy-gated summary bins.
+> **Full Data & Audit Trail:** See **[BENCHMARKS.md](BENCHMARKS.md)** for all 5 benchmark figures, full P2 / P3A / P3B / 6-client tables, 36-seed worst-case & inversion audit, 4-tier latency methodology, synthetic ablations, and privacy-gated bins.
 
 ## Quick Start & Two Suites
 
@@ -88,7 +89,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 ```
 
 > [!NOTE]
-> **Honest Live Verification Scope (`v0.1.0`):** End-to-end live-host verification covers **Antigravity (`agy 1.5.15`, Desktop & AGY CLI)**, **Codex (CLI & Desktop)**, **DeepSeek (`dsh` CLI & Desktop)**, and **Claude Code (`2.1.330`, Windows 11 Plan OAuth, `C0-C4` 5/5 + `R3` 2-hop T2 telemetry/cost PASS)**. Three Claude Code boundaries: (1) live `C2` `Read(limit=60)` passed through without hitting the large-read cap (non-empty `additionalContext` injection covered by offline `C0` contracts); (2) `Stop` extension keys (`action`/`advisory`/`usage`) returned `outcome=success` on `2.1.330`; (3) `1M/128K` models (e.g., `claude-fable-5-2`, `U=872K >> 132K`) still lock the `75K/100K/120K` quality ceiling (`Q=120K`). `R3` (`claude-opus-5-5`) confirmed 2-hop T2 `stream-json` telemetry/cost (`peak_context_tokens=47,595`, `total_cost_usd=$0.7131`, exact T1/T2 parity `40,804`/`47,595`) and Windows `MAX_PATH` (`>240`-char) safety; Windows Claude Desktop bundled CLI lives under `%LOCALAPPDATA%\Claude-Data\...\claude.exe`. `Claude Desktop Code` in the benchmark figure remains an unassisted single-session parity baseline.
+> **Live Verification Scope (`v0.1.0`):** End-to-end live-verified on **Antigravity (`agy 1.5.15`)**, **Codex**, **DeepSeek (`dsh`)** (CLI & Desktop), and **Claude Code (`2.1.330` Plan OAuth, `C0-C4` + `R3` PASS)**. Claude Code verification boundaries (`C2` passthrough, `Stop` ext keys, `Q=120K` ceiling, `R3` 2-hop telemetry/cost, Windows CLI path) are detailed in [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330); `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)).
 
 ## Host Support Matrix
 
@@ -109,7 +110,7 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 
 | Appendix / Reference | Contents |
 | --- | --- |
-| [BENCHMARKS.md](BENCHMARKS.md) | 4 benchmark figures, P2/P3A/P3B/Desktop tables, 36-seed worst-case audit, 4-tier latency, replay guide |
+| [BENCHMARKS.md](BENCHMARKS.md) | 5 benchmark figures, P2/P3A/P3B/Desktop tables, 36-seed worst-case audit, 4-tier latency, replay guide |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Single-core layout, four-domain SQLite CAS mutex, Antigravity RPC & hooks, T0/T1/T2 & `Q/I/C/M` gate |
 | [INSTALL.md](INSTALL.md) | Supply-chain checks, Antigravity & Universal installs, `fig-cross-platform`, full 5-col host matrix |
 | [SECURITY.md](SECURITY.md) | Threat model, `fig-tamper-demo` & `baton.py demo` JSON, 128-bit fencing, loopback RPC & leak sentinel |

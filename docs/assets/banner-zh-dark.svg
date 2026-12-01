@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="116" viewBox="0 0 760 116" role="img" aria-label="Baton Relay 自适应预瞄净窗接力横幅">
+  <defs>
+    <linearGradient id="bannerBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#161B22"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="758" height="114" rx="14" fill="url(#bannerBg)" stroke="#30363D" stroke-width="1.5"/>
+  <g transform="translate(22, 16) scale(0.65625)">
+    <rect x="13" y="13" width="102" height="102" rx="22" fill="#0F172A"/>
+    <rect x="15" y="15" width="98" height="98" rx="20" fill="none" stroke="#475569" stroke-width="2"/>
+    <circle cx="40" cy="86" r="13" fill="#38BDF8"/>
+    <circle cx="88" cy="42" r="13" fill="#22C55E"/>
+    <path d="M40 86 L88 42" stroke="#F8FAFC" stroke-width="11" stroke-linecap="round"/>
+    <path d="M51 76 L77 52" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+    <path d="M71 36 L88 42 L82 59" fill="none" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="40" cy="86" r="5" fill="#0F172A"/>
+    <circle cx="88" cy="42" r="5" fill="#0F172A"/>
+  </g>
+  <text x="128" y="52" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="33" font-weight="750" text-anchor="start" letter-spacing="-0.6">Baton Relay</text>
+  <rect x="128" y="61" width="56" height="3" rx="1.5" fill="#0EA5E9"/>
+  <rect x="188" y="61" width="32" height="3" rx="1.5" fill="#10B981"/>
+  <text x="128" y="86" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" text-anchor="start">自适应 Q/I/C/M 净窗接力 · &lt;= 4096 B 快照 · 全量 SHA-256 校验 · 跨平台 · 零依赖</text>
+</svg>

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 FONT_SANS = "ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+FONT_SANS_ZH = "'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 FONT_MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
 
 THEMES: dict[str, dict[str, str]] = {
@@ -107,9 +108,10 @@ def text_el(
     weight: int | str = 400,
     anchor: str = "start",
     mono: bool = False,
+    zh: bool = False,
     extra: str = "",
 ) -> str:
-    font = FONT_MONO if mono else FONT_SANS
+    font = FONT_MONO if mono else (FONT_SANS_ZH if zh else FONT_SANS)
     attrs = f' {extra}' if extra else ""
     return (
         f'<text x="{x:g}" y="{y:g}" fill="{fill}" font-family="{font}" '
@@ -131,12 +133,13 @@ def pill(
     size: float = 10.5,
     weight: int = 600,
     mono: bool = False,
+    zh: bool = False,
     rx: float = 6,
 ) -> list[str]:
     ty = y + h / 2.0 + size * 0.35
     return [
         f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx:g}" fill="{fill}" stroke="{stroke}" stroke-width="1"/>',
-        text_el(x + w / 2.0, ty, label, fill=text_fill, size=size, weight=weight, anchor="middle", mono=mono),
+        text_el(x + w / 2.0, ty, label, fill=text_fill, size=size, weight=weight, anchor="middle", mono=mono, zh=zh),
     ]
 
 

@@ -219,6 +219,21 @@ To test algorithmic robustness across heterogeneous hosts, cache policies, and t
 
 <div align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-optimization-bounds-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-optimization-bounds-light.svg">
+    <img alt="Best-Case vs. Worst-Case Optimization Bounds across 36 Live Paired Seeds" src="docs/assets/fig-optimization-bounds-light.svg" width="920">
+  </picture>
+</div>
+
+| Metric | Best-Case Gain (`T2` vs. Baseline) | Worst-Case Mean Cell (`T2` vs. `C0`/`host-auto`) | Worst Single Live Seed (`36` Paired Seeds) |
+| --- | --- | --- | --- |
+| **Peak Context** | **`-75.6%`** vs `continuous` (Codex `Q=50k`); **`-66.2%`** vs `dsh-desktop`; **`-50.7%`** vs `host-auto` | Codex **`-33.1%`** (`Q=160k`); `dsh` **`+9.3%`** (`Q=50k`, `0` vs `14.5` comp.) | `34/36` win (Codex `18/18`); `dsh` max **`+24.0%`** (`Q=50k`, uncached `-63.0%`) |
+| **Billed & Uncached Input** | Billed **`-80.6%`** vs `dsh-desktop` & **`-75.2%`** vs `host-auto`; uncached **`-81.4%`** (Codex `Q=50k`) | Uncached **`-17.5%`** (`dsh P2 cache`, all win; Codex `-38.4%`); billed Codex **`-32.1%`**, `dsh` **`+36.3%`** (`Q=90k`) | Uncached **`36/36` win** (worst **`-10.8%`**); billed `30/36` win (Codex `18/18`; `dsh` max **`+50.1%`**) |
+| **Eff. API Cost (`@0.10x` cache)** | **`-79.6%`** vs `host-auto` (Codex `Q=50k`); offline worst `relay` still **`-43.4%`** vs best `native_compact` | Codex **`-38.0%`** (`Q=160k`, `C=128k -45.5%`); `dsh` **`+2.0%`** (`Q=90k`, `@0.25x +18.7%`) | `34/36` win (Codex `18/18`); only `2` `dsh` seeds higher (**`+5.8%`**, **`+14.8%`**) |
+| **Wall-Clock & Failure Floor** | **`-57.2%`** vs `host-auto` (`299.6s` vs `699.8s`); averts `2/2` Codex `C=64k C0` timeouts (`>900s`, `39` comp.) | Codex **`-1.1%`** (`C=128k`); `dsh` **`+57.9%`** (`P2 cache`); vs `continuous` `+21.8%..+73.5%` | `21/36` faster (Codex `16/18`, max `+7.3%`; `dsh` `5/18`, max **`+172.0%`** hop cold-start); **`36/36` `0` comp.** |
+
+<div align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-worst-case-vs-auto-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-worst-case-vs-auto-light.svg">
     <img alt="Worst-Case vs Auto-Compaction Across 36 Paired Live Seeds" src="docs/assets/fig-worst-case-vs-auto-light.svg" width="920">
