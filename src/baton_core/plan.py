@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import json
 import os
-import secrets
 from pathlib import Path
 from typing import Any
 
 from .constants import PLAN_SCHEMA_VERSION, TERMINAL_BATON_STATES
 from .errors import ValidationError
-from .storage import BatonStore, utc_now_iso
+from .storage import BatonStore, atomic_write_bytes, to_win_long_path, utc_now_iso
 
 
 def _plan_path(store: BatonStore, workspace_key: str) -> Path:
@@ -21,18 +20,8 @@ def _plan_path(store: BatonStore, workspace_key: str) -> Path:
 
 
 def _write_plan_atomic(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     raw = json.dumps(payload, ensure_ascii=True, indent=2, sort_keys=True).encode("utf-8")
-    tmp = path.parent / f".{path.name}.{secrets.token_hex(6)}.tmp"
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    try:
-        with os.fdopen(fd, "wb", closefd=False) as fh:
-            fh.write(raw)
-            fh.flush()
-            os.fsync(fh.fileno())
-    finally:
-        os.close(fd)
-    os.replace(str(tmp), str(path))
+    atomic_write_bytes(path, raw)
 
 
 def init_plan(
@@ -50,7 +39,7 @@ def init_plan(
         raise ValidationError("INVALID_PLAN", "Plan must include at least one baton stage.")
 
     path = _plan_path(store, workspace_key)
-    if path.exists() and not overwrite:
+    if os.path.exists(to_win_long_path(path)) and not overwrite:
         raise ValidationError("PLAN_EXISTS", "A baton plan already exists; pass overwrite=True to replace.")
 
     normalized_batons: list[dict[str, Any]] = []
@@ -88,7 +77,7 @@ def init_plan(
 
 
 def load_plan(store: BatonStore, workspace_key: str) -> dict[str, Any] | None:
-    path = _plan_path(store, workspace_key)
+    path = Path(to_win_long_path(_plan_path(store, workspace_key)))
     if not path.exists():
         return None
     return json.loads(path.read_text(encoding="utf-8"))

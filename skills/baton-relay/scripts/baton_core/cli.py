@@ -18,15 +18,26 @@ from .errors import BatonError, ValidationError
 from .gate_policy import resolve_gate_policy
 from .plan import init_plan, load_plan, mark_baton_done, set_plan_lifecycle_state
 from .snapshot import pack_handoff, resume_handoff
-from .storage import BatonStore, default_state_dir, validate_external_state_dir
+from .storage import BatonStore, default_state_dir, to_win_long_path, validate_external_state_dir
 
 
 def _load_json_input(raw_arg: str) -> dict[str, Any]:
-    path = Path(raw_arg)
-    if path.exists() and path.is_file():
-        text = path.read_text(encoding="utf-8")
+    text = raw_arg
+    stripped = raw_arg.lstrip()
+    if stripped and not stripped.startswith(("{", "[")):
+        try:
+            fs_path = Path(to_win_long_path(raw_arg))
+            if fs_path.exists() and fs_path.is_file():
+                text = fs_path.read_text(encoding="utf-8")
+        except OSError:
+            text = raw_arg
     else:
-        text = raw_arg
+        try:
+            path = Path(raw_arg)
+            if path.exists() and path.is_file():
+                text = path.read_text(encoding="utf-8")
+        except OSError:
+            text = raw_arg
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:

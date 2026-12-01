@@ -34,7 +34,7 @@ from .plan import (
     mark_next_baton_in_progress,
     resolve_auto_relay_allowed,
 )
-from .storage import BatonStore, generate_handoff_id, utc_now_iso
+from .storage import BatonStore, atomic_write_bytes, generate_handoff_id, utc_now_iso
 
 _PLACEHOLDER_STRINGS = frozenset(
     {
@@ -262,7 +262,6 @@ def _write_t2_handoff_signal(
     terminal_state: str | None = None,
 ) -> tuple[Path, str]:
     target = state_dir.resolve() / "signals" / workspace_key / ".handoff_ready.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
     signal_id = f"sig_{secrets.token_hex(8)}"
     payload: dict[str, Any] = {
         "schema": SIGNAL_SCHEMA_VERSION,
@@ -277,16 +276,7 @@ def _write_t2_handoff_signal(
     if terminal_state:
         payload["terminal_state"] = str(terminal_state)
     raw = (json.dumps(payload, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
-    tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    try:
-        with os.fdopen(fd, "wb", closefd=False) as fh:
-            fh.write(raw)
-            fh.flush()
-            os.fsync(fh.fileno())
-    finally:
-        os.close(fd)
-    os.replace(str(tmp), str(target))
+    atomic_write_bytes(target, raw)
     return target, signal_id
 
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import ntpath
 import os
 import secrets
 import sqlite3
@@ -103,11 +104,50 @@ def validate_external_state_dir(
     return real_state
 
 
+WIN_LONG_PATH_THRESHOLD = 240
+
+
+def to_win_long_path(path: Path | str, *, _platform: str | None = None) -> str:
+    """Add Windows extended-length prefix (\\\\?\\ or \\\\?\\UNC\\) when path >=240 chars."""
+    raw = os.fspath(path)
+    plat = os.name if _platform is None else _platform
+    if plat != "nt":
+        return raw
+    if raw.startswith(("\\\\?\\", "\\\\.\\")):
+        return raw
+    if os.name == "nt":
+        norm = os.path.abspath(raw)
+    else:
+        replaced = raw.replace("/", "\\")
+        norm = ntpath.normpath(replaced)
+    if norm.startswith(("\\\\?\\", "\\\\.\\")):
+        return norm
+    if len(norm) < WIN_LONG_PATH_THRESHOLD:
+        return norm
+    if norm.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + norm[2:]
+    return "\\\\?\\" + norm
+
+
+def _make_atomic_temp_path(target: Path) -> Path:
+    """Build a short sibling temp filename (.name.tmp_<8hex>) to stay compact on Windows."""
+    return target.parent / f".{target.name}.tmp_{secrets.token_hex(4)}"
+
+
+def _unlink_quiet(path_str: str) -> None:
+    try:
+        os.unlink(path_str)
+    except OSError:
+        pass
+
+
 def _atomic_write_exclusive(target: Path, data: bytes) -> None:
     """Write bytes atomically to a brand-new path; fails if target already exists."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    os.makedirs(to_win_long_path(target.parent), exist_ok=True)
+    tmp = _make_atomic_temp_path(target)
+    tmp_fs = to_win_long_path(tmp)
+    target_fs = to_win_long_path(target)
+    fd = os.open(tmp_fs, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
     try:
         with os.fdopen(fd, "wb", closefd=False) as fh:
             fh.write(data)
@@ -118,43 +158,65 @@ def _atomic_write_exclusive(target: Path, data: bytes) -> None:
             os.close(fd)
         except OSError:
             pass
-        tmp.unlink(missing_ok=True)
+        _unlink_quiet(tmp_fs)
         raise
     else:
         os.close(fd)
 
-    # Atomic non-overwriting publish: link + unlink on POSIX, strict check + rename on Windows
+    # Atomic non-overwriting publish: link + unlink on POSIX/NTFS, strict check + rename fallback
     try:
         if hasattr(os, "link"):
-            os.link(str(tmp), str(target))
-            tmp.unlink(missing_ok=True)
+            os.link(tmp_fs, target_fs)
+            _unlink_quiet(tmp_fs)
             return
     except FileExistsError:
-        tmp.unlink(missing_ok=True)
+        _unlink_quiet(tmp_fs)
         raise
     except OSError:
         # Fallback if filesystem disallows hard links
         pass
 
-    if target.exists():
-        tmp.unlink(missing_ok=True)
+    if os.path.exists(target_fs):
+        _unlink_quiet(tmp_fs)
         raise FileExistsError(f"Immutable target already exists: {target}")
-    os.replace(str(tmp), str(target))
+    try:
+        os.replace(tmp_fs, target_fs)
+    except Exception:
+        _unlink_quiet(tmp_fs)
+        raise
 
 
-def _atomic_write_view(target: Path, data: bytes) -> None:
-    """Atomically replace a read-only convenience view (e.g., latest.md)."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+def atomic_write_bytes(target: Path, data: bytes) -> None:
+    """Atomically write or replace a file with Windows long-path protection."""
+    os.makedirs(to_win_long_path(target.parent), exist_ok=True)
+    tmp = _make_atomic_temp_path(target)
+    tmp_fs = to_win_long_path(tmp)
+    target_fs = to_win_long_path(target)
+    fd = os.open(tmp_fs, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
     try:
         with os.fdopen(fd, "wb", closefd=False) as fh:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-    finally:
+    except Exception:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _unlink_quiet(tmp_fs)
+        raise
+    else:
         os.close(fd)
-    os.replace(str(tmp), str(target))
+    try:
+        os.replace(tmp_fs, target_fs)
+    except Exception:
+        _unlink_quiet(tmp_fs)
+        raise
+
+
+def _atomic_write_view(target: Path, data: bytes) -> None:
+    """Atomically replace a read-only convenience view (e.g., latest.md)."""
+    atomic_write_bytes(target, data)
 
 
 class BatonStore:
@@ -174,16 +236,16 @@ class BatonStore:
                 target, worktree_root, allow_in_tree=allow_in_tree_state
             )
         self.state_dir = target
-        self.state_dir.mkdir(parents=True, exist_ok=True)
+        os.makedirs(to_win_long_path(self.state_dir), exist_ok=True)
         self.db_path = self.state_dir / "baton_state.sqlite3"
         self.snapshots_dir = self.state_dir / "snapshots"
-        self.snapshots_dir.mkdir(parents=True, exist_ok=True)
+        os.makedirs(to_win_long_path(self.snapshots_dir), exist_ok=True)
         self.busy_timeout_ms = busy_timeout_ms
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(
-            str(self.db_path),
+            to_win_long_path(self.db_path),
             timeout=self.busy_timeout_ms / 1000.0,
             isolation_level=None,
         )
@@ -799,8 +861,8 @@ class BatonStore:
         snap_path = self.state_dir / str(record["snapshot_rel_path"])
         manifest_path = self.state_dir / str(record["manifest_rel_path"])
 
-        snap_bytes = snap_path.read_bytes()
-        manifest_bytes = manifest_path.read_bytes()
+        snap_bytes = Path(to_win_long_path(snap_path)).read_bytes()
+        manifest_bytes = Path(to_win_long_path(manifest_path)).read_bytes()
         if len(manifest_bytes) > MAX_MANIFEST_BYTES:
             raise ValidationError("MANIFEST_TOO_LARGE", "Stored manifest exceeds hard bound.")
 

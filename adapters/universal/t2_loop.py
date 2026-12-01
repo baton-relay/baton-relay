@@ -50,7 +50,7 @@ from baton_core.constants import EXIT_ERROR, EXIT_OK
 from baton_core.context_gate import UsageObservation, evaluate_context_gate
 from baton_core.errors import BatonError, LeaseConflictError, ValidationError
 from baton_core.gate_policy import GatePolicy, resolve_gate_policy
-from baton_core.storage import BatonStore, LeaseHandle, utc_now_iso
+from baton_core.storage import BatonStore, LeaseHandle, atomic_write_bytes, to_win_long_path, utc_now_iso
 
 
 def _load_t2_watchdog() -> Any:
@@ -333,7 +333,6 @@ def write_handoff_ready_signal(
 ) -> Path:
     """Atomically persist .handoff_ready.json inside user-local state_dir."""
     target = signal_file_path(state_dir, workspace_key)
-    target.parent.mkdir(parents=True, exist_ok=True)
     payload: dict[str, Any] = {
         "schema": "baton-signal/v1",
         "signal_id": signal_id or f"sig_{secrets.token_hex(8)}",
@@ -347,16 +346,7 @@ def write_handoff_ready_signal(
     if terminal_state:
         payload["terminal_state"] = str(terminal_state)
     raw = (json.dumps(payload, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
-    tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    try:
-        with os.fdopen(fd, "wb", closefd=False) as fh:
-            fh.write(raw)
-            fh.flush()
-            os.fsync(fh.fileno())
-    finally:
-        os.close(fd)
-    os.replace(str(tmp), str(target))
+    atomic_write_bytes(target, raw)
     return target
 
 
@@ -1186,6 +1176,7 @@ def run_t2_loop(
     store.release_lease(probe_lease, clear_pending=True)
 
     sig_path = signal_file_path(store.state_dir, ws_key)
+    sig_fs = Path(to_win_long_path(sig_path))
     first_prompt = (
         build_baton_bootstrap_prompt(
             initial_prompt,
@@ -1410,9 +1401,9 @@ def run_t2_loop(
             break
 
         sig_data: dict[str, Any] | None = None
-        if sig_path.is_file():
+        if sig_fs.is_file():
             try:
-                parsed = json.loads(sig_path.read_text(encoding="utf-8"))
+                parsed = json.loads(sig_fs.read_text(encoding="utf-8"))
                 if isinstance(parsed, dict):
                     sig_data = parsed
             except (OSError, UnicodeDecodeError, json.JSONDecodeError):
@@ -1465,7 +1456,7 @@ def run_t2_loop(
 
         # Guard 2: Check for terminal closeout in store if no fresh signal was emitted
         sig_id_candidate = str(sig_data.get("signal_id") or "").strip() if sig_data is not None else ""
-        sig_missing_or_stale = (not sig_path.is_file()) or (bool(sig_id_candidate) and sig_id_candidate in seen_signal_ids)
+        sig_missing_or_stale = (not sig_fs.is_file()) or (bool(sig_id_candidate) and sig_id_candidate in seen_signal_ids)
         if sig_missing_or_stale:
             post_hop_latest = _latest_handoff_compat(store, ws_key)
             if post_hop_latest is not None and str(post_hop_latest["handoff_id"]) != pre_hop_latest_id:
@@ -1479,16 +1470,16 @@ def run_t2_loop(
                         term_state = reason.split(":", 1)[1].strip()
                         if re.match(r"^[A-Za-z0-9_.-]{1,32}$", term_state):
                             iterations[-1]["handoff_id"] = str(post_hop_latest["handoff_id"])
-                            if sig_path.is_file():
+                            if sig_fs.is_file():
                                 try:
-                                    sig_path.unlink(missing_ok=True)
+                                    sig_fs.unlink(missing_ok=True)
                                 except OSError:
                                     pass
                             stop_reason = f"terminal_{term_state}"
                             break
 
         # Guard 2b: Unique .handoff_ready.json signal must exist in state_dir and validate
-        if not sig_path.is_file():
+        if not sig_fs.is_file():
             stop_reason = "missing_signal"
             break
         if sig_data is None:
@@ -1530,7 +1521,7 @@ def run_t2_loop(
         if manifest.get("auto_relay_allowed") is False and term_state and re.match(r"^[A-Za-z0-9_.-]{1,32}$", term_state):
             iterations[-1]["handoff_id"] = next_hid
             try:
-                sig_path.unlink(missing_ok=True)
+                sig_fs.unlink(missing_ok=True)
             except OSError:
                 pass
             stop_reason = f"terminal_{term_state}"
@@ -1553,7 +1544,7 @@ def run_t2_loop(
 
         seen_signal_ids.add(signal_id)
         try:
-            sig_path.unlink(missing_ok=True)
+            sig_fs.unlink(missing_ok=True)
         except OSError:
             pass
         if cooldown_seconds > 0.0:
