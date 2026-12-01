@@ -57,26 +57,33 @@ python3 -B baton.pyz demo                             # 发行版 zipapp 运行�
 
 | 基准分组 | 范围与核验口径 | 核心实测结果 | 坦诚权衡与边界说明 |
 | --- | --- | --- | --- |
-| **4 大 AI 家族 / 6 组客户端**（`journal-migration`） | DeepSeek、OpenAI、Anthropic*、Google 对比 `Codex/DSH T2`（`5/5` 通过，相同 `routes.json` SHA-256） | **峰值降 `-27.9%` 至 `-66.2%`**（`89.6k` 对比 `124k-265k`）；**计费降 `-19.9%` 至 `-80.6%`**（`1.70M` 对比 `2.12M-8.78M`） | 客户端截断工具输出仅延缓增长；`*Claude Desktop Code` 仅为无辅助单会话基线 |
-| **108 次真实 CLI 试次**（`P2/P3A/P3B`，Codex 与 `dsh`） | `106/108` 通过 `5/5` 保留测试（`0` 冻结回归；`2` 次为预期内 Codex `C=64k C0` 超时） | **`36/36` 配对种子 `0` 次压缩**；对比 `continuous` **峰值降 `-52.6%` 至 `-75.6%`**，计费降 `-31.2%` 至 `-60.8%` | Codex 帕累托拐点位于 `Q=120k`（`249.9s`）；`dsh` 未缓存输入降 `-24.7%` 至 `-65.5%` |
+| **4 大 AI 家族 / 6 组客户端**（`journal-migration`） | DeepSeek、OpenAI、Anthropic*、Google 对比 `Codex/DSH T2`（`5/5` 通过，相同 `routes.json` SHA-256） | **峰值降 `-27.9%` 至 `-66.2%`**（`89.6k` 对比 `124k-265k`）；**计费降 `-19.9%` 至 `-80.6%`**（`1.70M` 对比 `2.12M-8.78M`） | 截断工具输出仅延缓增长；`*Claude Desktop Code` 仅为无辅助单会话基线 |
+| **108 次真实 CLI 试次**（`P2/P3A/P3B`，Codex 与 `dsh`） | `106/108` 通过 `5/5` 保留测试（`0` 回归；`2` 次为预期内 Codex `C=64k C0` 超时） | **`36/36` 配对种子 `0` 次压缩**；对比 `continuous` **峰值降 `-52.6%` 至 `-75.6%`**，计费降 `-31.2%` 至 `-60.8%` | Codex 帕累托拐点在 `Q=120k`（`249.9s`）；`dsh` 未缓存输入降 `-24.7%` 至 `-65.5%` |
 | **252 次合成 SWE 试次**（`summary_v1.json`） | 3 任务 x 12 种子（`cache-refactor`、`journal-migration`、`build-log-triage`），离线可复现 | **`100%`（`36/36`）通过**对比 `native_compact` 的 `33.3%`；`--focus` 将重读从 **`75.4 KiB` 降至 `614 B`** | 基于预置 `legacy-120k` 合成轨迹（`bench/harness.py --mode replay`） |
-| **四档延迟与墙钟速度**（`bench_latency.py`） | 进程内对比冷启动 CLI（Windows `Python 3.12.10`）加 `36` 组真实配对墙钟核验 | 进程内 p50 为 `148.6 ms`；冷启动 CLI p50/p95 为 **`275.0 / 306.9 ms`**（`baton.py`）与 **`302.8 / 381.2 ms`**（`baton.pyz`） | **冷启动 CLI 绝不宣称 `< 80 ms`**；`dsh` 需权衡换棒冷启动开销（`21/36` 速度占优：Codex `16/18`、`dsh` `5/18`） |
+| **四档延迟与墙钟速度**（`bench_latency.py`） | 进程内对比冷启动 CLI（Windows `Python 3.12.10`）加 `36` 组真实配对墙钟核验 | 进程内 p50 为 `148.6 ms`；冷启动 CLI p50/p95 为 **`275.0 / 306.9 ms`**（`baton.py`）与 **`302.8 / 381.2 ms`**（`baton.pyz`） | **冷启动 CLI 绝不宣称 `< 80 ms`**；`dsh` 权衡换棒冷启动（`21/36` 速度占优：Codex `16/18`、`dsh` `5/18`） |
+
+### 最优与最差实测优化边界（`live_summary_v1.json`）
+
+| 指标维度 | 最优情况增益（`T2` 对比基线） | 最差单元均值（`T2` 对比 `C0`/`host-auto`） | 最差单种子边界（`36` 组真实配对） |
+| --- | --- | --- | --- |
+| **峰值上下文** | 对比 `continuous` 降 **`-75.6%`**（Codex `Q=50k`）；对比 `dsh-desktop` 降 **`-66.2%`**；对比 `host-auto` 降 **`-50.7%`** | Codex 最差仍降 **`-33.1%`**（`Q=160k`）；`dsh` **`+9.3%`**（`Q=50k`，`0` 对比 `14.5` 次压缩） | `34/36` 胜出（Codex `18/18`）；`dsh` 最差 **`+24.0%`**（`Q=50k`，未缓存仍降 `-63.0%`） |
+| **计费与未缓存输入** | 计费对比 `dsh-desktop` 降 **`-80.6%`**、对比 `host-auto` 降 **`-75.2%`**；未缓存降 **`-81.4%`**（Codex `Q=50k`） | 未缓存全单元胜出，最差仍降 **`-17.5%`**（`dsh P2 cache`；Codex `-38.4%`）；计费 Codex **`-32.1%`**、`dsh` **`+36.3%`**（`Q=90k`） | 未缓存 **`36/36` 全胜**（最差 **`-10.8%`**）；计费 `30/36` 胜（Codex `18/18`；`dsh` 最差 **`+50.1%`**） |
+| **有效 API 成本（`@0.10x` 缓存）** | 对比 `host-auto` 降 **`-79.6%`**（Codex `Q=50k`）；离线合成最差 `relay` 仍低于最优 `native_compact` **`-43.4%`** | Codex 最差仍降 **`-38.0%`**（`Q=160k`，`C=128k` 为 `-45.5%`）；`dsh` **`+2.0%`**（`Q=90k`，`@0.25x` 为 `+18.7%`） | `34/36` 胜出（Codex `18/18`）；仅 `2` 颗 `dsh` 种子略高（**`+5.8%`**、**`+14.8%`**） |
+| **墙钟耗时与兜底底线** | 对比 `host-auto` 快 **`-57.2%`**（`299.6s` 对比 `699.8s`）；避免 `2/2` 次 Codex `C=64k C0` 超时（`>900s`，`39` 次压缩） | Codex 最差仍快 **`-1.1%`**（`C=128k`）；`dsh` **`+57.9%`**（`P2 cache`）；对比 `continuous` 增 `+21.8%` 至 `+73.5%` | `21/36` 更快（Codex `16/18`，最慢 `+7.3%`；`dsh` `5/18`，最慢 **`+172.0%`** 换棒冷启）；**`36/36` 全程 `0` 压缩** |
 
 > [!NOTE]
-> **英文在线附录（完整数据与审计轨迹）**：全部四张定量基准图（`fig-live-benchmarks`、`fig-four-ai-robustness`、`fig-worst-case-vs-auto`、`fig-benchmark`）、完整 P2 / P3A / P3B / 六客户端对等表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，均详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
+> **英文在线附录（完整数据与审计轨迹）**：全部四张基准图（`fig-live-benchmarks`、`fig-four-ai-robustness`、`fig-worst-case-vs-auto`、`fig-benchmark`）、完整 P2 / P3A / P3B / 六客户端表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，均详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
 
 ## 快速开始与双套件交付
 
-基于单一零依赖核心（`src/baton_core/`），Baton Relay 构建两套产物：面向 Antigravity 的**原生插件**（`dist/antigravity-plugin.zip`，含 5 个生命周期钩子与 Connect RPC）以及跨平台的**通用 Skill**（`dist/universal-skill/baton-relay.zip`，覆盖 T0 CLI / T1 钩子 / T2 看门狗循环）。
+基于单一零依赖核心（`src/baton_core/`），Baton Relay 构建两套产物：面向 Antigravity 的**原生插件**（`dist/antigravity-plugin.zip`，含 5 钩子与 Connect RPC）及跨平台**通用 Skill**（`dist/universal-skill/baton-relay.zip`，覆盖 T0 CLI / T1 钩子 / T2 看门狗）。
 
 ```bash
 # Antigravity 原生插件（已在 agy 1.5.15 实机验证）
 agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
-
 # 通用 Skill（离线 zipapp 或锁定 SHA 的 npx skills 模板，Git 内零 .pyz）
 unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
 npx skills@<VER> add https://github.com/baton-relay/baton-relay/tree/<SHA>/skills/baton-relay --skill baton-relay --global
-
 # 核心四命令工作流（plan -> pack -> resume -> 自适应 gate）
 python3 -B skills/baton-relay/scripts/baton.py --worktree . --json plan init --input-json '{"goal":"Migrate cache","batons":[{"id":"B1","title":"Keys","exit_gate":"Tests pass"}]}'
 python3 -B skills/baton-relay/scripts/baton.py --worktree . --json pack --input-json '{"goal":"Migrate cache","checkpoint":"Updated encoder","decisions":["Keep v2 prefix"],"artifacts":["src/cache_keys.py"],"open_issues":["Fallback test"],"next_actions":["Run contract suite"],"focus":"src/cache_keys.py#L1-L40"}'
@@ -85,7 +92,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 ```
 
 > [!NOTE]
-> **坦诚实机验证范围（`v0.1.0`）**：端到端真实宿主验证已覆盖 **Antigravity（`agy 1.5.15`，Desktop 与 AGY CLI 对等）**、**Codex（CLI 与 Desktop）**、**DeepSeek（`dsh` CLI 与 Desktop）** 以及 **Claude Code（`2.1.330`，Windows 11 Plan OAuth，`C0-C4` 5/5 与 `R3` 2 跳 T2 流式遥测/费用全绿）**。Claude Code 三项边界说明如下：（1）实机 `C2` 的 `Read(limit=60)` 正常放行，非空 `additionalContext` 注入由离线 `C0` 契约覆盖；（2）`Stop` 钩子扩展键（`action`/`advisory`/`usage`）在 Claude Code `2.1.330` 下实测为 `outcome=success`；（3）`1M/128K` 大窗口模型（如 `claude-fable-5-2`，有效上限 `U=872K >> 132K`）仍稳锁 `75K / 100K / 120K` 质量上限（`Q=120K`）。`R3` 实机复核（`claude-opus-5-5`）已实证 2 跳 T2 流式遥测与费用（`peak_context_tokens=47,595`、`total_cost_usd=$0.7131`，T1/T2 令牌逐字一致 `40,804`/`47,595`）及 Windows `MAX_PATH` 长路径安全；Windows Claude Desktop 内置 CLI 默认不在 `%PATH%` 中，可在 `%LOCALAPPDATA%\Claude-Data\...\claude.exe` 下定位。基准图中的 `Claude Desktop Code` 仍为无辅助单会话对等基线。
+> **坦诚实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`，Desktop 与 AGY CLI）**、**Codex（CLI 与 Desktop）**、**DeepSeek（`dsh` CLI 与 Desktop）** 及 **Claude Code（`2.1.330`，Windows 11 Plan OAuth，`C0-C4` 5/5 与 `R3` 2 跳 T2 遥测/费用全绿）**。Claude Code 三项边界：（1）实机 `C2` 放行 `Read(limit=60)`，非空 `additionalContext` 注入由离线 `C0` 契约覆盖；（2）`Stop` 扩展键（`action`/`advisory`/`usage`）实测 `outcome=success`；（3）`1M/128K` 大窗口模型（如 `claude-fable-5-2`，`U=872K >> 132K`）仍稳锁 `75K/100K/120K` 质量上限（`Q=120K`）。`R3`（`claude-opus-5-5`）已实证 2 跳 T2 流式遥测/费用（`peak_context_tokens=47,595`、`total_cost_usd=$0.7131`，T1/T2 令牌逐字一致 `40,804`/`47,595`）与 Windows `MAX_PATH` 安全；Windows Claude Desktop 内置 CLI 位于 `%LOCALAPPDATA%\Claude-Data\...\claude.exe`。基准图中的 `Claude Desktop Code` 仍为无辅助单会话基线。
 
 ## 宿主支持矩阵
 
