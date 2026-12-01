@@ -98,7 +98,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 ```
 
 > [!NOTE]
-> **实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`）**、**Codex**、**DeepSeek（`dsh`）**（含 CLI 与 Desktop）及 **Claude Code（`2.1.330` Plan OAuth，`C0-C4` 与 `R3` 全绿）**。Claude Code 三项边界（`C2` 放行、`Stop` 扩展键、`Q=120K` 上限）、`R3` 2 跳流式遥测/费用及 Windows CLI 路径详见 [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330)；基准图中的 `*Claude Desktop Code` 仅为无辅助单会话基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）。
+> **实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`）**、**Codex**、**DeepSeek（`dsh`）**（含 CLI 与 Desktop）、**Claude Code（`2.1.330` Plan OAuth，`C0-C4` 与 `R3` 全绿）** 及 **Gemini CLI（`0.71.1`，`gemini-3.8-flash`，`G1-G4` 全绿）**。Gemini CLI 实机范围仅覆盖 `G1-G4`（Skill 发现、T1 `AfterModel` 与双 advisory、2 跳 T2 接力及 `2.69s` 看门狗清理进程树），不含 108 次 CLI 基准试次（`live_summary_v1.json` 仍为 Codex CLI 与 `dsh`）。Claude Code 边界（`C2` 放行、`Stop` 扩展键、`Q=120K` 上限）、`R3` 2 跳流式遥测/费用详见 [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330)；基准图中的 `*Claude Desktop Code` 仅为无辅助单会话基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）。
 
 ## 宿主支持矩阵
 
@@ -108,7 +108,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 | **Codex（CLI 与 Desktop）** | T0 + T2（`codex-272k` / `codex-400k` / `codex-1m`，`inclusive`） | **已实机验证**（CLI P2/P3A/P3B `0` 压缩，Desktop 对等） |
 | **DeepSeek（`dsh` CLI 与 Desktop）** | T0 + T1 + T2（`default`，`exclusive`，`--compact-limit`） | **已实机验证**（CLI P2/P3A/P3B 与 Desktop 对等） |
 | **Claude Code（`2.1.330`）** | T0 + T1 + T2（`claude-200k` / `claude-1m`，三段缓存；锁 `75K/100K/120K`） | **已实机验证（Plan OAuth，`C0-C4` + `R3` 全绿）**（`C2` 放行 `Read(limit=60)`，`Stop` 扩展键 `outcome=success`，2 跳 T2 流式遥测/费用与 T1/T2 逐字一致已实证） |
-| **Gemini CLI** | T0 + T1 + T2（`gemini-1m`，`AfterModel` 令牌采集） | **仅过离线契约**（待实机验证） |
+| **Gemini CLI（`0.71.1`）** | T0 + T1 + T2（`gemini-1m` `separate_input` 窗口；`AfterModel` `included_in_input` 采集） | **已实机验证（`G1-G4` 全绿）**（Skill 发现、`AfterModel` `10,605 -> 22,823` 与双 advisory、2 跳 T2 与 `2.69s` 看门狗；不含 108 次 CLI 基准） |
 | **Cursor / OpenCode / Cline** | T0 CLI + 结构兜底（`shared-128k` `51K/69K/83K`，`shared-64k` `21K/29K/35K`） | **T0 结构兜底**（`exit_gate`、`12` 轮或 `128 KiB` 工具输出） |
 
 完整五列遥测矩阵、`fig-cross-platform` 架构图、双装去重与 `t2_loop.py` 参数见 [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy)；`Q/I/C/M` 公式与 SQLite WAL 四域租约设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。

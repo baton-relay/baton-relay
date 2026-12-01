@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import inspect
 import json
@@ -85,12 +86,13 @@ ALLOWED_TEMPLATE_PLACEHOLDERS = frozenset({"worktree", "prompt", "state_dir", "p
 
 RUNNER_TEMPLATES: dict[str, tuple[str, ...]] = {
     "claude": ("claude", "-p", "--output-format", "stream-json", "--verbose", "{prompt}"),
-    "gemini": ("gemini", "-p", "{prompt}"),
+    "gemini": ("gemini", "-p", "{prompt}", "--output-format", "stream-json"),
     "codex": ("codex", "exec", "-C", "{worktree}", "{prompt}"),
     "dsh": ("dsh", "--profile", "headless", "--json", "-"),
 }
 STDIN_RUNNER_TEMPLATES: dict[str, tuple[str, ...]] = {
     "claude": ("claude", "-p", "--output-format", "stream-json", "--verbose"),
+    "gemini": ("gemini", "--output-format", "stream-json"),
     "codex": ("codex", "exec", "--json", "-C", "{worktree}", "-"),
     "dsh": ("dsh", "--profile", "headless", "--json", "-"),
 }
@@ -220,7 +222,7 @@ def prepare_runner_invocation(
         raise ValidationError("UNSUPPORTED_RUNNER", f"Unsupported T2 runner: {runner!r}")
 
     template = RUNNER_TEMPLATES[runner]
-    if runner in ("codex", "claude"):
+    if runner in ("codex", "claude", "gemini"):
         long_or_multiline = len(prompt.encode("utf-8")) > 4096 or "\n" in prompt
         if use_stdin is True or (use_stdin is None and long_or_multiline):
             template = STDIN_RUNNER_TEMPLATES[runner]
@@ -279,8 +281,13 @@ def build_baton_bootstrap_prompt(
         f"- External --state-dir: {st}\n"
         f"- Target --worktree: {wt}\n"
         "- Place global --json before the subcommand.\n"
+        "- Keep snapshot JSON fields (goal, checkpoint, next_actions, artifacts) concise and strictly workspace-relative; "
+        "never embed external host paths, Python/CLI executable paths, or --state-dir paths inside snapshot payloads "
+        "(the outer T2 runner supplies those paths to successor hops).\n"
         f'  Pack checkpoint: "{py}" -B -X utf8 "{baton}" --state-dir "{st}" --worktree "{wt}" --json '
         f"pack --input-json <payload.json> --auto-relay --emit-t2-signal{run_flag}\n"
+        f'  Pack final completion: "{py}" -B -X utf8 "{baton}" --state-dir "{st}" --worktree "{wt}" --json '
+        f"pack --input-json <payload.json> --terminal-state complete --emit-t2-signal{run_flag}\n"
         f'  Resume handoff: "{py}" -B -X utf8 "{baton}" --state-dir "{st}" --worktree "{wt}" --json '
         "resume --id <handoff_id>\n"
     )
@@ -305,13 +312,19 @@ def _build_continuation_prompt(
     run_flag = f" --t2-run-id {run_id}" if run_id else ""
     return (
         f"Resume Baton Relay handoff {handoff_id}. "
-        "Keep all state files outside the worktree and place global --json before the subcommand.\n"
+        "Keep all state files outside the worktree, place global --json before the subcommand, "
+        "and keep snapshot JSON fields (goal, checkpoint, next_actions, artifacts) concise and strictly workspace-relative "
+        "(never embed external host paths, Python/CLI executable paths, or --state-dir paths inside snapshot payloads).\n"
         f"1. Verify and claim: \"{py}\" -B -X utf8 \"{baton}\" --state-dir \"{st}\" --worktree \"{wt}\" --json "
         f"resume --id {handoff_id}\n"
         "2. Execute the verified next actions.\n"
-        f"3. Before exiting, pack a successor snapshot with \"{py}\" -B -X utf8 \"{baton}\" "
+        "3. Before exiting, pack a snapshot:\n"
+        f"   - If more hops are needed: \"{py}\" -B -X utf8 \"{baton}\" "
         f"--state-dir \"{st}\" --worktree \"{wt}\" --json pack --input-json <payload.json> "
-        f"--auto-relay --emit-t2-signal{run_flag} (or --terminal-state complete when finished)."
+        f"--auto-relay --emit-t2-signal{run_flag}\n"
+        f"   - When finished (replace --auto-relay with --terminal-state complete): \"{py}\" -B -X utf8 \"{baton}\" "
+        f"--state-dir \"{st}\" --worktree \"{wt}\" --json pack --input-json <payload.json> "
+        f"--terminal-state complete --emit-t2-signal{run_flag}"
     )
 
 
@@ -393,6 +406,29 @@ def _extract_stream_obs(runner: str, obj: dict[str, Any]) -> UsageObservation | 
             obs = fn(obj)
             if obs is not None:
                 return obs
+    if runner == "gemini" and str(obj.get("source") or "").strip() == "gemini_after_model":
+        raw_inp = obj.get("input_tokens")
+        if isinstance(raw_inp, (int, float)) and not isinstance(raw_inp, bool) and int(raw_inp) >= 0:
+            raw_cached = obj.get("cached_tokens")
+            cached_val = int(raw_cached) if isinstance(raw_cached, (int, float)) and not isinstance(raw_cached, bool) and int(raw_cached) >= 0 else 0
+            raw_out = obj.get("output_tokens")
+            out_val = int(raw_out) if isinstance(raw_out, (int, float)) and not isinstance(raw_out, bool) and int(raw_out) >= 0 else None
+            raw_step = obj.get("stepIdx")
+            step_val = int(raw_step) if isinstance(raw_step, (int, float)) and not isinstance(raw_step, bool) else None
+            req_id = str(obj.get("request_id")).strip() if obj.get("request_id") else None
+            model = str(obj.get("model")).strip() if obj.get("model") else None
+            return UsageObservation(
+                input_tokens=int(raw_inp),
+                cached_tokens=cached_val,
+                output_tokens=out_val,
+                cache_semantics="included_in_input",
+                usage_scope="single_turn",
+                confidence="context_exact",
+                source="gemini_after_model",
+                step_idx=step_val,
+                request_id=req_id,
+                model=model,
+            )
     if runner == "dsh" or any(k in obj for k in ("inputTokens", "data")) or obj.get("type") in ("assistant/message", "status"):
         fn = getattr(_cg_mod, "extract_dsh_usage_observation", None) or (
             getattr(t1, "extract_dsh_usage_observation", None) if t1 is not None else None
@@ -591,6 +627,86 @@ def _extract_claude_billing_compat(obj: dict[str, Any]) -> dict[str, Any] | None
     }
 
 
+def _extract_gemini_billing_compat(obj: dict[str, Any]) -> dict[str, int] | None:
+    if str(obj.get("type") or "").strip() != "result":
+        return None
+    stats = obj.get("stats")
+    if not isinstance(stats, dict):
+        return None
+
+    def _as_int(v: Any) -> int | None:
+        return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and int(v) >= 0 else None
+
+    b_inp = _as_int(stats.get("input_tokens"))
+    b_cached = _as_int(stats.get("cached"))
+    b_out = _as_int(stats.get("output_tokens"))
+    non_cached = _as_int(stats.get("input"))
+    if b_inp is None and non_cached is not None:
+        b_inp = non_cached + (b_cached or 0)
+    if b_inp is None and isinstance(stats.get("models"), dict) and stats["models"]:
+        tot_inp = 0
+        tot_cached = 0
+        tot_out = 0
+        found = False
+        for item in stats["models"].values():
+            if not isinstance(item, dict):
+                continue
+            mi = _as_int(item.get("input_tokens"))
+            mc = _as_int(item.get("cached"))
+            mo = _as_int(item.get("output_tokens"))
+            mn = _as_int(item.get("input"))
+            if mi is None and mn is not None:
+                mi = mn + (mc or 0)
+            if mi is not None:
+                tot_inp += mi
+                tot_cached += mc or 0
+                tot_out += mo or 0
+                found = True
+        if found:
+            b_inp = tot_inp
+            b_cached = tot_cached
+            b_out = tot_out
+    if b_inp is None:
+        return None
+    return {
+        "billing_input_tokens": b_inp,
+        "billing_cached_input_tokens": b_cached or 0,
+        "billing_output_tokens": b_out or 0,
+    }
+
+
+def _find_gemini_usage_log_path(
+    state_dir: Path | None,
+    *,
+    session_id: str | None,
+    min_mtime: float,
+) -> Path | None:
+    if state_dir is None:
+        return None
+    gemini_dir = state_dir / "gemini"
+    if not gemini_dir.is_dir():
+        return None
+    if session_id:
+        for hex_len in (24, 16):
+            digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:hex_len]
+            exact = gemini_dir / f"usage_{digest}.jsonl"
+            if exact.is_file():
+                return exact
+    recent: list[tuple[float, Path]] = []
+    threshold = min_mtime - 0.5
+    for p in gemini_dir.glob("usage_*.jsonl"):
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        if p.is_file() and st.st_mtime >= threshold:
+            recent.append((st.st_mtime, p))
+    if recent:
+        recent.sort(key=lambda item: item[0], reverse=True)
+        return recent[0][1]
+    return None
+
+
 def _extract_codex_rollout_obs_compat(rollout_path: Path) -> tuple[list[UsageObservation], dict[str, int] | None]:
     obs_fn = getattr(_cg_mod, "extract_codex_rollout_observations", None)
     bill_fn = getattr(_cg_mod, "extract_codex_rollout_billing", None)
@@ -615,6 +731,7 @@ class _UsageStreamMonitor:
         usage_log_path: Path | None,
         dsh_sessions_dir: Path | None,
         codex_sessions_dir: Path | None = None,
+        state_dir: Path | None = None,
         hop_wall_started_at: float | None = None,
         gate_policy: GatePolicy | None = None,
         on_telemetry: Callable[[UsageObservation, int, str], None] | None = None,
@@ -623,6 +740,7 @@ class _UsageStreamMonitor:
         self.usage_log_path = usage_log_path
         self.dsh_sessions_dir = dsh_sessions_dir
         self.codex_sessions_dir = codex_sessions_dir
+        self.state_dir = Path(state_dir) if state_dir is not None else None
         self.hop_wall_started_at = hop_wall_started_at if hop_wall_started_at is not None else time.time()
         self.gate_policy = gate_policy
         self._on_telemetry = on_telemetry
@@ -631,6 +749,7 @@ class _UsageStreamMonitor:
         self._observations: list[UsageObservation] = []
         self._seen_req: set[str] = set()
         self.codex_thread_id: str | None = None
+        self.gemini_session_id: str | None = None
         self.peak_context_tokens: int | None = None
         self.last_context_tokens: int | None = None
         self.uncached_input_tokens: int | None = None
@@ -714,6 +833,10 @@ class _UsageStreamMonitor:
             tid = obj["thread_id"].strip()
             if tid:
                 self.codex_thread_id = tid
+        if obj.get("type") == "init" and isinstance(obj.get("session_id"), str):
+            sid = obj["session_id"].strip()
+            if sid:
+                self.gemini_session_id = sid
         billing = _extract_codex_billing_compat(obj)
         if billing is not None:
             self.billing_input_tokens = billing["billing_input_tokens"]
@@ -729,10 +852,45 @@ class _UsageStreamMonitor:
                 self.billing_cached_input_tokens = int(claude_billing["billing_cached_input_tokens"] or 0)
                 self.billing_output_tokens = int(claude_billing["billing_output_tokens"] or 0)
             updated = True
+        else:
+            gemini_billing = _extract_gemini_billing_compat(obj)
+            if gemini_billing is not None:
+                self.billing_input_tokens = gemini_billing["billing_input_tokens"]
+                self.billing_cached_input_tokens = gemini_billing["billing_cached_input_tokens"]
+                self.billing_output_tokens = gemini_billing["billing_output_tokens"]
+                updated = True
         obs = _extract_stream_obs(self.runner, obj)
         if obs is not None and self._record_obs(obs):
             updated = True
         return updated
+
+    def finalize_gemini_usage(self) -> None:
+        if self.runner != "gemini":
+            return
+        log_path = self.usage_log_path or _find_gemini_usage_log_path(
+            self.state_dir,
+            session_id=self.gemini_session_id,
+            min_mtime=self.hop_wall_started_at,
+        )
+        if log_path is None or not log_path.is_file():
+            return
+        t1 = _get_t1_hooks()
+        read_fn = getattr(t1, "_read_gemini_observations", None) if t1 is not None else None
+        if not callable(read_fn):
+            return
+        obs_list = list(read_fn(log_path, max_points=64))
+        if not obs_list:
+            return
+        self._observations = []
+        self._seen_req.clear()
+        self.peak_context_tokens = None
+        self.last_context_tokens = None
+        for obs in obs_list:
+            if obs.effective_context_tokens() is not None:
+                self._observations.append(obs)
+        if self._observations:
+            for obs in self._observations:
+                self._apply_obs_metrics(obs)
 
     def finalize_codex_rollout(self) -> None:
         if self.runner != "codex" and self.codex_sessions_dir is None:
@@ -770,6 +928,12 @@ class _UsageStreamMonitor:
             self._active_log = _find_codex_rollout_path(
                 self.codex_sessions_dir,
                 thread_id=self.codex_thread_id,
+                min_mtime=self.hop_wall_started_at,
+            )
+        if self._active_log is None and self.runner == "gemini" and self.state_dir is not None:
+            self._active_log = _find_gemini_usage_log_path(
+                self.state_dir,
+                session_id=self.gemini_session_id,
                 min_mtime=self.hop_wall_started_at,
             )
         if self._active_log is None or not self._active_log.is_file():
@@ -814,6 +978,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
         ctx.get("usage_log_path"),
         ctx.get("dsh_sessions_dir"),
         codex_sessions_dir=ctx.get("codex_sessions_dir"),
+        state_dir=Path(state_dir) if state_dir else None,
         hop_wall_started_at=ctx.get("hop_wall_started_at"),
         gate_policy=gate_policy if isinstance(gate_policy, GatePolicy) else None,
         on_telemetry=lambda _obs, _eff, _act: watchdog.note_activity("telemetry"),
@@ -924,6 +1089,7 @@ def _default_executor(cmd: list[str], worktree: Path, ctx: dict[str, Any]) -> Ru
             monitor.feed_line(ln)
     monitor.poll_log()
     monitor.finalize_codex_rollout()
+    monitor.finalize_gemini_usage()
 
     if lease_lost_event is not None and lease_lost_event.is_set():
         lease_lost = True
@@ -1016,6 +1182,68 @@ def _enrich_codex_outcome(
     for ln in (outcome.stdout or "").splitlines():
         monitor.feed_line(ln)
     monitor.finalize_codex_rollout()
+    use_obs = outcome.observations_count == 0 and len(monitor._observations) > 0
+    return RunnerOutcome(
+        returncode=outcome.returncode,
+        cost_usd=outcome.cost_usd,
+        cancelled=outcome.cancelled,
+        stdout=outcome.stdout,
+        stderr=outcome.stderr,
+        peak_context_tokens=monitor.peak_context_tokens if use_obs else outcome.peak_context_tokens,
+        last_context_tokens=monitor.last_context_tokens if use_obs else outcome.last_context_tokens,
+        uncached_input_tokens=monitor.uncached_input_tokens if use_obs else outcome.uncached_input_tokens,
+        cache_read_tokens=monitor.cache_read_tokens if use_obs else outcome.cache_read_tokens,
+        cache_write_tokens=monitor.cache_write_tokens if use_obs else outcome.cache_write_tokens,
+        cache_semantics=monitor.cache_semantics if use_obs else outcome.cache_semantics,
+        gate_action=monitor.gate_action if use_obs else outcome.gate_action,
+        lease_lost=outcome.lease_lost,
+        observations_count=len(monitor._observations) if use_obs else outcome.observations_count,
+        billing_input_tokens=(
+            outcome.billing_input_tokens if outcome.billing_input_tokens is not None else monitor.billing_input_tokens
+        ),
+        billing_cached_input_tokens=(
+            outcome.billing_cached_input_tokens
+            if outcome.billing_cached_input_tokens is not None
+            else monitor.billing_cached_input_tokens
+        ),
+        billing_output_tokens=(
+            outcome.billing_output_tokens
+            if outcome.billing_output_tokens is not None
+            else monitor.billing_output_tokens
+        ),
+        watchdog_tripped=outcome.watchdog_tripped,
+        watchdog_reason=outcome.watchdog_reason,
+        watchdog_detail=outcome.watchdog_detail,
+        watchdog_elapsed_seconds=outcome.watchdog_elapsed_seconds,
+        watchdog_idle_seconds=outcome.watchdog_idle_seconds,
+        watchdog=outcome.watchdog,
+    )
+
+
+def _enrich_gemini_outcome(
+    outcome: RunnerOutcome,
+    *,
+    runner: str,
+    state_dir: Path | None,
+    usage_log_path: Path | None,
+    hop_wall_started_at: float,
+    gate_policy: GatePolicy | None = None,
+) -> RunnerOutcome:
+    if runner != "gemini":
+        return outcome
+    if outcome.observations_count > 0 and outcome.billing_input_tokens is not None:
+        return outcome
+    monitor = _UsageStreamMonitor(
+        runner,
+        usage_log_path,
+        None,
+        state_dir=state_dir,
+        hop_wall_started_at=hop_wall_started_at,
+        gate_policy=gate_policy,
+    )
+    for ln in (outcome.stdout or "").splitlines():
+        monitor.feed_line(ln)
+    monitor.finalize_gemini_usage()
     use_obs = outcome.observations_count == 0 and len(monitor._observations) > 0
     return RunnerOutcome(
         returncode=outcome.returncode,
@@ -1327,6 +1555,14 @@ def run_t2_loop(
                 outcome,
                 runner=runner,
                 codex_sessions_dir=effective_codex_sessions_dir,
+                hop_wall_started_at=hop_wall_started_at,
+                gate_policy=effective_policy,
+            )
+            outcome = _enrich_gemini_outcome(
+                outcome,
+                runner=runner,
+                state_dir=store.state_dir,
+                usage_log_path=usage_log_path,
                 hop_wall_started_at=hop_wall_started_at,
                 gate_policy=effective_policy,
             )

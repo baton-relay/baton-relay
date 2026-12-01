@@ -630,7 +630,13 @@ def _build_read_advisory(payload: dict[str, Any], worktree: Path | None) -> str 
             "consider slicing before full ingestion."
         )
 
-    raw_path = str(tool_input.get("file_path") or tool_input.get("path") or payload.get("file_path") or "").strip()
+    raw_path = str(
+        tool_input.get("file_path")
+        or tool_input.get("path")
+        or tool_input.get("absolute_path")
+        or payload.get("file_path")
+        or ""
+    ).strip()
     if raw_path and worktree is not None and effective_lines is None:
         try:
             wt_root = worktree.resolve()
@@ -646,6 +652,24 @@ def _build_read_advisory(payload: dict[str, Any], worktree: Path | None) -> str 
                     )
         except (OSError, ValueError):
             pass
+    return None
+
+
+def _resolve_worktree_fallback(payload: Mapping[str, Any], worktree: Path | None) -> Path | None:
+    if worktree is not None:
+        return worktree
+    candidates = (
+        payload.get("cwd"),
+        os.environ.get("GEMINI_PROJECT_DIR"),
+        os.environ.get("GEMINI_CWD"),
+        os.environ.get("CLAUDE_PROJECT_DIR"),
+    )
+    for raw in candidates:
+        if isinstance(raw, str) and raw.strip():
+            try:
+                return Path(raw.strip()).expanduser().resolve()
+            except OSError:
+                return Path(raw.strip()).expanduser()
     return None
 
 
@@ -735,7 +759,48 @@ def _gemini_usage_log_path(store: BatonStore | None, payload: Mapping[str, Any])
     return base / f"usage_{_safe_session_hash(payload, '_default_gemini')}.jsonl"
 
 
+def _gemini_response_stream_open(payload: Mapping[str, Any]) -> bool:
+    llm_resp = (
+        payload.get("llm_response")
+        if isinstance(payload.get("llm_response"), Mapping)
+        else payload.get("llmResponse")
+        if isinstance(payload.get("llmResponse"), Mapping)
+        else {}
+    )
+    cands = llm_resp.get("candidates")
+    if not isinstance(cands, list) or not cands:
+        return False
+    for item in cands:
+        if isinstance(item, Mapping):
+            fin = item.get("finishReason") or item.get("finish_reason")
+            if isinstance(fin, str) and fin.strip():
+                return False
+    return True
+
+
+def _is_synthetic_gemini_req(req_id: str | None) -> bool:
+    return bool(req_id and req_id.startswith("gemini_req:"))
+
+
+def _synthetic_gemini_request_id(llm_req: Mapping[str, Any]) -> str | None:
+    if not llm_req:
+        return None
+    try:
+        canonical = json.dumps(llm_req, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    except (TypeError, ValueError):
+        return None
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+    return f"gemini_req:{digest}"
+
+
 def _extract_gemini_after_model(payload: Mapping[str, Any]) -> tuple[UsageObservation | None, dict[str, Any] | None]:
+    llm_req = (
+        payload.get("llm_request")
+        if isinstance(payload.get("llm_request"), Mapping)
+        else payload.get("llmRequest")
+        if isinstance(payload.get("llmRequest"), Mapping)
+        else {}
+    )
     llm_resp = (
         payload.get("llm_response")
         if isinstance(payload.get("llm_response"), Mapping)
@@ -757,6 +822,16 @@ def _extract_gemini_after_model(payload: Mapping[str, Any]) -> tuple[UsageObserv
     prompt_toks = _to_int(um.get("promptTokenCount") if "promptTokenCount" in um else um.get("prompt_token_count"))
     if prompt_toks is None or prompt_toks < 0:
         return None, None
+    cached_raw = _to_int(
+        um.get("cachedContentTokenCount")
+        if "cachedContentTokenCount" in um
+        else um.get("cached_content_token_count")
+        if "cached_content_token_count" in um
+        else um.get("cachedTokenCount")
+        if "cachedTokenCount" in um
+        else um.get("cached_tokens")
+    )
+    cached_toks = max(0, cached_raw) if cached_raw is not None else 0
     out_toks = _to_int(um.get("candidatesTokenCount") if "candidatesTokenCount" in um else um.get("candidates_token_count"))
     step_idx, parent_id, _ = extract_event_metadata(payload)
     raw_req = (
@@ -767,12 +842,17 @@ def _extract_gemini_after_model(payload: Mapping[str, Any]) -> tuple[UsageObserv
         or payload.get("turn_id")
         or payload.get("turnId")
     )
-    req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
-    raw_model = llm_resp.get("modelVersion") or llm_resp.get("model") or payload.get("model")
+    req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else _synthetic_gemini_request_id(llm_req)
+    raw_model = (
+        llm_resp.get("modelVersion")
+        or llm_resp.get("model")
+        or llm_req.get("model")
+        or payload.get("model")
+    )
     model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
     obs = UsageObservation(
         input_tokens=prompt_toks,
-        cached_tokens=0,
+        cached_tokens=cached_toks,
         output_tokens=out_toks,
         cache_semantics="included_in_input",
         usage_scope="single_turn",
@@ -786,12 +866,12 @@ def _extract_gemini_after_model(payload: Mapping[str, Any]) -> tuple[UsageObserv
     return obs, _norm_from_obs(obs)
 
 
-def _read_gemini_observations(log_path: Path, *, max_points: int = 8) -> list[UsageObservation]:
+def _read_gemini_observation_records(log_path: Path) -> tuple[list[UsageObservation], dict[str, Any] | None]:
     if not log_path.is_file():
-        return []
+        return [], None
     size = log_path.stat().st_size
     if size <= 0:
-        return []
+        return [], None
     start_offset = max(0, size - MAX_GATE_TAIL_BYTES)
     with log_path.open("rb") as fh:
         if start_offset > 0:
@@ -801,6 +881,9 @@ def _read_gemini_observations(log_path: Path, *, max_points: int = 8) -> list[Us
 
     dedup: dict[str, UsageObservation] = {}
     anon = 0
+    open_anon_key: str | None = None
+    open_synth_key: str | None = None
+    last_record: dict[str, Any] | None = None
     for raw_line in raw_tail.splitlines():
         if not raw_line or len(raw_line) > MAX_GATE_LINE_BYTES:
             continue
@@ -813,10 +896,13 @@ def _read_gemini_observations(log_path: Path, *, max_points: int = 8) -> list[Us
         inp = _to_int(obj.get("input_tokens"))
         if inp is None:
             continue
+        cached_raw = _to_int(obj.get("cached_tokens"))
+        cached_toks = max(0, cached_raw) if cached_raw is not None else 0
         req_id = str(obj.get("request_id")).strip() if obj.get("request_id") else None
+        stream_open = bool(obj.get("stream_open", False))
         obs = UsageObservation(
             input_tokens=inp,
-            cached_tokens=0,
+            cached_tokens=cached_toks,
             output_tokens=_to_int(obj.get("output_tokens")),
             cache_semantics="included_in_input",
             usage_scope="single_turn",
@@ -827,12 +913,41 @@ def _read_gemini_observations(log_path: Path, *, max_points: int = 8) -> list[Us
             model=str(obj.get("model")).strip() if obj.get("model") else None,
         )
         if req_id:
-            dedup.pop(req_id, None)
-            dedup[req_id] = obs
+            open_anon_key = None
+            if _is_synthetic_gemini_req(req_id):
+                base = req_id.split("#t", 1)[0]
+                if open_synth_key is not None and open_synth_key.split("#t", 1)[0] == base:
+                    key = open_synth_key
+                elif req_id in dedup:
+                    anon += 1
+                    key = f"{base}#t{len(dedup) + anon}"
+                else:
+                    key = req_id
+                dedup.pop(key, None)
+                dedup[key] = obs
+                open_synth_key = key if stream_open else None
+            else:
+                open_synth_key = None
+                dedup.pop(req_id, None)
+                dedup[req_id] = obs
         else:
-            anon += 1
-            dedup[f"__g_{anon}"] = obs
-    return list(dedup.values())[-max_points:]
+            open_synth_key = None
+            if open_anon_key is not None:
+                key = open_anon_key
+                dedup.pop(key, None)
+                dedup[key] = obs
+            else:
+                anon += 1
+                key = f"__g_{anon}"
+                dedup[key] = obs
+            open_anon_key = key if stream_open else None
+        last_record = obj
+    return list(dedup.values()), last_record
+
+
+def _read_gemini_observations(log_path: Path, *, max_points: int = 8) -> list[UsageObservation]:
+    obs_list, _ = _read_gemini_observation_records(log_path)
+    return obs_list[-max_points:]
 
 
 def handle_claude_hook(
@@ -906,31 +1021,104 @@ def handle_gemini_hook(
 ) -> dict[str, Any]:
     """Handle Gemini CLI T1 hooks (BeforeTool, AfterModel, AfterTool, BeforeAgent, AfterAgent)."""
     log_path = _gemini_usage_log_path(store, payload)
+    effective_wt = _resolve_worktree_fallback(payload, worktree)
     _, _, is_sub = extract_event_metadata(payload)
 
     if event_name == "AfterModel":
         obs, obs_norm = _extract_gemini_after_model(payload)
-        stored = _read_gemini_observations(log_path)
+        stream_open = _gemini_response_stream_open(payload)
+        stored_all, last_rec = _read_gemini_observation_records(log_path)
+        stored = stored_all[-8:]
         persisted = False
+        deduped = False
         if obs is not None and not is_sub:
-            log_path.parent.mkdir(parents=True, exist_ok=True)
-            rec = {
-                "recorded_at": utc_now_iso(),
-                "stepIdx": obs.step_idx,
-                "request_id": obs.request_id,
-                "model": obs.model,
-                "input_tokens": obs.input_tokens,
-                "output_tokens": obs.output_tokens,
-                "source": obs.source,
-            }
-            with log_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=True) + "\n")
-            persisted = True
-            if not stored or not obs.request_id or obs.request_id != stored[-1].request_id:
-                stored.append(obs)
+            effective_req_id = obs.request_id
+            same_as_last = False
+            if last_rec is not None:
+                last_req = str(last_rec.get("request_id")).strip() if last_rec.get("request_id") else None
+                last_open = bool(last_rec.get("stream_open", False))
+                if _is_synthetic_gemini_req(obs.request_id):
+                    last_base = last_req.split("#t", 1)[0] if last_req else None
+                    same_base = last_base == obs.request_id
+                    if same_base and last_open:
+                        effective_req_id = last_req
+                        same_turn = True
+                    elif same_base and not last_open:
+                        same_metrics = (
+                            _to_int(last_rec.get("input_tokens")) == obs.input_tokens
+                            and (_to_int(last_rec.get("cached_tokens")) or 0) == int(obs.cached_tokens or 0)
+                            and _to_int(last_rec.get("output_tokens")) == obs.output_tokens
+                            and (str(last_rec.get("model")).strip() if last_rec.get("model") else None) == obs.model
+                        )
+                        if same_metrics and not stream_open:
+                            effective_req_id = last_req
+                            same_turn = True
+                        else:
+                            effective_req_id = f"{obs.request_id}#t{len(stored_all) + 1}"
+                            same_turn = False
+                    else:
+                        if any(o.request_id == effective_req_id for o in stored_all):
+                            effective_req_id = f"{obs.request_id}#t{len(stored_all) + 1}"
+                        same_turn = False
+                else:
+                    same_turn = (
+                        (obs.request_id is not None and last_req == obs.request_id)
+                        or (obs.request_id is None and last_req is None and last_open)
+                    )
+                if same_turn:
+                    same_as_last = (
+                        _to_int(last_rec.get("input_tokens")) == obs.input_tokens
+                        and (_to_int(last_rec.get("cached_tokens")) or 0) == int(obs.cached_tokens or 0)
+                        and _to_int(last_rec.get("output_tokens")) == obs.output_tokens
+                        and (str(last_rec.get("model")).strip() if last_rec.get("model") else None) == obs.model
+                        and last_open == stream_open
+                    )
+            if effective_req_id != obs.request_id:
+                obs = UsageObservation(
+                    input_tokens=obs.input_tokens,
+                    cached_tokens=obs.cached_tokens,
+                    output_tokens=obs.output_tokens,
+                    cache_semantics=obs.cache_semantics,
+                    usage_scope=obs.usage_scope,
+                    confidence=obs.confidence,
+                    source=obs.source,
+                    step_idx=obs.step_idx,
+                    parent_conversation_id=obs.parent_conversation_id,
+                    cache_creation_tokens=obs.cache_creation_tokens,
+                    request_id=effective_req_id,
+                    model=obs.model,
+                )
+            if same_as_last:
+                deduped = True
             else:
-                stored[-1] = obs
-            stored = stored[-8:]
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                rec = {
+                    "recorded_at": utc_now_iso(),
+                    "stepIdx": obs.step_idx,
+                    "request_id": obs.request_id,
+                    "model": obs.model,
+                    "input_tokens": obs.input_tokens,
+                    "cached_tokens": int(obs.cached_tokens or 0),
+                    "output_tokens": obs.output_tokens,
+                    "stream_open": stream_open,
+                    "source": obs.source,
+                }
+                with log_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec, ensure_ascii=True) + "\n")
+                persisted = True
+                if stored:
+                    last_open = bool(last_rec.get("stream_open", False)) if last_rec is not None else False
+                    fold_prev = (
+                        (obs.request_id is not None and stored[-1].request_id == obs.request_id)
+                        or (obs.request_id is None and stored[-1].request_id is None and last_open)
+                    )
+                    if fold_prev:
+                        stored[-1] = obs
+                    else:
+                        stored.append(obs)
+                else:
+                    stored.append(obs)
+                stored = stored[-8:]
         policy = _resolve_hook_policy(payload, store)
         gate = evaluate_context_gate(
             stored,
@@ -944,13 +1132,17 @@ def handle_gemini_hook(
             _norm_from_obs(stored[-1]) if stored else _extract_observation("gemini", payload)[1]
         )
         warn = _format_gate_warning(str(gate.get("action") or ""), norm, gate)
-        return {
+        resp: dict[str, Any] = {
             "decision": "allow",
             "hook_event": "AfterModel",
             "persisted": persisted,
+            "stream_open": stream_open,
             "usage": norm,
             "advisory": {"warnings": [warn] if warn else [], "gate": gate},
         }
+        if deduped:
+            resp["deduped"] = True
+        return resp
 
     stored_obs = _read_gemini_observations(log_path)
     norm, gate, usage_warn = _evaluate_usage_advisory(
@@ -958,22 +1150,36 @@ def handle_gemini_hook(
     )
 
     if event_name in ("BeforeTool", "AfterTool", "BeforeAgent"):
-        read_adv = _build_read_advisory(payload, worktree) if event_name in ("BeforeTool", "AfterTool") else None
+        read_adv = _build_read_advisory(payload, effective_wt) if event_name in ("BeforeTool", "AfterTool") else None
         warnings = [w for w in (read_adv, usage_warn) if w]
         hook_out: dict[str, Any] = {"hookEventName": event_name}
         if warnings:
             hook_out["additionalContext"] = " | ".join(warnings)
-        resp: dict[str, Any] = {
+        resp = {
             "decision": "allow",
             "hookSpecificOutput": hook_out,
+            "model_visible_injection": event_name in ("AfterTool", "BeforeAgent"),
             "usage": norm,
             "advisory": {"warnings": warnings, "gate": gate},
         }
-        if event_name in ("AfterTool", "BeforeAgent"):
-            resp["model_visible_injection"] = True
         return resp
 
     if event_name == "AfterAgent":
+        stop_active = bool(payload.get("stop_hook_active"))
+        if stop_active:
+            return {
+                "decision": "allow",
+                "action": "noop",
+                "reason": "stop_hook_active",
+                "hook_event": "AfterAgent",
+                "lifecycle_boundary": "final_model_response",
+                "is_process_exit": False,
+                "auto_relay_triggered": False,
+                "model_visible_injection": False,
+                "stop_hook_active": True,
+                "usage": norm,
+                "advisory": {"warnings": [], "gate": gate},
+            }
         warnings = [usage_warn] if usage_warn else []
         return {
             "decision": "allow",
@@ -982,7 +1188,7 @@ def handle_gemini_hook(
             "is_process_exit": False,
             "auto_relay_triggered": False,
             "model_visible_injection": False,
-            "stop_hook_active": bool(payload.get("stop_hook_active")),
+            "stop_hook_active": False,
             "usage": norm,
             "advisory": {"warnings": warnings, "gate": gate},
         }
@@ -1209,7 +1415,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = parsed
 
     store = BatonStore(state_dir=args.state_dir) if args.state_dir is not None else None
-    worktree = args.worktree.resolve() if args.worktree is not None else None
+    worktree = args.worktree.resolve() if args.worktree is not None else _resolve_worktree_fallback(payload, None)
 
     result = handle_hook(args.host, args.event, payload, store, worktree)
 

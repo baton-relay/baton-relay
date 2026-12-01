@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" role="img" aria-label="Cross-Platform Architecture and v0.1.0 Verification Matrix">
   <rect x="1" y="1" width="958" height="478" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
   <text x="24" y="30" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start">Cross-Platform Architecture &amp; v0.1.0 Honest Verification Matrix</text>
-  <text x="24" y="49" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">One stdlib-only core (baton.pyz) across 4 host tiers, separating live-verified hosts from offline contracts</text>
+  <text x="24" y="49" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">One stdlib-only core (baton.pyz) across 4 host tiers, separating 5 live-verified hosts from T0 fallback</text>
   <rect x="24" y="64" width="912" height="86" rx="10" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.3"/>
   <rect x="36" y="74" width="178" height="20" rx="5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
   <text x="125" y="87.22" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" font-weight="700" text-anchor="middle">SHARED STDLIB-ONLY CORE</text>
@@ -40,7 +40,7 @@
   <text x="267" y="216" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="start">T2 Runner + Watchdog</text>
   <text x="267" y="232" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="600" text-anchor="start">dist/universal-skill/baton-relay.zip</text>
   <text x="267" y="250" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">t2_loop.py + t2_watchdog.py</text>
-  <text x="267" y="265" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Codex CLI, dsh &amp; Claude Code</text>
+  <text x="267" y="265" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Codex, dsh, Claude &amp; Gemini CLI</text>
   <text x="267" y="280" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Pre-emit signal + fresh relay</text>
   <rect x="486" y="170" width="219" height="122" rx="9" fill="#F6F8FA" stroke="#FCD34D" stroke-width="1.3"/>
   <rect x="498" y="180" width="108" height="19" rx="5" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
@@ -60,7 +60,7 @@
   <text x="729" y="280" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">shared-128k / shared-64k</text>
   <rect x="24" y="306" width="912" height="142" rx="10" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.3"/>
   <text x="38" y="326" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.8" font-weight="700" text-anchor="start">v0.1.0 Honest Verification Boundary</text>
-  <text x="922" y="326" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="400" text-anchor="end">Live-Verified hosts strictly separated from offline contracts &amp; structural fallback</text>
+  <text x="922" y="326" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="400" text-anchor="end">5 live-verified hosts strictly separated from T0 structural fallback</text>
   <rect x="36" y="336" width="213" height="101" rx="8" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.3"/>
   <rect x="46" y="344" width="193" height="20" rx="5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
   <text x="142.5" y="357.115" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">LIVE-VERIFIED (CORE 3)</text>
@@ -75,13 +75,13 @@
   <text x="273" y="394" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">C0-C4 hooks + R3 2-hop T2 PASS</text>
   <text x="273" y="408" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">40.8k/47.6k T1/T2 + MAX_PATH OK</text>
   <text x="273" y="427" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Live T1/T2 verified · Q=120K cap</text>
-  <rect x="486" y="336" width="213" height="101" rx="8" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.3"/>
-  <rect x="496" y="344" width="193" height="20" rx="5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
-  <text x="592.5" y="357.115" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">OFFLINE CONTRACTS (PENDING)</text>
-  <text x="498" y="380" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">Gemini CLI (AfterModel)</text>
-  <text x="498" y="394" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">gemini-1m (separate_input)</text>
-  <text x="498" y="408" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Persists promptTokenCount</text>
-  <text x="498" y="427" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Contracts green · live pending</text>
+  <rect x="486" y="336" width="213" height="101" rx="8" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.3"/>
+  <rect x="496" y="344" width="193" height="20" rx="5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="592.5" y="357.115" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">LIVE-VERIFIED (GEMINI)**</text>
+  <text x="498" y="380" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">Gemini CLI 0.71.1 (G1-G4 PASS)</text>
+  <text x="498" y="394" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">AfterModel promptTokenCount</text>
+  <text x="498" y="408" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">2-hop T2 + 2.69s watchdog OK</text>
+  <text x="498" y="427" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Live T1/T2 verified · gemini-1m</text>
   <rect x="711" y="336" width="213" height="101" rx="8" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.3"/>
   <rect x="721" y="344" width="193" height="20" rx="5" fill="#F1F5F9" stroke="#D0D7DE" stroke-width="1"/>
   <text x="817.5" y="357.115" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">T0 STRUCTURAL FALLBACK</text>
@@ -89,5 +89,5 @@
   <text x="723" y="394" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">confidence: &quot;unknown&quot; telemetry</text>
   <text x="723" y="408" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">No verified T1 host hooks</text>
   <text x="723" y="427" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Manual CLI + exit_gate triggers</text>
-  <text x="480" y="466" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="middle">* Claude Code v2.1.330 live boundaries: C2 Read(limit=60) passthrough (C0 covers injection); Stop ext keys outcome=success; 1M locks Q=120K.</text>
+  <text x="480" y="466" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="middle">*Claude 2.1.330: C2 Read(limit=60) passthrough, Stop ext outcome=success, Q=120K. **Gemini 0.71.1: G1-G4 live (excl. 108-trial bench).</text>
 </svg>

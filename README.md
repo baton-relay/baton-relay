@@ -90,7 +90,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 ```
 
 > [!NOTE]
-> **Live Verification Scope (`v0.1.0`):** End-to-end live-verified on **Antigravity (`agy 1.5.15`)**, **Codex**, **DeepSeek (`dsh`)** (CLI & Desktop), and **Claude Code (`2.1.330` Plan OAuth, `C0-C4` + `R3` PASS)**. Claude Code verification boundaries (`C2` passthrough, `Stop` ext keys, `Q=120K` ceiling, `R3` 2-hop telemetry/cost, Windows CLI path) are detailed in [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330); `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)).
+> **Live Verification Scope (`v0.1.0`):** Live-verified on **Antigravity (`agy 1.5.15`)**, **Codex**, **DeepSeek (`dsh`)** (CLI & Desktop), **Claude Code (`2.1.330` Plan OAuth, `C0-C4` + `R3` PASS)**, and **Gemini CLI (`0.71.1`, `gemini-3.8-flash`, `G1-G4` PASS)**. Gemini CLI live scope covers `G1-G4` (skill discovery, T1 `AfterModel` + dual advisories, 2-hop T2 relay, `2.69s` watchdog kill-tree) and excludes the 108-trial CLI benchmark (`live_summary_v1.json` remains Codex CLI + `dsh`). Claude Code boundaries (`C2` passthrough, `Stop` ext keys, `Q=120K` ceiling, `R3` 2-hop telemetry/cost) are detailed in [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330); `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)).
 
 ## Host Support Matrix
 
@@ -100,7 +100,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 | **Codex (CLI & Desktop)** | T0 + T2 (`codex-272k` / `codex-400k` / `codex-1m`, `inclusive`) | **Live-Verified** (CLI P2/P3A/P3B `0` compactions & Desktop parity) |
 | **DeepSeek (`dsh` CLI & Desktop)** | T0 + T1 + T2 (`default`, `exclusive`, `--compact-limit`) | **Live-Verified** (CLI P2/P3A/P3B & Desktop parity) |
 | **Claude Code (`2.1.330`)** | T0 + T1 + T2 (`claude-200k` / `claude-1m`, 3-part cache; `75K/100K/120K` ceiling) | **Live-Verified (Plan OAuth, `C0-C4` + `R3` PASS)** (`C2` `Read(limit=60)` passthrough; `Stop` ext keys `outcome=success`; 2-hop T2 stream telemetry/cost & exact T1/T2 token parity verified) |
-| **Gemini CLI** | T0 + T1 + T2 (`gemini-1m`, `AfterModel` token capture) | **Offline Contracts** (`Live Pending`) |
+| **Gemini CLI (`0.71.1`)** | T0 + T1 + T2 (`gemini-1m` `separate_input` window; `AfterModel` `included_in_input` capture) | **Live-Verified (`G1-G4` PASS)** (Skill discovery, `AfterModel` `10,605 -> 22,823` + dual advisory, 2-hop T2 & `2.69s` watchdog; excludes 108-trial CLI benchmark) |
 | **Cursor / OpenCode / Cline** | T0 CLI + Structural Fallback (`shared-128k` `51K/69K/83K`, `shared-64k` `21K/29K/35K`) | **T0 Structural Fallback** (`exit_gate`, `12` rounds, or `128 KiB` tool output) |
 
 See [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy) for the full 5-column telemetry matrix, `fig-cross-platform` architecture diagram, dual-install deduplication, and `t2_loop.py` flags; see [ARCHITECTURE.md](ARCHITECTURE.md) for `Q/I/C/M` formulas and SQLite WAL four-domain leasing.

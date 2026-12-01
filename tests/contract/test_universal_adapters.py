@@ -343,7 +343,10 @@ class T2LoopContractTests(unittest.TestCase):
                 build_runner_command("claude", wt, nasty_prompt),
                 ["claude", "-p", "--output-format", "stream-json", "--verbose", nasty_prompt],
             )
-            self.assertEqual(build_runner_command("gemini", wt, nasty_prompt), ["gemini", "-p", nasty_prompt])
+            self.assertEqual(
+                build_runner_command("gemini", wt, nasty_prompt),
+                ["gemini", "-p", nasty_prompt, "--output-format", "stream-json"],
+            )
             self.assertEqual(
                 build_runner_command("codex", wt, nasty_prompt),
                 ["codex", "exec", "-C", str(wt.resolve()), nasty_prompt],
