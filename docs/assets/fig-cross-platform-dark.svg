@@ -40,14 +40,14 @@
   <text x="267" y="216" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="start">T2 Runner + Watchdog</text>
   <text x="267" y="232" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="600" text-anchor="start">dist/universal-skill/baton-relay.zip</text>
   <text x="267" y="250" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">t2_loop.py + t2_watchdog.py</text>
-  <text x="267" y="265" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Codex CLI &amp; dsh CLI / Desktop</text>
+  <text x="267" y="265" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Codex CLI, dsh &amp; Claude Code</text>
   <text x="267" y="280" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Pre-emit signal + fresh relay</text>
   <rect x="486" y="170" width="219" height="122" rx="9" fill="#161B22" stroke="#B45309" stroke-width="1.3"/>
   <rect x="498" y="180" width="108" height="19" rx="5" fill="#332108" stroke="#B45309" stroke-width="1"/>
   <text x="552" y="192.65" fill="#FBBF24" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">T1 HOOKS</text>
   <text x="498" y="216" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="start">Lifecycle Advisory Hooks</text>
   <text x="498" y="232" fill="#FBBF24" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="600" text-anchor="start">adapters/universal/t1_hooks.py</text>
-  <text x="498" y="250" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Claude Code* (PreToolUse/Stop)</text>
+  <text x="498" y="250" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Claude Code (PreToolUse/Stop)</text>
   <text x="498" y="265" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Gemini CLI (AfterModel/Tool)</text>
   <text x="498" y="280" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Permission-neutral injection</text>
   <rect x="717" y="170" width="219" height="122" rx="9" fill="#161B22" stroke="#30363D" stroke-width="1.3"/>
@@ -63,18 +63,18 @@
   <text x="922" y="326" fill="#8B949E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="400" text-anchor="end">Live-Verified hosts strictly separated from offline contracts &amp; structural fallback</text>
   <rect x="36" y="336" width="213" height="101" rx="8" fill="#0D1117" stroke="#059669" stroke-width="1.3"/>
   <rect x="46" y="344" width="193" height="20" rx="5" fill="#0A2E25" stroke="#059669" stroke-width="1"/>
-  <text x="142.5" y="357.115" fill="#34D399" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">LIVE-VERIFIED</text>
+  <text x="142.5" y="357.115" fill="#34D399" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">LIVE-VERIFIED (CORE 3)</text>
   <text x="48" y="380" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">Antigravity (agy 1.5.15)</text>
   <text x="48" y="394" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Codex CLI &amp; Desktop (inclusive)</text>
   <text x="48" y="408" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">DeepSeek dsh CLI &amp; Desktop (excl.)</text>
-  <text x="48" y="427" fill="#34D399" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">108 CLI trials + 2 Desktop parity</text>
-  <rect x="261" y="336" width="213" height="101" rx="8" fill="#0D1117" stroke="#B45309" stroke-width="1.3"/>
-  <rect x="271" y="344" width="193" height="20" rx="5" fill="#332108" stroke="#B45309" stroke-width="1"/>
-  <text x="367.5" y="357.115" fill="#FBBF24" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">EXPERIMENTAL (OFFLINE ONLY)</text>
-  <text x="273" y="380" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">Claude Code* (3-part cache)</text>
-  <text x="273" y="394" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">claude-200k / claude-1m profiles</text>
-  <text x="273" y="408" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">Not live-tested on Claude host</text>
-  <text x="273" y="427" fill="#FBBF24" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Offline contracts only · caution</text>
+  <text x="48" y="427" fill="#34D399" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">108 CLI trials + 6-client parity</text>
+  <rect x="261" y="336" width="213" height="101" rx="8" fill="#0D1117" stroke="#059669" stroke-width="1.3"/>
+  <rect x="271" y="344" width="193" height="20" rx="5" fill="#0A2E25" stroke="#059669" stroke-width="1"/>
+  <text x="367.5" y="357.115" fill="#34D399" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">LIVE-VERIFIED (CLAUDE)*</text>
+  <text x="273" y="380" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="start">Claude Code 2.1.330 (Plan OAuth)</text>
+  <text x="273" y="394" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">C0-C4 hooks + R3 2-hop T2 PASS</text>
+  <text x="273" y="408" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">40.8k/47.6k T1/T2 + MAX_PATH OK</text>
+  <text x="273" y="427" fill="#34D399" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Live T1/T2 verified · Q=120K cap</text>
   <rect x="486" y="336" width="213" height="101" rx="8" fill="#0D1117" stroke="#0284C7" stroke-width="1.3"/>
   <rect x="496" y="344" width="193" height="20" rx="5" fill="#0C2D48" stroke="#0284C7" stroke-width="1"/>
   <text x="592.5" y="357.115" fill="#38BDF8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.9" font-weight="700" text-anchor="middle">OFFLINE CONTRACTS (PENDING)</text>
@@ -89,5 +89,5 @@
   <text x="723" y="394" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">confidence: &quot;unknown&quot; telemetry</text>
   <text x="723" y="408" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="start">No verified T1 host hooks</text>
   <text x="723" y="427" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="700" text-anchor="start">Manual CLI + exit_gate triggers</text>
-  <text x="480" y="466" fill="#8B949E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="middle">* Claude Code hook payloads, transcript_path tail schemas, and permission interactions remain unverified on a live host in v0.1.0.</text>
+  <text x="480" y="466" fill="#8B949E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="400" text-anchor="middle">* Claude Code v2.1.330 live boundaries: C2 Read(limit=60) passthrough (C0 covers injection); Stop ext keys outcome=success; 1M locks Q=120K.</text>
 </svg>

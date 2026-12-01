@@ -106,7 +106,7 @@ def render_four_ai_robustness(theme_name: str, live: dict[str, Any]) -> str:
     cards = [
         (24, 204, "Ecosystem & Client", "Client / model · task steps"),
         (236, 346, "A. Task-Window Peak Context & Truncation", "Peak k tok vs. Q=120k relay threshold"),
-        (590, 346, "B. Task-Window Billed Input & Dominance", f"Billed M tok ({hit_min:.1f}%\u2013{hit_max:.1f}% cache hit)"),
+        (590, 346, "B. Task-Window Billed Input & Dominance", f"Billed M tok ({hit_min:.1f}%-{hit_max:.1f}% cache hit)"),
     ]
     for cx, cw, ctitle, csub in cards:
         lines.extend([
@@ -187,7 +187,7 @@ def render_four_ai_robustness(theme_name: str, live: dict[str, Any]) -> str:
         "  " + text_el(36, 495, "Orthogonal Dominance: Client Truncation Only Delays Growth; Clean-Window Baton Relay Bounds the Horizon", fill=t["emerald"], size=10.5, weight=700),
         "  " + text_el(36, 512, "Client-side disk spill/capping (~2KB or ~10.3KB) still reaches 124.3k-130.9k peak (>Q=120k) and 1.25x-1.96x Codex T2 billed input (Full: 244k-265k, 4.11x-5.17x).", fill=t["text"], size=9.2),
         "  " + text_el(36, 527, "Clean-window lookahead relay yields a host-agnostic bounded-horizon floor across all 4 AI ecosystems with 100% full tool output and 0 compactions.", fill=t["text_sec"], size=9.2),
-        "  " + text_el(24, 553, "*Claude Desktop measured as unassisted parity baseline only; Claude Code plugin/T1/T2 adapter remains Experimental / Not Live-Tested.", fill=t["text_muted"], size=8.8),
+        "  " + text_el(24, 553, "*Claude Desktop Code shown as unassisted parity baseline only; Claude Code T1/T2 live-verified on v2.1.330 (Plan OAuth, C0-C4 + R3 2-hop PASS).", fill=t["text_muted"], size=8.8),
         "  " + text_el(24, 568, "Source: bench/results/live_summary_v1.json[\"desktop_parity\"] & [\"p3b\"] | Full-session DSH Desktop hits 352.1k peak and 29.71M billed (+20.9M post-task).", fill=t["text_muted"], size=8.5, mono=True),
         "</svg>",
     ])

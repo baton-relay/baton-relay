@@ -45,8 +45,8 @@ def render_cross_platform(theme_name: str) -> str:
     # Layer 2: Four Host Adapter Tiers
     tiers = [
         ("NATIVE PLUGIN", "emerald", "Antigravity Plugin", "dist/antigravity-plugin.zip", ["5 lifecycle hooks + Connect RPC", "Loopback auth & reconciliation", "agy plugin validate --strict OK"]),
-        ("T2 OUTER LOOP", "sky", "T2 Runner + Watchdog", "dist/universal-skill/baton-relay.zip", ["t2_loop.py + t2_watchdog.py", "Codex CLI & dsh CLI / Desktop", "Pre-emit signal + fresh relay"]),
-        ("T1 HOOKS", "amber", "Lifecycle Advisory Hooks", "adapters/universal/t1_hooks.py", ["Claude Code* (PreToolUse/Stop)", "Gemini CLI (AfterModel/Tool)", "Permission-neutral injection"]),
+        ("T2 OUTER LOOP", "sky", "T2 Runner + Watchdog", "dist/universal-skill/baton-relay.zip", ["t2_loop.py + t2_watchdog.py", "Codex CLI, dsh & Claude Code", "Pre-emit signal + fresh relay"]),
+        ("T1 HOOKS", "amber", "Lifecycle Advisory Hooks", "adapters/universal/t1_hooks.py", ["Claude Code (PreToolUse/Stop)", "Gemini CLI (AfterModel/Tool)", "Permission-neutral injection"]),
         ("T0 FALLBACK", "slate", "Structural CLI Fallback", "baton.py / baton.pyz CLI", ["Cursor · OpenCode · Cline", "exit_gate / 12 rounds / 128 KiB", "shared-128k / shared-64k"]),
     ]
     for idx, (tag, acc, title, pkg, bullets) in enumerate(tiers):
@@ -65,8 +65,8 @@ def render_cross_platform(theme_name: str) -> str:
     lines.append("  " + text_el(922, 326, "Live-Verified hosts strictly separated from offline contracts & structural fallback", fill=t["text_muted"], size=9.8, anchor="end"))
 
     statuses = [
-        ("LIVE-VERIFIED", "emerald", ["Antigravity (agy 1.5.15)", "Codex CLI & Desktop (inclusive)", "DeepSeek dsh CLI & Desktop (excl.)"], "108 CLI trials + 2 Desktop parity"),
-        ("EXPERIMENTAL (OFFLINE ONLY)", "amber", ["Claude Code* (3-part cache)", "claude-200k / claude-1m profiles", "Not live-tested on Claude host"], "Offline contracts only · caution"),
+        ("LIVE-VERIFIED (CORE 3)", "emerald", ["Antigravity (agy 1.5.15)", "Codex CLI & Desktop (inclusive)", "DeepSeek dsh CLI & Desktop (excl.)"], "108 CLI trials + 6-client parity"),
+        ("LIVE-VERIFIED (CLAUDE)*", "emerald", ["Claude Code 2.1.330 (Plan OAuth)", "C0-C4 hooks + R3 2-hop T2 PASS", "40.8k/47.6k T1/T2 + MAX_PATH OK"], "Live T1/T2 verified · Q=120K cap"),
         ("OFFLINE CONTRACTS (PENDING)", "sky", ["Gemini CLI (AfterModel)", "gemini-1m (separate_input)", "Persists promptTokenCount"], "Contracts green · live pending"),
         ("T0 STRUCTURAL FALLBACK", "slate", ["Cursor / OpenCode / Cline", 'confidence: "unknown" telemetry', "No verified T1 host hooks"], "Manual CLI + exit_gate triggers"),
     ]
@@ -81,6 +81,6 @@ def render_cross_platform(theme_name: str) -> str:
             lines.append("  " + text_el(sx + 12, 380 + ii * 14, iline, fill=t["text"] if ii == 0 else t["text_sec"], size=9.6, weight=600 if ii == 0 else 400))
         lines.append("  " + text_el(sx + 12, 427, foot, fill=col, size=9.1, weight=700))
 
-    lines.append("  " + text_el(w / 2, 466, "* Claude Code hook payloads, transcript_path tail schemas, and permission interactions remain unverified on a live host in v0.1.0.", fill=t["text_muted"], size=10.0, anchor="middle"))
+    lines.append("  " + text_el(w / 2, 466, "* Claude Code v2.1.330 live boundaries: C2 Read(limit=60) passthrough (C0 covers injection); Stop ext keys outcome=success; 1M locks Q=120K.", fill=t["text_muted"], size=9.6, anchor="middle"))
     lines.append("</svg>")
     return "\n".join(lines) + "\n"
