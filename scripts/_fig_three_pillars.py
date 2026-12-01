@@ -32,9 +32,9 @@ _EN = {
         {
             "num": "03",
             "accent": "amber",
-            "stat": "5 Live Hosts",
+            "stat": "5 AI Clients",
             "title": "Zero Deps, Zero Repo Noise",
-            "line1": "Pure Python stdlib core across 5 ecosystems",
+            "line1": "Pure Python stdlib core across 4 AI families",
             "line2": "Zero repo writes; 30.9%-65.1% less billed",
         },
     ],

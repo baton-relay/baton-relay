@@ -95,9 +95,9 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 > [!NOTE]
 > **Live Verification Scope (`v0.1.0`):** Live-verified on **Antigravity (`agy 1.5.15`)**, **Codex**, **DeepSeek (`dsh`)** (CLI & Desktop), **Claude Code (`2.1.330` Plan OAuth, `C0-C4` + `R3` PASS)**, and **Gemini CLI (`0.71.1`, `gemini-3.8-flash`, `G1-G4` PASS)**. Gemini CLI live scope covers `G1-G4` (skill discovery, T1 `AfterModel` + dual advisories, 2-hop T2 relay, `2.69s` watchdog kill-tree) and excludes the 108-trial CLI benchmark (`live_summary_v1.json` remains Codex CLI + `dsh`). Claude Code boundaries (`C2` passthrough, `Stop` ext keys, `Q=120K` ceiling, `R3` 2-hop telemetry/cost) are detailed in [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330); `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)).
 
-## Host Support Matrix
+## Supported Models & AI Clients
 
-| Host | Tier & Default Profile | `v0.1.0` Status |
+| Model / AI Client | Tier & Default Profile | `v0.1.0` Status |
 | --- | --- | --- |
 | **Antigravity (`agy 1.5.15`)** | Native 5-hook + Connect RPC (`antigravity-1m`, provisional `75K/100K/120K`) | **Live-Verified** (`agy plugin validate` 0 err/warn; Desktop & AGY CLI parity) |
 | **Codex (CLI & Desktop)** | T0 + T2 (`codex-272k` / `codex-400k` / `codex-1m`, `inclusive`) | **Live-Verified** (CLI P2/P3A/P3B `0` compactions & Desktop parity) |
@@ -116,7 +116,7 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 | --- | --- |
 | [BENCHMARKS.md](BENCHMARKS.md) | 6 benchmark figures, P2/P3A/P3B/Desktop tables, 36-seed worst-case audit, 4-tier latency, replay guide |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Single-core layout, four-domain SQLite CAS mutex, Antigravity RPC & hooks, T0/T1/T2 & `Q/I/C/M` gate |
-| [INSTALL.md](INSTALL.md) | Supply-chain checks, Antigravity & Universal installs, `fig-cross-platform`, full 5-col host matrix |
+| [INSTALL.md](INSTALL.md) | Supply-chain checks, Antigravity & Universal installs, `fig-cross-platform`, full 5-col client matrix |
 | [SECURITY.md](SECURITY.md) | Threat model, `fig-tamper-demo` & `baton.py demo` JSON, 128-bit fencing, loopback RPC & leak sentinel |
 | [RFC.md](RFC.md) | One-page technical RFC proposing four native platform primitives for Antigravity |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | Immutable snapshot/manifest schemas, deterministic trimming order, and exit codes (`0..7`) |

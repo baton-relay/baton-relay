@@ -103,9 +103,9 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 > [!NOTE]
 > **实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`）**、**Codex**、**DeepSeek（`dsh`）**（含 CLI 与 Desktop）、**Claude Code（`2.1.330` Plan OAuth，`C0-C4` 与 `R3` 全绿）** 及 **Gemini CLI（`0.71.1`，`gemini-3.8-flash`，`G1-G4` 全绿）**。Gemini CLI 实机范围仅覆盖 `G1-G4`（Skill 发现、T1 `AfterModel` 与双 advisory、2 跳 T2 接力及 `2.69s` 看门狗清理进程树），不含 108 次 CLI 基准试次（`live_summary_v1.json` 仍为 Codex CLI 与 `dsh`）。Claude Code 边界（`C2` 放行、`Stop` 扩展键、`Q=120K` 上限）、`R3` 2 跳流式遥测/费用详见 [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330)；基准图中的 `*Claude Desktop Code` 仅为无辅助单会话基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）。
 
-## 宿主支持矩阵
+## 主流模型与客户端支持矩阵
 
-| 宿主环境 | 分层与默认剖面 | `v0.1.0` 验证状态 |
+| 模型与客户端 | 分层与默认剖面 | `v0.1.0` 验证状态 |
 | --- | --- | --- |
 | **Antigravity（`agy 1.5.15`）** | 原生 5 钩子 + Connect RPC（`antigravity-1m`，暂定 `75K/100K/120K`） | **已实机验证**（`agy plugin validate` 0 错 0 告警；Desktop 与 AGY CLI 对等） |
 | **Codex（CLI 与 Desktop）** | T0 + T2（`codex-272k` / `codex-400k` / `codex-1m`，`inclusive`） | **已实机验证**（CLI P2/P3A/P3B `0` 压缩，Desktop 对等） |
@@ -124,7 +124,7 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 | --- | --- |
 | [BENCHMARKS.md](BENCHMARKS.md) | 6 张基准图、P2/P3A/P3B/Desktop 数据表、36 种子最坏情形审计、四档延迟与复现指南 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 单核布局、四域 SQLite CAS 互斥锁、Antigravity RPC 与钩子、T0/T1/T2 与 `Q/I/C/M` 闸门 |
-| [INSTALL.md](INSTALL.md) | 供应链核验、Antigravity 与通用 Skill 安装、`fig-cross-platform` 与完整五列宿主矩阵 |
+| [INSTALL.md](INSTALL.md) | 供应链核验、Antigravity 与通用 Skill 安装、`fig-cross-platform` 与完整五列客户端矩阵 |
 | [SECURITY.md](SECURITY.md) | 威胁模型、`fig-tamper-demo` 与 `baton.py demo` JSON、128 位围栏、回环 RPC 与泄露哨兵 |
 | [RFC.md](RFC.md) | 向 Antigravity 提议四项原生平台原语的一页纸技术 RFC |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | 不可变快照与清单模式、确定性裁剪顺序及退出码定义（`0..7`） |

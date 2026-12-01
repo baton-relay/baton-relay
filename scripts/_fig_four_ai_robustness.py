@@ -164,7 +164,7 @@ def render_four_ai_robustness(theme_name: str, live: dict[str, Any], lang: str =
 
     lines.append("  " + text_el(36, 349, tr["grp_t2"] if tr else "BATON RELAY T2 (0 TRUNC)", fill=t["emerald"], size=8.2, weight=700, zh=is_zh))
     lines.append("  " + text_el(248, 349, tr["grp_t2_a"] if tr else "Full in-window output, 0 compactions", fill=t["emerald"], size=8.2, weight=600, zh=is_zh))
-    lines.append("  " + text_el(602, 349, tr["grp_t2_b"] if tr else "Host-agnostic bounded-horizon floor", fill=t["emerald"], size=8.2, weight=600, zh=is_zh))
+    lines.append("  " + text_el(602, 349, tr["grp_t2_b"] if tr else "Model-agnostic bounded-horizon floor", fill=t["emerald"], size=8.2, weight=600, zh=is_zh))
 
     for idx, row in enumerate(rows):
         ry = 136 + idx * 32 if idx < 6 else 358 + (idx - 6) * 32
@@ -199,7 +199,7 @@ def render_four_ai_robustness(theme_name: str, live: dict[str, Any], lang: str =
         f'  <rect x="24" y="478" width="912" height="58" rx="8" fill="{t["emerald_soft"]}" stroke="{t["emerald_border"]}" stroke-width="1.2"/>',
         "  " + text_el(36, 495, tr["callout_t"] if tr else "Orthogonal Dominance: Client Truncation Only Delays Growth; Clean-Window Baton Relay Bounds the Horizon", fill=t["emerald"], size=10.5, weight=700, zh=is_zh),
         "  " + text_el(36, 512, tr["callout_1"] if tr else "Client-side disk spill/capping (~2KB or ~10.3KB) still reaches 124.3k-130.9k peak (>Q=120k) and 1.25x-1.96x Codex T2 billed input (Full: 244k-265k, 4.11x-5.17x).", fill=t["text"], size=9.2, zh=is_zh),
-        "  " + text_el(36, 527, tr["callout_2"] if tr else "Clean-window lookahead relay yields a host-agnostic bounded-horizon floor across all 4 AI ecosystems with 100% full tool output and 0 compactions.", fill=t["text_sec"], size=9.2, zh=is_zh),
+        "  " + text_el(36, 527, tr["callout_2"] if tr else "Clean-window lookahead relay yields a model-agnostic bounded-horizon floor across all 4 AI ecosystems with 100% full tool output and 0 compactions.", fill=t["text_sec"], size=9.2, zh=is_zh),
         "  " + text_el(24, 553, tr["foot_1"] if tr else "*Claude Desktop Code shown as unassisted parity baseline only; Claude Code T1/T2 live-verified on v2.1.330 (Plan OAuth, C0-C4 + R3 2-hop PASS).", fill=t["text_muted"], size=8.8, zh=is_zh),
         "  " + text_el(24, 568, tr["foot_2"] if tr else "Source: bench/results/live_summary_v1.json[\"desktop_parity\"] & [\"p3b\"] | Full-session DSH Desktop hits 352.1k peak and 29.71M billed (+20.9M post-task).", fill=t["text_muted"], size=8.5, mono=not is_zh, zh=is_zh),
         "</svg>",
