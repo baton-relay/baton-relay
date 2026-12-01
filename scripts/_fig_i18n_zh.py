@@ -42,6 +42,50 @@ THREE_PILLARS_ZH = {
     ],
 }
 
+VS_COMPARISON_ZH = {
+    "aria": "为什么选择 Baton Relay: 对比 /clear 与 /compact",
+    "eyebrow": "为什么选择 BATON RELAY · 对比 /clear 与 /compact",
+    "dim_header": "核心能力维度",
+    "clear_badge": "清空失忆",
+    "clear_sub": "手动重置",
+    "compact_badge": "有损衰减",
+    "compact_sub": "线程内摘要",
+    "baton_badge": "实测首选",
+    "baton_sub": "plan + pack + resume",
+    "rows": [
+        {
+            "dim": "窗口洁净度",
+            "clear": ("warn", "空窗起步，进度全失"),
+            "compact": ("fail", "长线程持续膨胀，有损压缩"),
+            "baton": ("win", "<= 4 KB 快照启全新顶层净窗"),
+        },
+        {
+            "dim": "约束留存",
+            "clear": ("fail", "全靠人工重新输入约束"),
+            "compact": ("warn", "早期规则随轮次静默衰减"),
+            "baton": ("win", "锁定裁定 + 下一步 + 原子单认领"),
+        },
+        {
+            "dim": "静默漂移拦截",
+            "clear": ("fail", "无防护，难察文件变更"),
+            "compact": ("fail", "无防护，摘要与代码脱节"),
+            "baton": ("win", "SHA-256 / HEAD 漂移即刻拦截"),
+        },
+        {
+            "dim": "有界重读",
+            "clear": ("fail", "每次清空被迫全文重读"),
+            "compact": ("warn", "摘要丢行号后反复重读"),
+            "baton": ("win", "哈希校验 --focus 切片 (<= 60 行)"),
+        },
+        {
+            "dim": "仓库洁净度",
+            "clear": ("ok_muted", "工作树洁净"),
+            "compact": ("ok_muted", "工作树洁净"),
+            "baton": ("win", "零仓库写入 (状态全落仓外)"),
+        },
+    ],
+}
+
 TOKEN_SAVINGS_ZH = {
     "aria": "Baton Relay 实测省 Token 一览",
     "eyebrow": "实测省 TOKEN 一览 · 108 次真实 CLI 试次 & 四大 AI 生态",

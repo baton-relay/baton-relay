@@ -28,15 +28,13 @@ Baton Relay proactively packs a <= 4 KB deterministic checkpoint before context 
   </picture>
 </div>
 
-## Why Baton Relay vs. `/clear` & `/compact`
-
-| Dimension | `/clear` (Manual Reset) | `/compact` (In-Thread Summary) | Baton Relay (`plan` + `pack` + `resume`) |
-| --- | --- | --- | --- |
-| **Window Freshness** | Fresh empty window | Growing thread with lossy summary | Fresh top-level window from `<= 4 KB` snapshot |
-| **Constraint Retention** | Manual re-prompting only | Early rules decay across turns | Deterministic `Decisions` + `Next actions` + single-claim lock |
-| **Silent Drift Guard** | None | None | Auto-blocks claim on SHA-256, `HEAD`, or worktree drift |
-| **Bounded Re-Read** | Full file re-read | Re-reads after summary loses lines | Streaming `--focus` slice (`<= 60` lines), SHA-256 verified |
-| **Repo Hygiene** | Clean | Clean | Zero repo writes (all state stored out-of-tree) |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-vs-comparison-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-vs-comparison-light.svg">
+    <img alt="Why Baton Relay vs. /clear and /compact" src="docs/assets/fig-vs-comparison-light.svg" width="920">
+  </picture>
+</div>
 
 <div align="center">
   <picture>

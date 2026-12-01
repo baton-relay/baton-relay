@@ -30,15 +30,13 @@ Baton Relay 在上下文退化前主动打包 <= 4 KB 确定性检查点，无�
   </picture>
 </div>
 
-## 为什么选择 Baton Relay（对比 `/clear` 与 `/compact`）
-
-| 对比维度 | `/clear`（手动清空） | `/compact`（线程内摘要） | Baton Relay（`plan` + `pack` + `resume`） |
-| --- | --- | --- | --- |
-| **窗口洁净度** | 全新空窗口 | 持续增长的长线程叠加有损摘要 | 基于 `<= 4 KB` 有界快照在全新顶层窗口启动 |
-| **约束留存** | 仅靠人工重新提示 | 早期规则随轮次衰减漂移 | 确定性 `Decisions` + `Next actions` + 原子单次认领 |
-| **静默漂移拦截** | 无 | 无 | 发现 SHA-256、`HEAD` 或工作树漂移即刻拦截 |
-| **有界重读** | 全文重读 | 摘要丢失行级细节后被迫重读 | 按 SHA-256 校验流式读取 `--focus` 切片（`<= 60` 行） |
-| **仓库洁净度** | 洁净 | 洁净 | 零仓库写入（全部状态落盘仓外目录） |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-vs-comparison-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-vs-comparison-zh-light.svg">
+    <img alt="为什么选择 Baton Relay：对比 /clear 与 /compact" src="docs/assets/fig-vs-comparison-zh-light.svg" width="920">
+  </picture>
+</div>
 
 <div align="center">
   <picture>
