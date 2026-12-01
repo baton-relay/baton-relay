@@ -71,6 +71,7 @@ class LeakSentinelWhitelistTests(unittest.TestCase):
                     "README.md": f"{SWITCHER_MD}\n\n# Baton Relay\n\nPure English body.\n",
                     "README.zh-CN.md": f"[English](README.md) | **{ZH_LABEL}**\n\n# Baton Relay\n\n{ZH_SAMPLE}\n",
                     "scripts/_fig_i18n_zh.py": f'LABEL = "{ZH_SAMPLE}"\n',
+                    "docs/assets/fig-mechanism-flow-zh-light.svg": f"<svg><text>{ZH_SAMPLE}</text></svg>\n",
                     "docs/assets/fig-benchmark-highlights-zh-light.svg": f"<svg><text>{ZH_SAMPLE}</text></svg>\n",
                     "docs/assets/fig-optimization-bounds-zh-light.svg": f"<svg><text>{ZH_SAMPLE}</text></svg>\n",
                     "docs/guide.md": "# Guide\n\nPure English documentation.\n",

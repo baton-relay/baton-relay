@@ -44,6 +44,25 @@ Baton Relay proactively packs a <= 4 KB deterministic checkpoint before context 
   </picture>
 </div>
 
+## Quick Start
+
+```bash
+agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
+unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
+python3 -B skills/baton-relay/scripts/baton.py --json pack --input-json handoff.json
+python3 -B skills/baton-relay/scripts/baton.py --json resume --claimer-id session_2
+```
+
+## How It Works
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-mechanism-flow-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-mechanism-flow-light.svg">
+    <img alt="Baton Relay 4-Step Closed-Loop Runtime Mechanism" src="docs/assets/fig-mechanism-flow-light.svg" width="920">
+  </picture>
+</div>
+
 ## Headline Benchmark Highlights
 
 <div align="center">
@@ -75,26 +94,6 @@ Baton Relay proactively packs a <= 4 KB deterministic checkpoint before context 
 > [!NOTE]
 > **Full Data & Audit Trail:** See **[BENCHMARKS.md](BENCHMARKS.md)** for all 6 benchmark figures, full P2 / P3A / P3B / 6-client tables, 36-seed worst-case & inversion audit, 4-tier latency methodology, synthetic ablations, and privacy-gated bins.
 
-## Quick Start & Two Suites
-
-From one zero-dependency core (`src/baton_core/`), Baton Relay builds an **Antigravity Native Plugin** (`dist/antigravity-plugin.zip`, 5 lifecycle hooks + Connect RPC) and a **Universal Skill** (`dist/universal-skill/baton-relay.zip`, T0 CLI / T1 hooks / T2 watchdog loop):
-
-```bash
-# Antigravity Native Plugin (live-verified on agy 1.5.15)
-agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
-# Universal Skill (offline zipapp or SHA-pinned npx skills template; zero .pyz in Git)
-unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
-npx skills@<VER> add https://github.com/baton-relay/baton-relay/tree/<SHA>/skills/baton-relay --skill baton-relay --global
-# Core 4-command workflow (plan -> pack -> resume -> adaptive gate)
-python3 -B skills/baton-relay/scripts/baton.py --worktree . --json plan init --input-json '{"goal":"Migrate cache","batons":[{"id":"B1","title":"Keys","exit_gate":"Tests pass"}]}'
-python3 -B skills/baton-relay/scripts/baton.py --worktree . --json pack --input-json '{"goal":"Migrate cache","checkpoint":"Updated encoder","decisions":["Keep v2 prefix"],"artifacts":["src/cache_keys.py"],"open_issues":["Fallback test"],"next_actions":["Run contract suite"],"focus":"src/cache_keys.py#L1-L40"}'
-python3 -B skills/baton-relay/scripts/baton.py --worktree . --json resume --id <handoff_id> --claimer-id session_2
-python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k --log-file usage.jsonl --cache-semantics inclusive --usage-scope single_turn
-```
-
-> [!NOTE]
-> **Live Verification Scope (`v0.1.0`):** Live-verified on **Antigravity (`agy 1.5.15`)**, **Codex**, **DeepSeek (`dsh`)** (CLI & Desktop), **Claude Code (`2.1.330` Plan OAuth, `C0-C4` + `R3` PASS)**, and **Gemini CLI (`0.71.1`, `gemini-3.8-flash`, `G1-G4` PASS)**. Gemini CLI live scope covers `G1-G4` (skill discovery, T1 `AfterModel` + dual advisories, 2-hop T2 relay, `2.69s` watchdog kill-tree) and excludes the 108-trial CLI benchmark (`live_summary_v1.json` remains Codex CLI + `dsh`). Claude Code boundaries (`C2` passthrough, `Stop` ext keys, `Q=120K` ceiling, `R3` 2-hop telemetry/cost) are detailed in [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330); `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)).
-
 ## Supported Models & AI Clients
 
 | Model / AI Client | Tier & Default Profile | `v0.1.0` Status |
@@ -106,7 +105,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 | **Gemini CLI (`0.71.1`)** | T0 + T1 + T2 (`gemini-1m` `separate_input` window; `AfterModel` `included_in_input` capture) | **Live-Verified (`G1-G4` PASS)** (Skill discovery, `AfterModel` `10,605 -> 22,823` + dual advisory, 2-hop T2 & `2.69s` watchdog; excludes 108-trial CLI benchmark) |
 | **Cursor / OpenCode / Cline** | T0 CLI + Structural Fallback (`shared-128k` `51K/69K/83K`, `shared-64k` `21K/29K/35K`) | **T0 Structural Fallback** (`exit_gate`, `12` rounds, or `128 KiB` tool output) |
 
-See [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy) for the full 5-column telemetry matrix, `fig-cross-platform` architecture diagram, dual-install deduplication, and `t2_loop.py` flags; see [ARCHITECTURE.md](ARCHITECTURE.md) for `Q/I/C/M` formulas and SQLite WAL four-domain leasing.
+Scope & references: Gemini CLI live verification covers `G1-G4` (excluding the 108-trial CLI benchmark) and `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)); full 5-column matrix, Claude Code boundaries, and `t2_loop.py` flags live in [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy), and `Q/I/C/M` formulas with SQLite WAL leasing in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Security & Online Appendix Map
 

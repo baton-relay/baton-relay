@@ -22,6 +22,7 @@ from _fig_cross_platform import render_cross_platform  # noqa: E402
 from _fig_diagrams import render_banner, render_tamper_demo  # noqa: E402
 from _fig_four_ai_robustness import render_four_ai_robustness  # noqa: E402
 from _fig_live_benchmarks import render_live_benchmarks  # noqa: E402
+from _fig_mechanism_flow import render_mechanism_flow  # noqa: E402
 from _fig_optimization_bounds import render_optimization_bounds  # noqa: E402
 from _fig_theme import load_summary  # noqa: E402
 from _fig_three_pillars import render_three_pillars  # noqa: E402
@@ -47,6 +48,8 @@ def build_all_figures(summary_path: Path, live_summary_path: Path | None = None)
         figures[f"fig-vs-comparison-zh-{theme}.svg"] = render_vs_comparison(theme, lang="zh").encode("utf-8")
         figures[f"fig-token-savings-{theme}.svg"] = render_token_savings(theme, summary, live_summary).encode("utf-8")
         figures[f"fig-token-savings-zh-{theme}.svg"] = render_token_savings(theme, summary, live_summary, lang="zh").encode("utf-8")
+        figures[f"fig-mechanism-flow-{theme}.svg"] = render_mechanism_flow(theme).encode("utf-8")
+        figures[f"fig-mechanism-flow-zh-{theme}.svg"] = render_mechanism_flow(theme, lang="zh").encode("utf-8")
         figures[f"fig-tamper-demo-{theme}.svg"] = render_tamper_demo(theme).encode("utf-8")
         figures[f"fig-four-ai-robustness-{theme}.svg"] = render_four_ai_robustness(theme, live_summary).encode("utf-8")
         figures[f"fig-four-ai-robustness-zh-{theme}.svg"] = render_four_ai_robustness(theme, live_summary, lang="zh").encode("utf-8")

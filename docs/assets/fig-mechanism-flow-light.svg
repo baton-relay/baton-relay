@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="244" viewBox="0 0 920 244" role="img" aria-label="Baton Relay 4-Step Closed-Loop Runtime Mechanism">
+  <rect x="0" y="0" width="920" height="244" rx="10" fill="#FFFFFF"/>
+  <line x1="3" y1="16" x2="198" y2="16" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="460" y="20" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" text-anchor="middle" letter-spacing="0.8">CLOSED-LOOP RUNTIME MECHANISM · PLAN -&gt; GATE -&gt; PACK -&gt; FRESH RESUME</text>
+  <line x1="722" y1="16" x2="917" y2="16" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="3" y="32" width="212" height="144" rx="11" fill="#F6F8FA"/>
+  <path d="M 4.78 37 A 11 11 0 0 1 14 32 H 204 A 11 11 0 0 1 213.22 37 Z" fill="#0EA5E9"/>
+  <rect x="3" y="32" width="212" height="144" rx="11" fill="none" stroke="#7DD3FC" stroke-width="1.3"/>
+  <rect x="15" y="45" width="28" height="20" rx="10" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="29" y="58.5" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" text-anchor="middle">01</text>
+  <rect x="79" y="45" width="124" height="20" rx="6" fill="#F1F5F9" stroke="#D0D7DE" stroke-width="1"/>
+  <text x="141" y="58.01" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="600" text-anchor="middle">baton plan init</text>
+  <text x="15" y="88" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Plan &amp; Work</text>
+  <line x1="15" y1="99" x2="203" y2="99" stroke="#E2E8F0" stroke-width="1"/>
+  <circle cx="18" cy="114.5" r="2.1" fill="#0EA5E9"/>
+  <text x="25" y="118" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Split task into staged batons</text>
+  <circle cx="18" cy="132.5" r="2.1" fill="#0EA5E9"/>
+  <text x="25" y="136" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Define explicit exit_gate checks</text>
+  <circle cx="18" cy="150.5" r="2.1" fill="#0EA5E9"/>
+  <text x="25" y="154" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Execute normally in active window</text>
+  <line x1="218" y1="104" x2="229" y2="104" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+  <polygon points="234,104 228,99.8 228,108.2" fill="#64748B"/>
+  <rect x="237" y="32" width="212" height="144" rx="11" fill="#F6F8FA"/>
+  <path d="M 238.78 37 A 11 11 0 0 1 248 32 H 438 A 11 11 0 0 1 447.22 37 Z" fill="#F59E0B"/>
+  <rect x="237" y="32" width="212" height="144" rx="11" fill="none" stroke="#FCD34D" stroke-width="1.3"/>
+  <rect x="249" y="45" width="28" height="20" rx="10" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="263" y="58.5" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" text-anchor="middle">02</text>
+  <rect x="313" y="45" width="124" height="20" rx="6" fill="#F1F5F9" stroke="#D0D7DE" stroke-width="1"/>
+  <text x="375" y="58.01" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="600" text-anchor="middle">baton gate / T1</text>
+  <text x="249" y="88" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Lookahead Gate</text>
+  <line x1="249" y1="99" x2="437" y2="99" stroke="#E2E8F0" stroke-width="1"/>
+  <circle cx="252" cy="114.5" r="2.1" fill="#F59E0B"/>
+  <text x="259" y="118" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Track context &amp; turn growth rate</text>
+  <circle cx="252" cy="132.5" r="2.1" fill="#F59E0B"/>
+  <text x="259" y="136" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">75K-100K lookahead advisory</text>
+  <circle cx="252" cy="150.5" r="2.1" fill="#F59E0B"/>
+  <text x="259" y="154" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">120K hard ceiling before decay</text>
+  <line x1="452" y1="104" x2="463" y2="104" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+  <polygon points="468,104 462,99.8 462,108.2" fill="#64748B"/>
+  <rect x="471" y="32" width="212" height="144" rx="11" fill="#F6F8FA"/>
+  <path d="M 472.78 37 A 11 11 0 0 1 482 32 H 672 A 11 11 0 0 1 681.22 37 Z" fill="#0EA5E9"/>
+  <rect x="471" y="32" width="212" height="144" rx="11" fill="none" stroke="#7DD3FC" stroke-width="1.3"/>
+  <rect x="483" y="45" width="28" height="20" rx="10" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="497" y="58.5" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" text-anchor="middle">03</text>
+  <rect x="547" y="45" width="124" height="20" rx="6" fill="#F1F5F9" stroke="#D0D7DE" stroke-width="1"/>
+  <text x="609" y="58.01" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="600" text-anchor="middle">baton pack</text>
+  <text x="483" y="88" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Deterministic Pack</text>
+  <line x1="483" y1="99" x2="671" y2="99" stroke="#E2E8F0" stroke-width="1"/>
+  <circle cx="486" cy="114.5" r="2.1" fill="#0EA5E9"/>
+  <text x="493" y="118" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Pack &lt;= 4 KB immutable snapshot</text>
+  <circle cx="486" cy="132.5" r="2.1" fill="#0EA5E9"/>
+  <text x="493" y="136" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Record artifact SHA-256 &amp; HEAD</text>
+  <circle cx="486" cy="150.5" r="2.1" fill="#0EA5E9"/>
+  <text x="493" y="154" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Write outside repo: BATON_STATE_DIR</text>
+  <line x1="686" y1="104" x2="697" y2="104" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+  <polygon points="702,104 696,99.8 696,108.2" fill="#64748B"/>
+  <rect x="705" y="32" width="212" height="144" rx="11" fill="#F6F8FA"/>
+  <path d="M 706.78 37 A 11 11 0 0 1 716 32 H 906 A 11 11 0 0 1 915.22 37 Z" fill="#10B981"/>
+  <rect x="705" y="32" width="212" height="144" rx="11" fill="none" stroke="#6EE7B7" stroke-width="1.3"/>
+  <rect x="717" y="45" width="28" height="20" rx="10" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="731" y="58.5" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" text-anchor="middle">04</text>
+  <rect x="781" y="45" width="124" height="20" rx="6" fill="#F1F5F9" stroke="#D0D7DE" stroke-width="1"/>
+  <text x="843" y="58.01" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="600" text-anchor="middle">baton resume / T2</text>
+  <text x="717" y="88" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Fresh-Window Resume</text>
+  <line x1="717" y1="99" x2="905" y2="99" stroke="#E2E8F0" stroke-width="1"/>
+  <circle cx="720" cy="114.5" r="2.1" fill="#10B981"/>
+  <text x="727" y="118" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">Launch brand-new top-level window</text>
+  <circle cx="720" cy="132.5" r="2.1" fill="#10B981"/>
+  <text x="727" y="136" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">SQLite CAS single-claim lease</text>
+  <circle cx="720" cy="150.5" r="2.1" fill="#10B981"/>
+  <text x="727" y="154" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="500" text-anchor="start">128-bit fence + drift verification</text>
+  <path d="M 811 176 V 195 H 684" fill="none" stroke="#059669" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M 236 195 H 109 V 182" fill="none" stroke="#059669" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="109,177 104.5,184 113.5,184" fill="#059669"/>
+  <rect x="236" y="185" width="448" height="20" rx="10" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="460" y="198.325" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">Next Baton in Fresh 0% Window · 0 Compactions · 0 Repo Pollution</text>
+  <rect x="3" y="213" width="914" height="24" rx="6" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="460" y="228.5" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.6" font-weight="600" text-anchor="middle">Antigravity Native 5-Hook + RPC  |  Universal T1 Hooks  |  Universal T2 Watchdog Loop</text>
+</svg>

@@ -44,5 +44,5 @@
   <text x="711" y="155" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">614 B vs 75,411 B (--focus)</text>
   <text x="711" y="171" fill="#A5B4C6" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">0 compactions on 36/36 live pairs</text>
   <rect x="2" y="189" width="916" height="22" rx="6" fill="#1C2128" stroke="#262C36" stroke-width="1"/>
-  <text x="460" y="203.5" fill="#8B949E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" font-weight="500" text-anchor="middle">Evaluated on datasets built from real operational runs (36 live pairs, 6 clients, 252 replay trials); worst-case bounds on p.2, details in BENCHMARKS.md.</text>
+  <text x="460" y="203.5" fill="#8B949E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" font-weight="500" text-anchor="middle">Evaluated on datasets built from real operational runs (36 live pairs, 6 clients, 252 replay trials); worst-case bounds on p.3, details in BENCHMARKS.md.</text>
 </svg>

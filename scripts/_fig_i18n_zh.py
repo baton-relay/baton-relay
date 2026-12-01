@@ -123,7 +123,60 @@ TOKEN_SAVINGS_ZH = {
             "line2_fmt": "{zc_w}/{zc_n} 真实配对 0 次压缩",
         },
     ],
-    "foot": "基于实际运行数据构建的数据集进行真实测试 (36 组真实配对 + 6 客户端 + 252 离线复现)；最差边界与局部反转见第 2 页，详见附录 BENCHMARKS.md",
+    "foot": "基于实际运行数据构建的数据集进行真实测试 (36 组真实配对 + 6 客户端 + 252 离线复现)；最差边界与局部反转见第 3 页，详见附录 BENCHMARKS.md",
+}
+
+MECHANISM_FLOW_ZH = {
+    "aria": "Baton Relay 四步闭环运行机制流程图",
+    "eyebrow": "四步闭环运行机制 · 分棒规划 -> 预瞄监测 -> 确定性打包 -> 洁净窗口接棒",
+    "steps": [
+        {
+            "num": "01",
+            "accent": "sky",
+            "cmd": "baton plan init",
+            "title": "分棒执行",
+            "lines": [
+                "拆分阶段棒次与明确 exit_gate",
+                "按清晰里程碑推进当前任务",
+                "零侵入正常使用当前会话窗",
+            ],
+        },
+        {
+            "num": "02",
+            "accent": "amber",
+            "cmd": "baton gate / T1",
+            "title": "双层预瞄监测",
+            "lines": [
+                "实时追踪上下文与增速趋势",
+                "75K-100K 双层预瞄主动预警",
+                "120K 硬熔断防退化与压缩",
+            ],
+        },
+        {
+            "num": "03",
+            "accent": "sky",
+            "cmd": "baton pack",
+            "title": "确定性打包",
+            "lines": [
+                "生成 <= 4 KB 不可变状态快照",
+                "记录文件 SHA-256 与 Git 基线",
+                "状态写入仓外 BATON_STATE_DIR",
+            ],
+        },
+        {
+            "num": "04",
+            "accent": "emerald",
+            "cmd": "baton resume / T2",
+            "title": "洁净窗口接棒",
+            "lines": [
+                "开启全新顶层会话洁净续跑",
+                "SQLite CAS 独占租约防并发",
+                "128 位随机围栏防注入与漂移校验",
+            ],
+        },
+    ],
+    "loop_label": "进入下一棒（洁净新窗 · 0 次压缩 · 零仓库污染）",
+    "tiers": "Antigravity 原生 5 钩子 + RPC  |  通用 T1 钩子  |  通用 T2 看门狗循环",
 }
 
 CLEAN_WINDOW_ZH = {

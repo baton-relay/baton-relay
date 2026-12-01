@@ -46,6 +46,25 @@ Baton Relay 在上下文退化前主动打包 <= 4 KB 确定性检查点，无�
   </picture>
 </div>
 
+## 快速开始
+
+```bash
+agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
+unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
+python3 -B skills/baton-relay/scripts/baton.py --json pack --input-json handoff.json
+python3 -B skills/baton-relay/scripts/baton.py --json resume --claimer-id session_2
+```
+
+## 运行机制
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-mechanism-flow-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-mechanism-flow-zh-light.svg">
+    <img alt="Baton Relay 四步闭环运行机制流程图" src="docs/assets/fig-mechanism-flow-zh-light.svg" width="920">
+  </picture>
+</div>
+
 ## 核心实测基准亮点
 
 <div align="center">
@@ -83,26 +102,6 @@ Baton Relay 在上下文退化前主动打包 <= 4 KB 确定性检查点，无�
 > [!NOTE]
 > **英文在线附录（完整数据与审计轨迹）**：全部 6 张基准图、完整 P2 / P3A / P3B / 六客户端表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
 
-## 快速开始与双套件交付
-
-基于单一零依赖核心（`src/baton_core/`），Baton Relay 构建两套产物：面向 Antigravity 的**原生插件**（`dist/antigravity-plugin.zip`，含 5 钩子与 Connect RPC）及跨平台**通用 Skill**（`dist/universal-skill/baton-relay.zip`，覆盖 T0 CLI / T1 钩子 / T2 看门狗）。
-
-```bash
-# Antigravity 原生插件（已在 agy 1.5.15 实机验证）
-agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
-# 通用 Skill（离线 zipapp 或锁定 SHA 的 npx skills 模板，Git 内零 .pyz）
-unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
-npx skills@<VER> add https://github.com/baton-relay/baton-relay/tree/<SHA>/skills/baton-relay --skill baton-relay --global
-# 核心四命令工作流（plan -> pack -> resume -> 自适应 gate）
-python3 -B skills/baton-relay/scripts/baton.py --worktree . --json plan init --input-json '{"goal":"Migrate cache","batons":[{"id":"B1","title":"Keys","exit_gate":"Tests pass"}]}'
-python3 -B skills/baton-relay/scripts/baton.py --worktree . --json pack --input-json '{"goal":"Migrate cache","checkpoint":"Updated encoder","decisions":["Keep v2 prefix"],"artifacts":["src/cache_keys.py"],"open_issues":["Fallback test"],"next_actions":["Run contract suite"],"focus":"src/cache_keys.py#L1-L40"}'
-python3 -B skills/baton-relay/scripts/baton.py --worktree . --json resume --id <handoff_id> --claimer-id session_2
-python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k --log-file usage.jsonl --cache-semantics inclusive --usage-scope single_turn
-```
-
-> [!NOTE]
-> **实机验证范围（`v0.1.0`）**：端到端实机验证覆盖 **Antigravity（`agy 1.5.15`）**、**Codex**、**DeepSeek（`dsh`）**（含 CLI 与 Desktop）、**Claude Code（`2.1.330` Plan OAuth，`C0-C4` 与 `R3` 全绿）** 及 **Gemini CLI（`0.71.1`，`gemini-3.8-flash`，`G1-G4` 全绿）**。Gemini CLI 实机范围仅覆盖 `G1-G4`（Skill 发现、T1 `AfterModel` 与双 advisory、2 跳 T2 接力及 `2.69s` 看门狗清理进程树），不含 108 次 CLI 基准试次（`live_summary_v1.json` 仍为 Codex CLI 与 `dsh`）。Claude Code 边界（`C2` 放行、`Stop` 扩展键、`Q=120K` 上限）、`R3` 2 跳流式遥测/费用详见 [INSTALL.md](INSTALL.md#claude-code-marketplace-template-live-verified-on-plan-oauth-21330)；基准图中的 `*Claude Desktop Code` 仅为无辅助单会话基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）。
-
 ## 主流模型与客户端支持矩阵
 
 | 模型与客户端 | 分层与默认剖面 | `v0.1.0` 验证状态 |
@@ -114,7 +113,7 @@ python3 -B skills/baton-relay/scripts/baton.py --json gate --profile codex-272k 
 | **Gemini CLI（`0.71.1`）** | T0 + T1 + T2（`gemini-1m` `separate_input` 窗口；`AfterModel` `included_in_input` 采集） | **已实机验证（`G1-G4` 全绿）**（Skill 发现、`AfterModel` `10,605 -> 22,823` 与双 advisory、2 跳 T2 与 `2.69s` 看门狗；不含 108 次 CLI 基准） |
 | **Cursor / OpenCode / Cline** | T0 CLI + 结构兜底（`shared-128k` `51K/69K/83K`，`shared-64k` `21K/29K/35K`） | **T0 结构兜底**（`exit_gate`、`12` 轮或 `128 KiB` 工具输出） |
 
-完整五列遥测矩阵、`fig-cross-platform` 架构图、双装去重与 `t2_loop.py` 参数见 [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy)；`Q/I/C/M` 公式与 SQLite WAL 四域租约设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+范围与说明：Gemini CLI 实机范围覆盖 `G1-G4`（不含 108 次 CLI 基准），基准图中的 `*Claude Desktop Code` 为无辅助单会话对等基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）；完整五列遥测矩阵、Claude Code 边界与 `t2_loop.py` 参数见 [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy)，`Q/I/C/M` 公式与 SQLite WAL 四域租约见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 安全机制与英文在线附录导航
 
