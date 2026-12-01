@@ -4,13 +4,13 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-zh-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-zh-light.svg">
-    <img alt="Baton Relay：自适应净窗接力" src="docs/assets/banner-zh-light.svg" width="680">
+    <img alt="Baton Relay：主动预瞄净窗接力" src="docs/assets/banner-zh-light.svg" width="680">
   </picture>
 </div>
 
-面向长程软件工程智能体的确定性会话接力、全量 SHA-256 工件校验与有界上下文视界方案。
+**让长程编码智能体告别线程内压缩失忆，每次都在洁净窗口满血接力。**
 
-Baton Relay 将双层预瞄相结合：一方面通过 `baton_plan` 的 `exit_gate` 主动执行战略级阶段切棒（约 `~70k`，低于监测带宽），另一方面在 `75k-100k` 区间结合自适应 `Q/I/C/M` 战术斜率预瞄（`H <= 3`），以不可变的 `<= 4096 B` 检查点取代有损的线程内压缩，并将任务接力至全新的顶层上下文窗口。全部 SQLite 租约、计划与快照均存放在目标仓库之外的 `BATON_STATE_DIR` 或 `PLUGIN_DATA` 中（Git 仓库内零 `.pyz` 二进制）。
+Baton Relay 在上下文退化前主动打包 <= 4 KB 确定性检查点，无缝移交至全新顶层会话；零仓库污染，完整架构与双层预瞄公式见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 <div align="center">
   <picture>
@@ -20,28 +20,25 @@ Baton Relay 将双层预瞄相结合：一方面通过 `baton_plan` 的 `exit_ga
   </picture>
 </div>
 
-*图 1：双层预瞄净窗接力与线程内自动压缩对比（Baton 1 经战略 `plan exit_gate` 切棒，Baton 2 在 `75k-100k` 区间由战术斜率预瞄触发切棒，Baton 3 在洁净窗口自然收尾，全程零线程内压缩）。*
+*图 1：主动净窗接力与线程内自动压缩对比（按阶段与预瞄两次切棒，全程零压缩、峰值受控）。*
 
-## 60 秒离线防篡改演示
-
-**前置依赖**：`Python 3.10+`（仅依赖标准库，零第三方运行时依赖）与 `PATH` 中的 `Git 2.30+`。
-
-```bash
-python3 -B skills/baton-relay/scripts/baton.py demo   # 源码目录直接运行
-python3 -B baton.pyz demo                             # 发行版 zipapp 运行（Windows 可用 py -3）
-```
-
-演示会在隔离的临时 Git 工作树中运行（无需 API 密钥，零改动目标仓库）：先打包一份 `<= 4096 B` 的六段式快照并记录工件全量 SHA-256 与 `src/cache_keys.py#L1-L10` 焦点切片；随后在**不移动 `HEAD`** 的前提下篡改文件内容，验证系统以 `ARTIFACT_DRIFT`（`exit 4`）拒绝认领并维持未认领状态（`ready`）；恢复字节后验证每次渲染独立生成 128 位随机围栏、原子单次认领（`ready -> in_progress`）以及重复认领拦截（`ALREADY_CLAIMED`，`exit 7`）。步骤图与代表性 `baton.py demo` JSON 输出见英文安全文档 [SECURITY.md](SECURITY.md#3-integrity-verification--anti-tamper-controls)。
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-three-pillars-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-three-pillars-zh-light.svg">
+    <img alt="Baton Relay 三大核心优势" src="docs/assets/fig-three-pillars-zh-light.svg" width="920">
+  </picture>
+</div>
 
 ## 为什么选择 Baton Relay（对比 `/clear` 与 `/compact`）
 
 | 对比维度 | `/clear`（手动清空） | `/compact`（线程内摘要） | Baton Relay（`plan` + `pack` + `resume`） |
 | --- | --- | --- | --- |
-| **窗口洁净度** | 全新空窗口 | 持续增长的长线程叠加有损摘要 | 基于 `<= 4096 B` 有界快照在全新顶层窗口启动 |
-| **约束留存** | 仅靠人工重新提示 | 早期规则随轮次衰减漂移 | 确定性 `Decisions` + `Next actions` + SQLite CAS 租约 |
-| **静默漂移检测** | 无 | 无 | 发现 SHA-256、`HEAD` 或工作树漂移即拦截认领（`exit 4`） |
+| **窗口洁净度** | 全新空窗口 | 持续增长的长线程叠加有损摘要 | 基于 `<= 4 KB` 有界快照在全新顶层窗口启动 |
+| **约束留存** | 仅靠人工重新提示 | 早期规则随轮次衰减漂移 | 确定性 `Decisions` + `Next actions` + 原子单次认领 |
+| **静默漂移拦截** | 无 | 无 | 发现 SHA-256、`HEAD` 或工作树漂移即刻拦截 |
 | **有界重读** | 全文重读 | 摘要丢失行级细节后被迫重读 | 按 SHA-256 校验流式读取 `--focus` 切片（`<= 60` 行） |
-| **仓库洁净度** | 洁净 | 洁净 | 零仓库文件写入（全部状态落盘 `BATON_STATE_DIR` / `PLUGIN_DATA`） |
+| **仓库洁净度** | 洁净 | 洁净 | 零仓库写入（全部状态落盘仓外目录） |
 
 ## 核心实测基准亮点
 

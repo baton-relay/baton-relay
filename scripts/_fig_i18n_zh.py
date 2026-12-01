@@ -8,7 +8,38 @@ from __future__ import annotations
 
 BANNER_ZH = {
     "aria": "Baton Relay 自适应预瞄净窗接力横幅",
-    "subtitle": "自适应 Q/I/C/M 净窗接力 · <= 4096 B 快照 · 全量 SHA-256 校验 · 跨平台 · 零依赖",
+    "subtitle": "主动预瞄净窗接力 · <= 4 KB 有界快照 · 全量 SHA-256 校验 · 跨平台 · 零依赖",
+}
+
+THREE_PILLARS_ZH = {
+    "aria": "Baton Relay 三大核心优势",
+    "eyebrow": "三大核心优势",
+    "cards": [
+        {
+            "num": "01",
+            "accent": "sky",
+            "stat": "0 次压缩",
+            "title": "主动预瞄，净窗接力",
+            "line1": "任务退化前主动切棒，全新顶层窗口续跑",
+            "line2": "实测峰值上下文直降 52.6%-75.6%",
+        },
+        {
+            "num": "02",
+            "accent": "emerald",
+            "stat": "<= 4 KB",
+            "title": "全量校验，防篡改接力",
+            "line1": "不可变有界快照 + 全量 SHA-256 校验",
+            "line2": "静默改文件即刻拦截，128 位随机围栏防注入",
+        },
+        {
+            "num": "03",
+            "accent": "amber",
+            "stat": "5 大宿主",
+            "title": "零依赖，零仓库污染",
+            "line1": "纯 Python 标准库单核，实机覆盖五大生态",
+            "line2": "状态全落仓外目录，实测计费直降 30.9%-65.1%",
+        },
+    ],
 }
 
 CLEAN_WINDOW_ZH = {

@@ -32,6 +32,8 @@ _CJK_ALLOWED_FILES = frozenset({
     "docs/assets/banner-zh-dark.svg",
     "docs/assets/fig-clean-window-zh-light.svg",
     "docs/assets/fig-clean-window-zh-dark.svg",
+    "docs/assets/fig-three-pillars-zh-light.svg",
+    "docs/assets/fig-three-pillars-zh-dark.svg",
     "docs/assets/fig-four-ai-robustness-zh-light.svg",
     "docs/assets/fig-four-ai-robustness-zh-dark.svg",
     "docs/assets/fig-benchmark-highlights-zh-light.svg",

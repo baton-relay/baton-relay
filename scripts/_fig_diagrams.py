@@ -18,7 +18,7 @@ def render_banner(theme_name: str, lang: str = "en") -> str:
     sub = (
         BANNER_ZH["subtitle"]
         if is_zh
-        else "Adaptive Q/I/C/M Clean-Window Handoff \u00b7 <= 4096 B \u00b7 Full SHA-256 \u00b7 Cross-Platform \u00b7 Zero Dependencies"
+        else "Proactive Clean-Window Handoff \u00b7 <= 4 KB Snapshot \u00b7 Full SHA-256 \u00b7 Cross-Platform \u00b7 Zero Dependencies"
     )
     lines: list[str] = [
         svg_open(w, h, aria),

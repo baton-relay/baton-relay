@@ -4,13 +4,13 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-    <img alt="Baton Relay - Adaptive Clean-Window Handoff" src="docs/assets/banner-light.svg" width="680">
+    <img alt="Baton Relay - Proactive Clean-Window Handoff" src="docs/assets/banner-light.svg" width="680">
   </picture>
 </div>
 
-Deterministic session handoff, full SHA-256 artifact verification, and bounded context-horizon relay for long-running software engineering agents.
+**Keep long-running coding agents out of lossy compaction by handing off into a fresh window every time.**
 
-Baton Relay pairs two-tier lookahead -- proactive strategic stage cuts via `baton_plan` `exit_gate` (`~70k` below monitor bands) plus adaptive `Q/I/C/M` tactical slope lookahead (`H <= 3` in the `75k-100k` band) -- to replace lossy in-thread compaction with immutable `<= 4096 B` checkpoints handed off into a fresh top-level window. All SQLite leases, plans, and snapshots remain outside target repositories in `BATON_STATE_DIR` or `PLUGIN_DATA` (zero `.pyz` binaries in Git).
+Baton Relay proactively packs a <= 4 KB deterministic checkpoint before context degrades and resumes cleanly in a brand-new top-level session with zero repo pollution. Full lookahead formulas, SQLite WAL leasing, and packaging details live in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 <div align="center">
   <picture>
@@ -20,26 +20,23 @@ Baton Relay pairs two-tier lookahead -- proactive strategic stage cuts via `bato
   </picture>
 </div>
 
-## 60-Second Offline Tamper-Guard Demo
-
-**Prerequisites**: `Python 3.10+` (standard library only; zero third-party runtime dependencies) and `Git 2.30+` on `PATH`.
-
-```bash
-python3 -B skills/baton-relay/scripts/baton.py demo   # From source checkout
-python3 -B baton.pyz demo                             # From release zipapp (py -3 on Windows)
-```
-
-In an isolated temporary Git worktree (zero API keys, zero repo mutations), the demo packs a `<= 4096 B` six-section snapshot with a full artifact SHA-256 and `src/cache_keys.py#L1-L10` focus slice, mutates the file **without moving `HEAD`** to verify `ARTIFACT_DRIFT` rejection (`exit 4`) while staying unclaimed (`ready`), then restores the bytes to verify a fresh 128-bit random fence, atomic single claim (`ready -> in_progress`), and duplicate-claim blocking (`ALREADY_CLAIMED`, `exit 7`). See [SECURITY.md](SECURITY.md#3-integrity-verification--anti-tamper-controls) for the step diagram and representative `baton.py demo` JSON output.
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-three-pillars-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-three-pillars-light.svg">
+    <img alt="Baton Relay Three Core Pillars" src="docs/assets/fig-three-pillars-light.svg" width="920">
+  </picture>
+</div>
 
 ## Why Baton Relay vs. `/clear` & `/compact`
 
 | Dimension | `/clear` (Manual Reset) | `/compact` (In-Thread Summary) | Baton Relay (`plan` + `pack` + `resume`) |
 | --- | --- | --- | --- |
-| **Window Freshness** | Fresh empty window | Growing thread with lossy summary | Fresh top-level window from bounded `<= 4096 B` snapshot |
-| **Constraint Retention** | Manual re-prompting only | Early rules decay across turns | Deterministic `Decisions` + `Next actions` + SQLite CAS lease |
-| **Silent Drift Detection** | None | None | Blocks claim (`exit 4`) on SHA-256, `HEAD`, or worktree drift |
-| **Bounded Re-Read** | Full file re-read | Re-reads after summary loses lines | Streaming `--focus` slice (`<= 60` lines) verified by SHA-256 |
-| **Repo Hygiene** | Clean | Clean | Zero repo files written (`BATON_STATE_DIR` / `PLUGIN_DATA`) |
+| **Window Freshness** | Fresh empty window | Growing thread with lossy summary | Fresh top-level window from `<= 4 KB` snapshot |
+| **Constraint Retention** | Manual re-prompting only | Early rules decay across turns | Deterministic `Decisions` + `Next actions` + single-claim lock |
+| **Silent Drift Guard** | None | None | Auto-blocks claim on SHA-256, `HEAD`, or worktree drift |
+| **Bounded Re-Read** | Full file re-read | Re-reads after summary loses lines | Streaming `--focus` slice (`<= 60` lines), SHA-256 verified |
+| **Repo Hygiene** | Clean | Clean | Zero repo writes (all state stored out-of-tree) |
 
 ## Headline Benchmark Highlights
 
