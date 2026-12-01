@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="320" viewBox="0 0 920 320" role="img" aria-label="核心实测基准四维全景汇总">
+  <rect x="1.5" y="1.5" width="917" height="317" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.6"/>
+  <text x="20" y="26" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.4" font-weight="700" text-anchor="start">核心实测基准亮点: 跨生态、真实 CLI、合成 SWE 与延迟全景</text>
+  <text x="20" y="42" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.4" font-weight="400" text-anchor="start">四大已核验分组: 4 大 AI 家族 (6 组客户端)、108 次真实 CLI 试次、252 次合成 SWE 试次与延迟墙钟核验</text>
+  <rect x="20" y="54" width="434" height="122" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
+  <rect x="21" y="62" width="3.5" height="106" rx="1.75" fill="#059669"/>
+  <text x="33" y="74" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">4 大 AI 家族 / 6 组客户端</text>
+  <rect x="330" y="61" width="114" height="17" rx="8.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="387" y="72.37" fill="#059669" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.2" font-weight="700" text-anchor="middle">5/5 全过 · 同 SHA</text>
+  <text x="33" y="88" fill="#64748B" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="400" text-anchor="start">journal-migration: DeepSeek、OpenAI、Anthropic*、Google 对比 Codex/DSH T2</text>
+  <rect x="31" y="154" width="412" height="16.5" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="37" y="165.3" fill="#B45309" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="600" text-anchor="start">权衡: 截断工具输出仅延缓增长; *Claude Desktop Code 仅为无辅助单会话基线</text>
+  <text x="33" y="110" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.6" font-weight="600" text-anchor="start">峰值上下文</text>
+  <rect x="118" y="100" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="100" width="110.0" height="5.5" rx="2.5" fill="#E11D48" opacity="0.72"/>
+  <rect x="118" y="107.5" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="107.5" width="37.1" height="5.5" rx="2.5" fill="#059669"/>
+  <text x="236" y="110" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="700" text-anchor="start">-27.9% 至 -66.2% (89.6k vs 124-265k)</text>
+  <text x="33" y="136" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.6" font-weight="600" text-anchor="start">计费输入</text>
+  <rect x="118" y="126" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="126" width="110.0" height="5.5" rx="2.5" fill="#E11D48" opacity="0.72"/>
+  <rect x="118" y="133.5" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="133.5" width="21.3" height="5.5" rx="2.5" fill="#059669"/>
+  <text x="236" y="136" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="700" text-anchor="start">-19.9% 至 -80.6% (1.70M vs 2.12-8.78M)</text>
+  <rect x="466" y="54" width="434" height="122" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
+  <rect x="467" y="62" width="3.5" height="106" rx="1.75" fill="#0284C7"/>
+  <text x="479" y="74" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">108 次真实 CLI 试次</text>
+  <rect x="776" y="61" width="114" height="17" rx="8.5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="833" y="72.37" fill="#0284C7" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.2" font-weight="700" text-anchor="middle">106/108 · 0 压缩</text>
+  <text x="479" y="88" fill="#64748B" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="400" text-anchor="start">P2/P3A/P3B (Codex 与 dsh): 0 回归; 2 次为预期 Codex C=64k C0 超时</text>
+  <rect x="477" y="154" width="412" height="16.5" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="483" y="165.3" fill="#B45309" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="600" text-anchor="start">权衡: Codex 拐点在 Q=120k (249.9s); dsh 未缓存输入降 24.7% 至 65.5%</text>
+  <text x="479" y="110" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.6" font-weight="600" text-anchor="start">峰值 (vs 持续)</text>
+  <rect x="564" y="100" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="564" y="100" width="110.0" height="5.5" rx="2.5" fill="#64748B" opacity="0.72"/>
+  <rect x="564" y="107.5" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="564" y="107.5" width="26.8" height="5.5" rx="2.5" fill="#0284C7"/>
+  <text x="682" y="110" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="700" text-anchor="start">-52.6% 至 -75.6% (36/36 配对 0 压缩)</text>
+  <text x="479" y="136" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.6" font-weight="600" text-anchor="start">计费 (vs 持续)</text>
+  <rect x="564" y="126" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="564" y="126" width="110.0" height="5.5" rx="2.5" fill="#64748B" opacity="0.72"/>
+  <rect x="564" y="133.5" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="564" y="133.5" width="43.1" height="5.5" rx="2.5" fill="#0284C7"/>
+  <text x="682" y="136" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="700" text-anchor="start">-31.2% 至 -60.8% (dsh 未缓存 -25% 至 -66%)</text>
+  <rect x="20" y="186" width="434" height="122" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
+  <rect x="21" y="194" width="3.5" height="106" rx="1.75" fill="#059669"/>
+  <text x="33" y="206" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">252 次合成 SWE 试次</text>
+  <rect x="330" y="193" width="114" height="17" rx="8.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="387" y="204.37" fill="#059669" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.2" font-weight="700" text-anchor="middle">3x12 离线可复现</text>
+  <text x="33" y="220" fill="#64748B" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="400" text-anchor="start">summary_v1.json: cache-refactor、journal-migration、build-log-triage</text>
+  <rect x="31" y="286" width="412" height="16.5" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="37" y="297.3" fill="#B45309" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="600" text-anchor="start">口径: 基于预置 legacy-120k 合成轨迹 (bench/harness.py --mode replay)</text>
+  <text x="33" y="242" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.6" font-weight="600" text-anchor="start">任务通过率</text>
+  <rect x="118" y="232" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="232" width="36.6" height="5.5" rx="2.5" fill="#E11D48" opacity="0.72"/>
+  <rect x="118" y="239.5" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="239.5" width="110.0" height="5.5" rx="2.5" fill="#059669"/>
+  <text x="236" y="242" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="700" text-anchor="start">100% (36/36) 对比 native_compact 33.3%</text>
+  <text x="33" y="268" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.6" font-weight="600" text-anchor="start">--focus 重读</text>
+  <rect x="118" y="258" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="258" width="110.0" height="5.5" rx="2.5" fill="#E11D48" opacity="0.72"/>
+  <rect x="118" y="265.5" width="110" height="5.5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="118" y="265.5" width="3.0" height="5.5" rx="2.5" fill="#059669"/>
+  <text x="236" y="268" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="700" text-anchor="start">614 B 对比 75.4 KiB (重读降 99.2%)</text>
+  <rect x="466" y="186" width="434" height="122" rx="8" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
+  <rect x="467" y="194" width="3.5" height="106" rx="1.75" fill="#D97706"/>
+  <text x="479" y="206" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start">恢复延迟与墙钟速度</text>
+  <rect x="776" y="193" width="114" height="17" rx="8.5" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="833" y="204.37" fill="#B45309" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.2" font-weight="700" text-anchor="middle">21/36 速度占优</text>
+  <text x="479" y="220" fill="#64748B" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="400" text-anchor="start">3 档 CLI 延迟 (Win Py 3.12.10) + 36 组真实配对墙钟</text>
+  <rect x="477" y="286" width="412" height="16.5" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+  <text x="483" y="297.3" fill="#B45309" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="600" text-anchor="start">边界: 冷启 CLI 绝不宣称 &lt;80 ms; Codex 16/18 更快, dsh 5/18 (换棒冷启)</text>
+  <text x="479" y="235.8" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="600" text-anchor="start">进程内</text>
+  <rect x="558" y="228.8" width="134" height="8" rx="3" fill="#E2E8F0"/>
+  <rect x="558" y="228.8" width="53.7" height="8" rx="3" fill="#059669" opacity="0.32"/>
+  <rect x="558" y="228.8" width="49.8" height="8" rx="3" fill="#059669"/>
+  <text x="700" y="235.8" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="700" text-anchor="start">148.6 / 160.2 ms (p50/p95)</text>
+  <text x="479" y="249.8" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="600" text-anchor="start">冷启 baton.py</text>
+  <rect x="558" y="242.8" width="134" height="8" rx="3" fill="#E2E8F0"/>
+  <rect x="558" y="242.8" width="102.8" height="8" rx="3" fill="#0284C7" opacity="0.32"/>
+  <rect x="558" y="242.8" width="92.1" height="8" rx="3" fill="#0284C7"/>
+  <text x="700" y="249.8" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="700" text-anchor="start">275.0 / 306.9 ms (p50/p95)</text>
+  <text x="479" y="263.8" fill="#475569" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8.1" font-weight="600" text-anchor="start">冷启 baton.pyz</text>
+  <rect x="558" y="256.8" width="134" height="8" rx="3" fill="#E2E8F0"/>
+  <rect x="558" y="256.8" width="127.7" height="8" rx="3" fill="#D97706" opacity="0.32"/>
+  <rect x="558" y="256.8" width="101.4" height="8" rx="3" fill="#D97706"/>
+  <text x="700" y="263.8" fill="#1F2328" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="7.9" font-weight="700" text-anchor="start">302.8 / 381.2 ms (p50/p95)</text>
+  <line x1="584.8" y1="227.5" x2="584.8" y2="271.5" stroke="#FFFFFF" stroke-width="2.6" opacity="0.88"/>
+  <line x1="584.8" y1="227.5" x2="584.8" y2="271.5" stroke="#E11D48" stroke-width="1.35" stroke-dasharray="2.5,1.8"/>
+  <line x1="558" y1="269.5" x2="692" y2="269.5" stroke="#D0D7DE" stroke-width="0.9"/>
+  <line x1="558" y1="269.5" x2="558" y2="272" stroke="#D0D7DE" stroke-width="0.9"/>
+  <line x1="625.0" y1="269.5" x2="625.0" y2="272" stroke="#D0D7DE" stroke-width="0.9"/>
+  <line x1="692" y1="269.5" x2="692" y2="272" stroke="#D0D7DE" stroke-width="0.9"/>
+  <text x="558" y="279.7" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="7.1" font-weight="400" text-anchor="start">0</text>
+  <text x="584.8" y="279.7" fill="#E11D48" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="7.2" font-weight="700" text-anchor="middle">80ms</text>
+  <text x="625" y="279.7" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="7.1" font-weight="400" text-anchor="middle">200</text>
+  <text x="692" y="279.7" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="7.1" font-weight="400" text-anchor="end">400ms</text>
+</svg>

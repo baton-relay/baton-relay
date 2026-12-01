@@ -55,12 +55,15 @@ python3 -B baton.pyz demo                             # 发行版 zipapp 运行�
 
 *图 2：跨生态算法稳健性横向对比（`journal-migration` 同题，四大 AI 家族六组客户端对比 `Codex/DSH T2` 接力；全员通过 `5/5` 盲测且产出完全一致的 `routes.json` SHA-256，其中 `*Claude Desktop Code` 仅为无辅助单会话基线）。*
 
-| 基准分组 | 范围与核验口径 | 核心实测结果 | 坦诚权衡与边界说明 |
-| --- | --- | --- | --- |
-| **4 大 AI 家族 / 6 组客户端**（`journal-migration`） | DeepSeek、OpenAI、Anthropic*、Google 对比 `Codex/DSH T2`（`5/5` 通过，相同 `routes.json` SHA-256） | **峰值降 `-27.9%` 至 `-66.2%`**（`89.6k` 对比 `124k-265k`）；**计费降 `-19.9%` 至 `-80.6%`**（`1.70M` 对比 `2.12M-8.78M`） | 截断工具输出仅延缓增长；`*Claude Desktop Code` 仅为无辅助单会话基线 |
-| **108 次真实 CLI 试次**（`P2/P3A/P3B`，Codex 与 `dsh`） | `106/108` 通过 `5/5` 保留测试（`0` 回归；`2` 次为预期内 Codex `C=64k C0` 超时） | **`36/36` 配对种子 `0` 次压缩**；对比 `continuous` **峰值降 `-52.6%` 至 `-75.6%`**，计费降 `-31.2%` 至 `-60.8%` | Codex 帕累托拐点在 `Q=120k`（`249.9s`）；`dsh` 未缓存输入降 `-24.7%` 至 `-65.5%` |
-| **252 次合成 SWE 试次**（`summary_v1.json`） | 3 任务 x 12 种子（`cache-refactor`、`journal-migration`、`build-log-triage`），离线可复现 | **`100%`（`36/36`）通过**对比 `native_compact` 的 `33.3%`；`--focus` 将重读从 **`75.4 KiB` 降至 `614 B`** | 基于预置 `legacy-120k` 合成轨迹（`bench/harness.py --mode replay`） |
-| **四档延迟与墙钟速度**（`bench_latency.py`） | 进程内对比冷启动 CLI（Windows `Python 3.12.10`）加 `36` 组真实配对墙钟核验 | 进程内 p50 为 `148.6 ms`；冷启动 CLI p50/p95 为 **`275.0 / 306.9 ms`**（`baton.py`）与 **`302.8 / 381.2 ms`**（`baton.pyz`） | **冷启动 CLI 绝不宣称 `< 80 ms`**；`dsh` 权衡换棒冷启动（`21/36` 速度占优：Codex `16/18`、`dsh` `5/18`） |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-benchmark-highlights-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-benchmark-highlights-zh-light.svg">
+    <img alt="核心实测基准四维全景汇总" src="docs/assets/fig-benchmark-highlights-zh-light.svg" width="920">
+  </picture>
+</div>
+
+*图 3：核心实测基准四维全景汇总（覆盖 4 大 AI 家族 6 组客户端、108 次真实 CLI 试次、252 次合成 SWE 试次及四档延迟核验，逐项附坦诚权衡与口径边界）。*
 
 ### 最优与最差实测优化边界（`live_summary_v1.json`）
 
@@ -72,10 +75,10 @@ python3 -B baton.pyz demo                             # 发行版 zipapp 运行�
   </picture>
 </div>
 
-*图 3：最优与最差实测优化边界（覆盖 36 组真实配对种子与桌面基线；绿点为 T2 增益，琥珀点为 `dsh` 局部反转；全程 `36/36` 零压缩并避免 `2/2` 次 Codex `C=64k` 超时）。*
+*图 4：最优与最差实测优化边界（覆盖 36 组真实配对种子与桌面基线；绿点为 T2 增益，琥珀点为 `dsh` 局部反转；全程 `36/36` 零压缩并避免 `2/2` 次 Codex `C=64k` 超时）。*
 
 > [!NOTE]
-> **英文在线附录（完整数据与审计轨迹）**：全部 5 张基准图、完整 P2 / P3A / P3B / 六客户端表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
+> **英文在线附录（完整数据与审计轨迹）**：全部 6 张基准图、完整 P2 / P3A / P3B / 六客户端表、36 种子最坏情形与反转审计、四档延迟方法学、合成消融与隐私分箱统计，详见 **[BENCHMARKS.md](BENCHMARKS.md)**。
 
 ## 快速开始与双套件交付
 
@@ -116,7 +119,7 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 
 | 英文附录 / 参考文档 | 核心内容 |
 | --- | --- |
-| [BENCHMARKS.md](BENCHMARKS.md) | 5 张基准图、P2/P3A/P3B/Desktop 数据表、36 种子最坏情形审计、四档延迟与复现指南 |
+| [BENCHMARKS.md](BENCHMARKS.md) | 6 张基准图、P2/P3A/P3B/Desktop 数据表、36 种子最坏情形审计、四档延迟与复现指南 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 单核布局、四域 SQLite CAS 互斥锁、Antigravity RPC 与钩子、T0/T1/T2 与 `Q/I/C/M` 闸门 |
 | [INSTALL.md](INSTALL.md) | 供应链核验、Antigravity 与通用 Skill 安装、`fig-cross-platform` 与完整五列宿主矩阵 |
 | [SECURITY.md](SECURITY.md) | 威胁模型、`fig-tamper-demo` 与 `baton.py demo` JSON、128 位围栏、回环 RPC 与泄露哨兵 |

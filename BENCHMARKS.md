@@ -2,6 +2,14 @@
 
 This document reports the paired synthetic SWE benchmark suite, ablation breakdown, independent four-tier latency profile, and privacy-gated production summary policy.
 
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-benchmark-highlights-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-benchmark-highlights-light.svg">
+    <img alt="Headline Benchmark Highlights across 4 Cohorts" src="docs/assets/fig-benchmark-highlights-light.svg" width="920">
+  </picture>
+</div>
+
 ## 1. Synthetic SWE Benchmark Design
 
 All public per-event benchmark data is strictly synthetic (`origin="synthetic"`, `execution_mode="synthetic_harness"`, `usage_kind="synthetic_token_model"`). Each trial runs inside an isolated `tempfile.TemporaryDirectory()` Git repository evaluated by an external task verifier (`bench/tasks.py`, `bench/harness.py`, `bench/stats.py`).

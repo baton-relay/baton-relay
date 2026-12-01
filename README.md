@@ -51,12 +51,13 @@ In an isolated temporary Git worktree (zero API keys, zero repo mutations), the 
   </picture>
 </div>
 
-| Benchmark Cohort | Scope & Verification | Key Headline Result | Honest Trade-Off / Caveat |
-| --- | --- | --- | --- |
-| **4 AI Families / 6 Clients** (`journal-migration`) | DeepSeek, OpenAI, Anthropic*, Google vs. `Codex/DSH T2` (`5/5` pass, identical `routes.json` SHA-256) | **`-27.9%` to `-66.2%` peak** (`89.6k` vs `124k-265k`); **`-19.9%` to `-80.6%` billed** (`1.70M` vs `2.12M-8.78M`) | Tool truncation only delays growth; `*Claude Desktop Code` is an unassisted baseline only |
-| **108 Live CLI Trials** (`P2/P3A/P3B`, Codex + `dsh`) | `106/108` pass `5/5` held-out tests (`0` regressions; `2` expected Codex `C=64k C0` timeouts) | **`36/36` paired seeds `0` compactions**; **`-52.6%` to `-75.6%` peak** & `-31.2%` to `-60.8%` billed vs `continuous` | Codex Pareto knee at `Q=120k` (`249.9s`); `dsh` cuts uncached `-24.7%..-65.5%` |
-| **252 Synthetic SWE Trials** (`summary_v1.json`) | 3 tasks x 12 seeds (`cache-refactor`, `journal-migration`, `build-log-triage`), offline replayable | **`100%` (`36/36`) pass** vs `33.3%` `native_compact`; `--focus` cuts re-read **`75.4 KiB -> 614 B`** | Programmed `legacy-120k` synthetic trajectory (`bench/harness.py --mode replay`) |
-| **4-Tier Latency & Speed** (`bench_latency.py`) | In-process vs cold CLI (`Python 3.12.10` Windows) + `36` live paired wall-clock checks | In-process `148.6 ms` p50; cold CLI **`275.0 / 306.9 ms`** (`baton.py`) & **`302.8 / 381.2 ms`** (`baton.pyz`) | **Never `< 80 ms` cold CLI**; `dsh` trades hop cold-start (`21/36` speed wins: Codex `16/18`, `dsh` `5/18`) |
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-benchmark-highlights-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-benchmark-highlights-light.svg">
+    <img alt="Headline Benchmark Highlights across 4 Cohorts" src="docs/assets/fig-benchmark-highlights-light.svg" width="920">
+  </picture>
+</div>
 
 ### Best-Case vs. Worst-Case Optimization Bounds (`live_summary_v1.json`)
 
@@ -69,7 +70,7 @@ In an isolated temporary Git worktree (zero API keys, zero repo mutations), the 
 </div>
 
 > [!NOTE]
-> **Full Data & Audit Trail:** See **[BENCHMARKS.md](BENCHMARKS.md)** for all 5 benchmark figures, full P2 / P3A / P3B / 6-client tables, 36-seed worst-case & inversion audit, 4-tier latency methodology, synthetic ablations, and privacy-gated bins.
+> **Full Data & Audit Trail:** See **[BENCHMARKS.md](BENCHMARKS.md)** for all 6 benchmark figures, full P2 / P3A / P3B / 6-client tables, 36-seed worst-case & inversion audit, 4-tier latency methodology, synthetic ablations, and privacy-gated bins.
 
 ## Quick Start & Two Suites
 
@@ -110,7 +111,7 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 
 | Appendix / Reference | Contents |
 | --- | --- |
-| [BENCHMARKS.md](BENCHMARKS.md) | 5 benchmark figures, P2/P3A/P3B/Desktop tables, 36-seed worst-case audit, 4-tier latency, replay guide |
+| [BENCHMARKS.md](BENCHMARKS.md) | 6 benchmark figures, P2/P3A/P3B/Desktop tables, 36-seed worst-case audit, 4-tier latency, replay guide |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Single-core layout, four-domain SQLite CAS mutex, Antigravity RPC & hooks, T0/T1/T2 & `Q/I/C/M` gate |
 | [INSTALL.md](INSTALL.md) | Supply-chain checks, Antigravity & Universal installs, `fig-cross-platform`, full 5-col host matrix |
 | [SECURITY.md](SECURITY.md) | Threat model, `fig-tamper-demo` & `baton.py demo` JSON, 128-bit fencing, loopback RPC & leak sentinel |

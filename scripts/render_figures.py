@@ -16,6 +16,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from _fig_benchmark import render_benchmark  # noqa: E402
+from _fig_benchmark_highlights import render_benchmark_highlights  # noqa: E402
 from _fig_clean_window import render_clean_window  # noqa: E402
 from _fig_cross_platform import render_cross_platform  # noqa: E402
 from _fig_diagrams import render_banner, render_tamper_demo  # noqa: E402
@@ -40,6 +41,8 @@ def build_all_figures(summary_path: Path, live_summary_path: Path | None = None)
         figures[f"fig-tamper-demo-{theme}.svg"] = render_tamper_demo(theme).encode("utf-8")
         figures[f"fig-four-ai-robustness-{theme}.svg"] = render_four_ai_robustness(theme, live_summary).encode("utf-8")
         figures[f"fig-four-ai-robustness-zh-{theme}.svg"] = render_four_ai_robustness(theme, live_summary, lang="zh").encode("utf-8")
+        figures[f"fig-benchmark-highlights-{theme}.svg"] = render_benchmark_highlights(theme, summary, live_summary).encode("utf-8")
+        figures[f"fig-benchmark-highlights-zh-{theme}.svg"] = render_benchmark_highlights(theme, summary, live_summary, lang="zh").encode("utf-8")
         figures[f"fig-optimization-bounds-{theme}.svg"] = render_optimization_bounds(theme, live_summary).encode("utf-8")
         figures[f"fig-optimization-bounds-zh-{theme}.svg"] = render_optimization_bounds(theme, live_summary, lang="zh").encode("utf-8")
         figures[f"fig-live-benchmarks-{theme}.svg"] = render_live_benchmarks(theme, live_summary).encode("utf-8")
