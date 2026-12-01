@@ -25,6 +25,7 @@ from _fig_live_benchmarks import render_live_benchmarks  # noqa: E402
 from _fig_optimization_bounds import render_optimization_bounds  # noqa: E402
 from _fig_theme import load_summary  # noqa: E402
 from _fig_three_pillars import render_three_pillars  # noqa: E402
+from _fig_token_savings import render_token_savings  # noqa: E402
 from _fig_worst_case import render_worst_case  # noqa: E402
 
 
@@ -41,6 +42,8 @@ def build_all_figures(summary_path: Path, live_summary_path: Path | None = None)
         figures[f"fig-clean-window-zh-{theme}.svg"] = render_clean_window(theme, summary, lang="zh").encode("utf-8")
         figures[f"fig-three-pillars-{theme}.svg"] = render_three_pillars(theme).encode("utf-8")
         figures[f"fig-three-pillars-zh-{theme}.svg"] = render_three_pillars(theme, lang="zh").encode("utf-8")
+        figures[f"fig-token-savings-{theme}.svg"] = render_token_savings(theme, summary, live_summary).encode("utf-8")
+        figures[f"fig-token-savings-zh-{theme}.svg"] = render_token_savings(theme, summary, live_summary, lang="zh").encode("utf-8")
         figures[f"fig-tamper-demo-{theme}.svg"] = render_tamper_demo(theme).encode("utf-8")
         figures[f"fig-four-ai-robustness-{theme}.svg"] = render_four_ai_robustness(theme, live_summary).encode("utf-8")
         figures[f"fig-four-ai-robustness-zh-{theme}.svg"] = render_four_ai_robustness(theme, live_summary, lang="zh").encode("utf-8")

@@ -42,6 +42,46 @@ THREE_PILLARS_ZH = {
     ],
 }
 
+TOKEN_SAVINGS_ZH = {
+    "aria": "Baton Relay 实测省 Token 一览",
+    "eyebrow": "实测省 TOKEN 一览 · 108 次真实 CLI 试次 & 四大 AI 生态",
+    "cards": [
+        {
+            "tag": "总计费",
+            "accent": "emerald",
+            "stat_fmt": "省 {billed_best:.1f}%",
+            "title": "总计费 Token 最高直降",
+            "line1_fmt": "{t2_m:.2f}M 对比 {desk_m:.2f}M (四大生态)",
+            "line2_fmt": "CLI 实测稳降 {cli_lo:.1f}%-{cli_hi:.1f}%",
+        },
+        {
+            "tag": "全价未缓存",
+            "accent": "sky",
+            "stat_fmt": "省 {unc_best:.1f}%",
+            "title": "未缓存输入最高直降",
+            "line1_fmt": "{unc_w}/{unc_n} 真实配对种子 100% 全胜",
+            "line2_fmt": "Codex 与 dsh 双引擎全量减负",
+        },
+        {
+            "tag": "API 成本",
+            "accent": "amber",
+            "stat_fmt": "省 {eff_best:.1f}%",
+            "title": "有效 API 费用最高直降",
+            "line1_fmt": "按 0.10x 缓存计价 {eff_w}/{eff_n} 胜",
+            "line2_fmt": "峰值上下文直降 {peak_lo:.1f}%-{peak_hi:.1f}%",
+        },
+        {
+            "tag": "跨棒重读",
+            "accent": "emerald",
+            "stat_fmt": "省 {reread_pct:.1f}%",
+            "title": "切棒文件重读直降",
+            "line1_fmt": "{rr_relay} B 对比 {rr_base:,} B (--focus)",
+            "line2_fmt": "{zc_w}/{zc_n} 真实配对 0 次压缩",
+        },
+    ],
+    "foot": "数据源自 live_summary_v1.json (36 组真实配对 + 6 客户端) 与 summary_v1.json (252 合成试次); 最差边界与局部反转见第 2 页及 BENCHMARKS.md",
+}
+
 CLEAN_WINDOW_ZH = {
     "aria": "双层预瞄净窗接力与线程内自动压缩对比图",
     "title": "双层预瞄净窗接力 vs. 线程内自动压缩",

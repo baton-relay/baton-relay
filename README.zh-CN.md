@@ -40,6 +40,14 @@ Baton Relay 在上下文退化前主动打包 <= 4 KB 确定性检查点，无�
 | **有界重读** | 全文重读 | 摘要丢失行级细节后被迫重读 | 按 SHA-256 校验流式读取 `--focus` 切片（`<= 60` 行） |
 | **仓库洁净度** | 洁净 | 洁净 | 零仓库写入（全部状态落盘仓外目录） |
 
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fig-token-savings-zh-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fig-token-savings-zh-light.svg">
+    <img alt="Baton Relay 实测省 Token 一览" src="docs/assets/fig-token-savings-zh-light.svg" width="920">
+  </picture>
+</div>
+
 ## 核心实测基准亮点
 
 <div align="center">

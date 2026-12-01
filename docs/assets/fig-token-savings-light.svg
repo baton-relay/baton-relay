@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="214" viewBox="0 0 920 214" role="img" aria-label="Baton Relay Measured Token Savings Summary">
+  <rect x="0" y="0" width="920" height="214" rx="10" fill="#FFFFFF"/>
+  <line x1="2" y1="16" x2="218" y2="16" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="460" y="20" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.4" font-weight="700" text-anchor="middle" letter-spacing="0.9">MEASURED TOKEN SAVINGS · 108 LIVE CLI TRIALS &amp; 4 AI FAMILIES</text>
+  <line x1="702" y1="16" x2="918" y2="16" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="2" y="32" width="220" height="150" rx="11" fill="#F6F8FA"/>
+  <path d="M 3.78 37 A 11 11 0 0 1 13 32 H 211 A 11 11 0 0 1 220.22 37 Z" fill="#10B981"/>
+  <rect x="2" y="32" width="220" height="150" rx="11" fill="none" stroke="#6EE7B7" stroke-width="1.3"/>
+  <rect x="15" y="45" width="74" height="19" rx="9.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="52" y="57.65" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="700" text-anchor="middle">BILLED</text>
+  <text x="15" y="99" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="31" font-weight="800" text-anchor="start" letter-spacing="-0.5">-80.7%</text>
+  <text x="15" y="127" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Total Billed Tokens</text>
+  <line x1="15" y1="138" x2="209" y2="138" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="15" y="155" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">1.70M vs 8.78M (4 AI families)</text>
+  <text x="15" y="171" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">Live CLI cuts 30.9%-65.1% billed</text>
+  <rect x="234" y="32" width="220" height="150" rx="11" fill="#F6F8FA"/>
+  <path d="M 235.78 37 A 11 11 0 0 1 245 32 H 443 A 11 11 0 0 1 452.22 37 Z" fill="#0EA5E9"/>
+  <rect x="234" y="32" width="220" height="150" rx="11" fill="none" stroke="#7DD3FC" stroke-width="1.3"/>
+  <rect x="247" y="45" width="74" height="19" rx="9.5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="284" y="57.65" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="700" text-anchor="middle">FULL-PRICE</text>
+  <text x="247" y="99" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="31" font-weight="800" text-anchor="start" letter-spacing="-0.5">-81.4%</text>
+  <text x="247" y="127" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Uncached Input Cut</text>
+  <line x1="247" y1="138" x2="441" y2="138" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="247" y="155" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">36/36 live pairs win (100%)</text>
+  <text x="247" y="171" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">Every Codex &amp; dsh seed pays less</text>
+  <rect x="466" y="32" width="220" height="150" rx="11" fill="#F6F8FA"/>
+  <path d="M 467.78 37 A 11 11 0 0 1 477 32 H 675 A 11 11 0 0 1 684.22 37 Z" fill="#F59E0B"/>
+  <rect x="466" y="32" width="220" height="150" rx="11" fill="none" stroke="#FCD34D" stroke-width="1.3"/>
+  <rect x="479" y="45" width="74" height="19" rx="9.5" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="516" y="57.65" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="700" text-anchor="middle">API COST</text>
+  <text x="479" y="99" fill="#B45309" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="31" font-weight="800" text-anchor="start" letter-spacing="-0.5">-79.6%</text>
+  <text x="479" y="127" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Effective API Cost</text>
+  <line x1="479" y1="138" x2="673" y2="138" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="479" y="155" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">At 0.10x cache (34/36 pairs win)</text>
+  <text x="479" y="171" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">Peak context -52.6% to -75.6%</text>
+  <rect x="698" y="32" width="220" height="150" rx="11" fill="#F6F8FA"/>
+  <path d="M 699.78 37 A 11 11 0 0 1 709 32 H 907 A 11 11 0 0 1 916.22 37 Z" fill="#10B981"/>
+  <rect x="698" y="32" width="220" height="150" rx="11" fill="none" stroke="#6EE7B7" stroke-width="1.3"/>
+  <rect x="711" y="45" width="74" height="19" rx="9.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="748" y="57.65" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="700" text-anchor="middle">RE-READ</text>
+  <text x="711" y="99" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="31" font-weight="800" text-anchor="start" letter-spacing="-0.5">-99.2%</text>
+  <text x="711" y="127" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="700" text-anchor="start">Cross-Baton Re-Read</text>
+  <line x1="711" y1="138" x2="905" y2="138" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="711" y="155" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">614 B vs 75,411 B (--focus)</text>
+  <text x="711" y="171" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="500" text-anchor="start">0 compactions on 36/36 live pairs</text>
+  <rect x="2" y="189" width="916" height="22" rx="6" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="460" y="203.5" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.2" font-weight="500" text-anchor="middle">Verified source: live_summary_v1.json (36 live paired seeds + 6 clients) &amp; summary_v1.json (252 synthetic trials); worst-case bounds on p.2 &amp; BENCHMARKS.md.</text>
+</svg>
