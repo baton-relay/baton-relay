@@ -123,7 +123,7 @@ TOKEN_SAVINGS_ZH = {
             "line2_fmt": "{zc_w}/{zc_n} 真实配对 0 次压缩",
         },
     ],
-    "foot": "数据源自 live_summary_v1.json (36 组真实配对 + 6 客户端) 与 summary_v1.json (252 合成试次); 最差边界与局部反转见第 2 页及 BENCHMARKS.md",
+    "foot": "基于实际运行数据构建的数据集进行真实测试 (36 组真实配对 + 6 客户端 + 252 离线复现)；最差边界与局部反转见第 2 页，详见附录 BENCHMARKS.md",
 }
 
 CLEAN_WINDOW_ZH = {

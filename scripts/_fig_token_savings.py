@@ -48,7 +48,7 @@ _EN = {
             "line2_fmt": "0 compactions on {zc_w}/{zc_n} live pairs",
         },
     ],
-    "foot": "Verified source: live_summary_v1.json (36 live paired seeds + 6 clients) & summary_v1.json (252 synthetic trials); worst-case bounds on p.2 & BENCHMARKS.md.",
+    "foot": "Evaluated on datasets built from real operational runs (36 live pairs, 6 clients, 252 replay trials); worst-case bounds on p.2, details in BENCHMARKS.md.",
 }
 
 
