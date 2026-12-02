@@ -6,7 +6,7 @@
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-zh-light.svg">
     <img alt="Baton Relay：主动预瞄净窗接力" src="docs/assets/banner-zh-light.svg" width="680">
   </picture>
-  <p>作者原创：<a href="https://github.com/yts8885">@yts8885</a> &middot; 官方 B 站：<a href="https://space.bilibili.com/163160">yts8885（UID：163160）</a></p>
+  <p>作者原创：<a href="https://github.com/yts8885">@yts8885</a> &middot; 官方 B 站：<a href="https://space.bilibili.com/163160">yts8885（UID：163160）</a> &middot; <a href="https://www.bilibili.com/video/BV1wakvz4EtA/">中文讲解视频（BV1wakvz4EtA）</a></p>
 </div>
 
 **让长程 AI 编码告别越聊越笨与压缩失忆，始终在干净窗口满血接力。**
@@ -128,7 +128,7 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 
 ## 作者与官方渠道
 
-Baton Relay 由 GitHub 用户 [@yts8885](https://github.com/yts8885) 独立原创设计与维护；官方中文介绍与实测演示视频同步发布于 B 站（Bilibili）：[yts8885（UID：163160）](https://space.bilibili.com/163160)。
+Baton Relay 由 GitHub 用户 [@yts8885](https://github.com/yts8885) 独立原创设计与维护；官方中文讲解与实测演示视频已发布于 B 站：[BV1wakvz4EtA](https://www.bilibili.com/video/BV1wakvz4EtA/)（官方频道：[yts8885，UID：163160](https://space.bilibili.com/163160)）。
 
 ## 致谢
 
