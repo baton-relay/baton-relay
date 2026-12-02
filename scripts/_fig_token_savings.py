@@ -29,7 +29,7 @@ _EN = {
             "stat_fmt": "-{unc_best:.1f}%",
             "title": "Uncached Input Cut",
             "line1_fmt": "{unc_w}/{unc_n} live pairs win (100%)",
-            "line2_fmt": "Every Codex & dsh seed pays less",
+            "line2_fmt": "Worst seed -10.8%, 0 inversions",
         },
         {
             "tag": "API COST",

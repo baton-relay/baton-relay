@@ -104,7 +104,7 @@ TOKEN_SAVINGS_ZH = {
             "stat_fmt": "省 {unc_best:.1f}%",
             "title": "未缓存输入最高直降",
             "line1_fmt": "{unc_w}/{unc_n} 真实配对种子 100% 全胜",
-            "line2_fmt": "Codex 与 dsh 双引擎全量减负",
+            "line2_fmt": "最差单种子仍降 10.8%，全程零反转",
         },
         {
             "tag": "API 成本",
