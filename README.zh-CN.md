@@ -125,4 +125,8 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 | [RFC.md](RFC.md) | 向 Antigravity 提议四项原生平台原语的一页纸技术 RFC |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | 不可变快照与清单模式、确定性裁剪顺序及退出码定义（`0..7`） |
 
+## 致谢
+
+特别感谢 GitHub 用户 [@YimingYang23](https://github.com/YimingYang23) 的大力帮助与支持。
+
 本项目依据 [Apache License, Version 2.0](LICENSE) 许可发布，详见 [NOTICE](NOTICE)。

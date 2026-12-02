@@ -117,4 +117,8 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 | [RFC.md](RFC.md) | One-page technical RFC proposing four native platform primitives for Antigravity |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | Immutable snapshot/manifest schemas, deterministic trimming order, and exit codes (`0..7`) |
 
+## Acknowledgments
+
+Special thanks to GitHub user [@YimingYang23](https://github.com/YimingYang23) for their valuable help and support.
+
 Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).
