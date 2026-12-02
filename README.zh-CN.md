@@ -6,6 +6,7 @@
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-zh-light.svg">
     <img alt="Baton Relay：主动预瞄净窗接力" src="docs/assets/banner-zh-light.svg" width="680">
   </picture>
+  <p>作者原创：<a href="https://github.com/yts8885">@yts8885</a> &middot; 官方 B 站：<a href="https://space.bilibili.com/163160">yts8885（UID：163160）</a></p>
 </div>
 
 **让长程 AI 编码告别越聊越笨与压缩失忆，始终在干净窗口满血接力。**
@@ -124,6 +125,10 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 | [SECURITY.md](SECURITY.md) | 威胁模型、`fig-tamper-demo` 与 `baton.py demo` JSON、128 位围栏、回环 RPC 与泄露哨兵 |
 | [RFC.md](RFC.md) | 向 Antigravity 提议四项原生平台原语的一页纸技术 RFC |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | 不可变快照与清单模式、确定性裁剪顺序及退出码定义（`0..7`） |
+
+## 作者与官方渠道
+
+Baton Relay 由 GitHub 用户 [@yts8885](https://github.com/yts8885) 独立原创设计与维护；官方中文介绍与实测演示视频同步发布于 B 站（Bilibili）：[yts8885（UID：163160）](https://space.bilibili.com/163160)。
 
 ## 致谢
 

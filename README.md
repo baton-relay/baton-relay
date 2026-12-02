@@ -6,6 +6,7 @@
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
     <img alt="Baton Relay - Proactive Clean-Window Handoff" src="docs/assets/banner-light.svg" width="680">
   </picture>
+  <p>Created by <a href="https://github.com/yts8885">@yts8885</a> &middot; Official Bilibili: <a href="https://space.bilibili.com/163160">yts8885 (UID: 163160)</a></p>
 </div>
 
 **Keep long-running AI coding agents sharp and amnesia-free by handing off into a fresh window every time.**
@@ -116,6 +117,10 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 | [SECURITY.md](SECURITY.md) | Threat model, `fig-tamper-demo` & `baton.py demo` JSON, 128-bit fencing, loopback RPC & leak sentinel |
 | [RFC.md](RFC.md) | One-page technical RFC proposing four native platform primitives for Antigravity |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | Immutable snapshot/manifest schemas, deterministic trimming order, and exit codes (`0..7`) |
+
+## Author & Official Channels
+
+Baton Relay is originally designed, built, and maintained by [@yts8885](https://github.com/yts8885). Official Chinese walkthrough and benchmark demo videos are published on Bilibili at [yts8885 (UID: 163160)](https://space.bilibili.com/163160).
 
 ## Acknowledgments
 
