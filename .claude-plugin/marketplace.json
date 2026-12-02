@@ -1,0 +1,19 @@
+{
+  "name": "baton-relay-tools",
+  "owner": {
+    "name": "Baton Relay Contributors"
+  },
+  "metadata": {
+    "description": "Official marketplace catalog for Baton Relay deterministic handoff tools.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "baton-relay",
+      "source": "./",
+      "description": "Deterministic session handoff snapshots, SHA-256 drift verification, and guarded multi-baton adapters.",
+      "version": "0.1.0",
+      "license": "Apache-2.0"
+    }
+  ]
+}

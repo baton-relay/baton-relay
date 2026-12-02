@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|View|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -X utf8 -u adapters/universal/t1_hooks.py --host claude --event PreToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -X utf8 -u adapters/universal/t1_hooks.py --host claude --event Stop",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

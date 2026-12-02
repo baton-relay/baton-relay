@@ -1,0 +1,3 @@
+# Gitleaks ignore rules for synthetic test fixtures only.
+# Keep this list minimal and strictly scoped to deterministic unit-test fixtures.
+tests/contract/fixtures/

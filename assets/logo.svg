@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Baton Relay">
+  <rect x="13" y="13" width="102" height="102" rx="22" fill="#0F172A"/>
+  <rect x="15" y="15" width="98" height="98" rx="20" fill="none" stroke="#334155" stroke-width="2"/>
+  <circle cx="40" cy="86" r="13" fill="#38BDF8"/>
+  <circle cx="88" cy="42" r="13" fill="#22C55E"/>
+  <path d="M40 86 L88 42" stroke="#F8FAFC" stroke-width="11" stroke-linecap="round"/>
+  <path d="M51 76 L77 52" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M71 36 L88 42 L82 59" fill="none" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="40" cy="86" r="5" fill="#0F172A"/>
+  <circle cx="88" cy="42" r="5" fill="#0F172A"/>
+</svg>

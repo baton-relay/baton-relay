@@ -1,0 +1,44 @@
+# Copyright 2026 Baton Relay Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Baton Relay zero-dependency core package."""
+
+from .constants import (
+    CANONICAL_SECTIONS,
+    DEFAULT_HARD_LIMIT,
+    DEFAULT_LOOKAHEAD_START,
+    DEFAULT_PACK_HEADROOM,
+    DEFAULT_QUALITY_BUDGET,
+    DEFAULT_SOFT_LIMIT,
+    MAX_ARTIFACTS,
+    MAX_MANIFEST_BYTES,
+    MAX_NEXT_ACTION_BYTES,
+    MAX_NEXT_ACTIONS,
+    MAX_SNAPSHOT_BYTES,
+    PLAN_SCHEMA_VERSION,
+    SCHEMA_VERSION,
+    SIGNAL_SCHEMA_VERSION,
+    VERSION,
+)
+from .gate_policy import GATE_PROFILES, GatePolicy, resolve_gate_policy
+
+__all__ = [
+    "CANONICAL_SECTIONS",
+    "DEFAULT_HARD_LIMIT",
+    "DEFAULT_LOOKAHEAD_START",
+    "DEFAULT_PACK_HEADROOM",
+    "DEFAULT_QUALITY_BUDGET",
+    "DEFAULT_SOFT_LIMIT",
+    "GATE_PROFILES",
+    "GatePolicy",
+    "MAX_ARTIFACTS",
+    "MAX_MANIFEST_BYTES",
+    "MAX_NEXT_ACTION_BYTES",
+    "MAX_NEXT_ACTIONS",
+    "MAX_SNAPSHOT_BYTES",
+    "PLAN_SCHEMA_VERSION",
+    "SCHEMA_VERSION",
+    "SIGNAL_SCHEMA_VERSION",
+    "VERSION",
+    "resolve_gate_policy",
+]

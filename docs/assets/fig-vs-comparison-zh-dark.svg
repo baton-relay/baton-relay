@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="266" viewBox="0 0 920 266" role="img" aria-label="为什么选择 Baton Relay: 对比 /clear 与 /compact">
+  <defs>
+    <linearGradient id="vs-win-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0D352B"/>
+      <stop offset="100%" stop-color="#0A221C"/>
+    </linearGradient>
+    <linearGradient id="vs-win-cap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="920" height="266" rx="10" fill="#0D1117"/>
+  <line x1="2" y1="15" x2="286" y2="15" stroke="#262C36" stroke-width="1"/>
+  <text x="460" y="19" fill="#8B949E" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="0.9">为什么选择 BATON RELAY · 对比 /clear 与 /compact</text>
+  <line x1="634" y1="15" x2="918" y2="15" stroke="#262C36" stroke-width="1"/>
+  <rect x="2" y="33" width="146" height="229" rx="10" fill="#1C2128" stroke="#262C36" stroke-width="1"/>
+  <text x="14" y="66" fill="#8B949E" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="start" letter-spacing="0.9">核心能力维度</text>
+  <rect x="154" y="33" width="210" height="229" rx="11" fill="#161B22"/>
+  <path d="M 156.13 37.5 A 11 11 0 0 1 165 33 H 353 A 11 11 0 0 1 361.87 37.5 Z" fill="#F43F5E"/>
+  <rect x="372" y="33" width="224" height="229" rx="11" fill="#161B22"/>
+  <path d="M 374.13 37.5 A 11 11 0 0 1 383 33 H 585 A 11 11 0 0 1 593.87 37.5 Z" fill="#F59E0B"/>
+  <rect x="606" y="29" width="310" height="235" rx="12" fill="url(#vs-win-bg)"/>
+  <path d="M 607.33 35.5 A 12 12 0 0 1 618 29 H 904 A 12 12 0 0 1 914.67 35.5 Z" fill="url(#vs-win-cap)"/>
+  <rect x="3" y="120.5" width="144" height="34.5" fill="#1B212A"/>
+  <rect x="155" y="120.5" width="208" height="34.5" fill="#1B212A"/>
+  <rect x="373" y="120.5" width="222" height="34.5" fill="#1B212A"/>
+  <rect x="608" y="120.5" width="306" height="34.5" fill="#103D31" fill-opacity="0.45"/>
+  <rect x="3" y="189.5" width="144" height="34.5" fill="#1B212A"/>
+  <rect x="155" y="189.5" width="208" height="34.5" fill="#1B212A"/>
+  <rect x="373" y="189.5" width="222" height="34.5" fill="#1B212A"/>
+  <rect x="608" y="189.5" width="306" height="34.5" fill="#103D31" fill-opacity="0.45"/>
+  <rect x="154" y="33" width="210" height="229" rx="11" fill="none" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="372" y="33" width="224" height="229" rx="11" fill="none" stroke="#B45309" stroke-width="1.25"/>
+  <rect x="606" y="29" width="310" height="235" rx="12" fill="none" stroke="#10B981" stroke-width="2.2"/>
+  <line x1="12" y1="86" x2="138" y2="86" stroke="#262C36" stroke-width="1"/>
+  <line x1="164" y1="86" x2="354" y2="86" stroke="#262C36" stroke-width="1"/>
+  <line x1="382" y1="86" x2="586" y2="86" stroke="#262C36" stroke-width="1"/>
+  <line x1="618" y1="86" x2="904" y2="86" stroke="#145341" stroke-width="1.2"/>
+  <text x="166" y="58" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15" font-weight="800" text-anchor="start">/clear</text>
+  <text x="166" y="75" fill="#8B949E" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="500" text-anchor="start">手动重置</text>
+  <rect x="290" y="43" width="64" height="19" rx="9.5" fill="#3B1219" stroke="#BE123C" stroke-width="1"/>
+  <text x="322" y="55.79" fill="#FB7185" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.4" font-weight="700" text-anchor="middle">清空失忆</text>
+  <text x="384" y="58" fill="#E6EDF3" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15" font-weight="800" text-anchor="start">/compact</text>
+  <text x="384" y="75" fill="#8B949E" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="500" text-anchor="start">线程内摘要</text>
+  <rect x="522" y="43" width="64" height="19" rx="9.5" fill="#332108" stroke="#B45309" stroke-width="1"/>
+  <text x="554" y="55.79" fill="#FBBF24" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.4" font-weight="700" text-anchor="middle">有损衰减</text>
+  <text x="620" y="58" fill="#E6EDF3" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="800" text-anchor="start" letter-spacing="-0.2">Baton Relay</text>
+  <text x="620" y="75" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700" text-anchor="start">plan + pack + resume</text>
+  <rect x="826" y="42" width="78" height="21" rx="10.5" fill="#10B981"/>
+  <polygon points="838,48.1 839.3,51.1 842.4,51.1 839.9,53.2 840.9,56.4 838,54.4 835.1,56.4 836.1,53.2 833.6,51.1 836.7,51.1" fill="#FFFFFF"/>
+  <text x="873" y="56" fill="#FFFFFF" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="800" text-anchor="middle">实测首选</text>
+  <text x="14" y="107.05" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.6" font-weight="700" text-anchor="start">窗口洁净度</text>
+  <circle cx="173" cy="103.25" r="7.5" fill="#332108" stroke="#B45309" stroke-width="1"/>
+  <path d="M 173 99.7 L 173 104.2" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round"/>
+  <circle cx="173" cy="106.7" r="1.15" fill="#FBBF24"/>
+  <text x="187" y="107.05" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">空窗起步，进度全失</text>
+  <circle cx="391" cy="103.25" r="7.5" fill="#3B1219" stroke="#BE123C" stroke-width="1"/>
+  <path d="M 388.2 100.5 L 393.8 106.0 M 393.8 100.5 L 388.2 106.0" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="405" y="107.05" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">长线程持续膨胀，有损压缩</text>
+  <circle cx="628" cy="103.25" r="8.2" fill="#10B981"/>
+  <path d="M 624.5 103.5 L 627.1 106.2 L 631.8 100.5" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="644" y="107.05" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" text-anchor="start">&lt;= 4 KB 快照启全新顶层净窗</text>
+  <line x1="12" y1="120.5" x2="138" y2="120.5" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="164" y1="120.5" x2="354" y2="120.5" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="382" y1="120.5" x2="586" y2="120.5" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="618" y1="120.5" x2="904" y2="120.5" stroke="#145341" stroke-width="0.8" stroke-opacity="0.75"/>
+  <text x="14" y="141.55" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.6" font-weight="700" text-anchor="start">约束留存</text>
+  <circle cx="173" cy="137.75" r="7.5" fill="#3B1219" stroke="#BE123C" stroke-width="1"/>
+  <path d="M 170.2 134.9 L 175.8 140.6 M 175.8 134.9 L 170.2 140.6" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="187" y="141.55" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">全靠人工重新输入约束</text>
+  <circle cx="391" cy="137.75" r="7.5" fill="#332108" stroke="#B45309" stroke-width="1"/>
+  <path d="M 391 134.2 L 391 138.7" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round"/>
+  <circle cx="391" cy="141.2" r="1.15" fill="#FBBF24"/>
+  <text x="405" y="141.55" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">早期规则随轮次静默衰减</text>
+  <circle cx="628" cy="137.75" r="8.2" fill="#10B981"/>
+  <path d="M 624.5 138.1 L 627.1 140.8 L 631.8 134.9" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="644" y="141.55" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" text-anchor="start">锁定裁定 + 下一步 + 原子单认领</text>
+  <line x1="12" y1="155.0" x2="138" y2="155.0" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="164" y1="155.0" x2="354" y2="155.0" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="382" y1="155.0" x2="586" y2="155.0" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="618" y1="155.0" x2="904" y2="155.0" stroke="#145341" stroke-width="0.8" stroke-opacity="0.75"/>
+  <text x="14" y="176.05" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.6" font-weight="700" text-anchor="start">静默漂移拦截</text>
+  <circle cx="173" cy="172.25" r="7.5" fill="#3B1219" stroke="#BE123C" stroke-width="1"/>
+  <path d="M 170.2 169.4 L 175.8 175.1 M 175.8 169.4 L 170.2 175.1" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="187" y="176.05" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">无防护，难察文件变更</text>
+  <circle cx="391" cy="172.25" r="7.5" fill="#3B1219" stroke="#BE123C" stroke-width="1"/>
+  <path d="M 388.2 169.4 L 393.8 175.1 M 393.8 169.4 L 388.2 175.1" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="405" y="176.05" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">无防护，摘要与代码脱节</text>
+  <circle cx="628" cy="172.25" r="8.2" fill="#10B981"/>
+  <path d="M 624.5 172.6 L 627.1 175.2 L 631.8 169.4" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="644" y="176.05" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" text-anchor="start">SHA-256 / HEAD 漂移即刻拦截</text>
+  <line x1="12" y1="189.5" x2="138" y2="189.5" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="164" y1="189.5" x2="354" y2="189.5" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="382" y1="189.5" x2="586" y2="189.5" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="618" y1="189.5" x2="904" y2="189.5" stroke="#145341" stroke-width="0.8" stroke-opacity="0.75"/>
+  <text x="14" y="210.55" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.6" font-weight="700" text-anchor="start">有界重读</text>
+  <circle cx="173" cy="206.75" r="7.5" fill="#3B1219" stroke="#BE123C" stroke-width="1"/>
+  <path d="M 170.2 203.9 L 175.8 209.6 M 175.8 203.9 L 170.2 209.6" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="187" y="210.55" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">每次清空被迫全文重读</text>
+  <circle cx="391" cy="206.75" r="7.5" fill="#332108" stroke="#B45309" stroke-width="1"/>
+  <path d="M 391 203.2 L 391 207.7" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round"/>
+  <circle cx="391" cy="210.2" r="1.15" fill="#FBBF24"/>
+  <text x="405" y="210.55" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">摘要丢行号后反复重读</text>
+  <circle cx="628" cy="206.75" r="8.2" fill="#10B981"/>
+  <path d="M 624.5 207.1 L 627.1 209.8 L 631.8 203.9" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="644" y="210.55" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" text-anchor="start">哈希校验 --focus 切片 (&lt;= 60 行)</text>
+  <line x1="12" y1="224.0" x2="138" y2="224.0" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="164" y1="224.0" x2="354" y2="224.0" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="382" y1="224.0" x2="586" y2="224.0" stroke="#262C36" stroke-width="0.7" stroke-opacity="0.7"/>
+  <line x1="618" y1="224.0" x2="904" y2="224.0" stroke="#145341" stroke-width="0.8" stroke-opacity="0.75"/>
+  <text x="14" y="245.05" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.6" font-weight="700" text-anchor="start">仓库洁净度</text>
+  <circle cx="173" cy="241.25" r="7.5" fill="#1F2937" stroke="#475569" stroke-width="1"/>
+  <path d="M 169.8 241.4 L 172.2 243.9 L 176.4 238.8" fill="none" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="187" y="245.05" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">工作树洁净</text>
+  <circle cx="391" cy="241.25" r="7.5" fill="#1F2937" stroke="#475569" stroke-width="1"/>
+  <path d="M 387.8 241.4 L 390.2 243.9 L 394.4 238.8" fill="none" stroke="#94A3B8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="405" y="245.05" fill="#A5B4C6" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" text-anchor="start">工作树洁净</text>
+  <circle cx="628" cy="241.25" r="8.2" fill="#10B981"/>
+  <path d="M 624.5 241.6 L 627.1 244.2 L 631.8 238.4" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="644" y="245.05" fill="#E6EDF3" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" text-anchor="start">零仓库写入 (状态全落仓外)</text>
+</svg>

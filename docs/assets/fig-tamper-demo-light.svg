@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="360" viewBox="0 0 920 360" role="img" aria-label="60-Second Offline Tamper-Guard Demo Flow">
+  <rect x="1" y="1" width="918" height="358" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="26" y="33" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" text-anchor="start">60-Second Offline Tamper-Guard Flow</text>
+  <text x="26" y="53" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start">Isolated temp Git worktree · zero API calls · fixed-HEAD drift guard and single-claim CAS</text>
+  <rect x="682" y="16" width="212" height="26" rx="6" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1"/>
+  <text x="788" y="32.85" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" text-anchor="middle">python3 -B baton.pyz demo</text>
+  <rect x="26" y="72" width="198" height="240" rx="10" fill="#F6F8FA" stroke="#7DD3FC" stroke-width="1.5"/>
+  <rect x="38" y="84" width="54" height="20" rx="5" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="65" y="97.325" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">STEP 1</text>
+  <text x="212" y="98" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">PACK</text>
+  <line x1="38" y1="112" x2="212" y2="112" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="38" y="130" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" text-anchor="start">$ baton.pyz pack</text>
+  <text x="38" y="152" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">&lt;= 4096 B snapshot.md</text>
+  <text x="38" y="171" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">manifest.json (v1)</text>
+  <text x="38" y="190" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">Git HEAD + branch</text>
+  <text x="38" y="209" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">Full 64-hex SHA-256</text>
+  <text x="38" y="228" fill="#1F2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="400" text-anchor="start">--focus slice digest</text>
+  <rect x="38" y="274" width="174" height="26" rx="6" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1"/>
+  <text x="125" y="290.675" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" text-anchor="middle">status: ready (exit 0)</text>
+  <line x1="228" y1="192" x2="241" y2="192" stroke="#64748B" stroke-width="2"/>
+  <polygon points="240,188 246,192 240,196" fill="#64748B"/>
+  <rect x="250" y="72" width="198" height="240" rx="10" fill="#F6F8FA" stroke="#FDA4AF" stroke-width="1.5"/>
+  <rect x="262" y="84" width="54" height="20" rx="5" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
+  <text x="289" y="97.325" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">STEP 2</text>
+  <text x="436" y="98" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">TAMPER</text>
+  <line x1="262" y1="112" x2="436" y2="112" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="262" y="130" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" text-anchor="start">$ baton.pyz resume</text>
+  <text x="262" y="152" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">Mutate tracked file</text>
+  <text x="262" y="171" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start">(Git HEAD unchanged)</text>
+  <rect x="262" y="196" width="174" height="68" rx="7" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1.2"/>
+  <text x="349" y="216" fill="#E11D48" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">BLOCKED</text>
+  <text x="349" y="235" fill="#1F2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle">ARTIFACT_DRIFT</text>
+  <text x="349" y="253" fill="#E11D48" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" text-anchor="middle">exit 4</text>
+  <rect x="262" y="274" width="174" height="26" rx="6" fill="#FFE4E6" stroke="#FDA4AF" stroke-width="1"/>
+  <text x="349" y="290.675" fill="#E11D48" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" text-anchor="middle">status stays ready</text>
+  <line x1="452" y1="192" x2="465" y2="192" stroke="#64748B" stroke-width="2"/>
+  <polygon points="464,188 470,192 464,196" fill="#64748B"/>
+  <rect x="474" y="72" width="198" height="240" rx="10" fill="#F6F8FA" stroke="#6EE7B7" stroke-width="1.5"/>
+  <rect x="486" y="84" width="54" height="20" rx="5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="513" y="97.325" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">STEP 3</text>
+  <text x="660" y="98" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">RESTORE</text>
+  <line x1="486" y1="112" x2="660" y2="112" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="486" y="130" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" text-anchor="start">$ baton.pyz resume</text>
+  <text x="486" y="152" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">Restore exact bytes</text>
+  <rect x="486" y="196" width="174" height="68" rx="7" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1.2"/>
+  <text x="573" y="212" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">VERIFIED (exit 0)</text>
+  <text x="573" y="227" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="400" text-anchor="middle">128-bit fence:</text>
+  <text x="573" y="242" fill="#1F2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" text-anchor="middle">&lt;&lt;&lt;BATON_UNTRUSTED_</text>
+  <text x="573" y="255" fill="#1F2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" font-weight="600" text-anchor="middle">DATA:&lt;nonce&gt;...&gt;&gt;&gt;</text>
+  <rect x="486" y="274" width="174" height="26" rx="6" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="573" y="290.675" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" text-anchor="middle">ready -&gt; in_progress</text>
+  <line x1="676" y1="192" x2="689" y2="192" stroke="#64748B" stroke-width="2"/>
+  <polygon points="688,188 694,192 688,196" fill="#64748B"/>
+  <rect x="698" y="72" width="198" height="240" rx="10" fill="#F6F8FA" stroke="#FCD34D" stroke-width="1.5"/>
+  <rect x="710" y="84" width="54" height="20" rx="5" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="737" y="97.325" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">STEP 4</text>
+  <text x="884" y="98" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="end">REPLAY</text>
+  <line x1="710" y1="112" x2="884" y2="112" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="710" y="130" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" text-anchor="start">$ baton.pyz resume</text>
+  <text x="710" y="152" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start">Duplicate resume call</text>
+  <text x="710" y="171" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" text-anchor="start">(same handoff_id)</text>
+  <rect x="710" y="196" width="174" height="68" rx="7" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1.2"/>
+  <text x="797" y="216" fill="#D97706" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">BLOCKED</text>
+  <text x="797" y="235" fill="#1F2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle">ALREADY_CLAIMED</text>
+  <text x="797" y="253" fill="#D97706" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" text-anchor="middle">exit 7</text>
+  <rect x="710" y="274" width="174" height="26" rx="6" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="797" y="290.675" fill="#D97706" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700" text-anchor="middle">single-claim enforced</text>
+  <text x="460" y="339" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle">Zero files written inside target repository · state and SQLite leases stay isolated in $BATON_STATE_DIR</text>
+</svg>

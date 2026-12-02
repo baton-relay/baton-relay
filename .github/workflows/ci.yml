@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify plaintext skill tree mirror and zero tracked pyz
+        run: |
+          python -B scripts/sync_skill_tree.py --check
+          python -B scripts/render_figures.py --check
+          python -B -c "import subprocess, sys; out = subprocess.check_output(['git', 'ls-files', '*.pyz'], text=True).strip(); assert out == '', f'Tracked pyz found: {out}'"
+
+      - name: Run contract test suite
+        run: python -B -m unittest discover -s tests/contract -v
+
+      - name: Build deterministic dist bundles and verify byte identity
+        run: |
+          python -B scripts/build_dist.py
+          python -B scripts/build_dist.py --verify
+          python -B scripts/build_pyz.py --verify dist/baton.pyz
+
+      - name: Run 60s offline tamper demo and assert zero target repo pollution
+        run: |
+          python -B skills/baton-relay/scripts/baton.py demo
+          python -B dist/baton.pyz demo
+          python -B -c "import subprocess, sys; st = subprocess.check_output(['git', 'status', '--porcelain'], text=True).strip(); assert st == '', f'Dirty working tree after demo: {st}'"
+
+      - name: Replay published synthetic SWE benchmarks offline
+        run: python -B bench/harness.py --mode replay
+
+      - name: Run public release leak and hygiene sentinel
+        run: python -B scripts/leak_sentinel.py --repo . --pyz dist/baton.pyz --dist-dir dist

@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  build_and_verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Run full contract and replay checks
+        run: |
+          python -B scripts/sync_skill_tree.py --check
+          python -B scripts/render_figures.py --check
+          python -B -m unittest discover -s tests/contract -v
+          python -B bench/harness.py --mode replay
+
+      - name: Dual clean-checkout deterministic build verification
+        run: |
+          mkdir -p /tmp/check_a /tmp/check_b
+          git archive HEAD | tar -x -C /tmp/check_a
+          git archive HEAD | tar -x -C /tmp/check_b
+          python -B /tmp/check_a/scripts/build_dist.py --out-dir /tmp/check_a/dist
+          python -B /tmp/check_b/scripts/build_dist.py --out-dir /tmp/check_b/dist
+          cmp -s /tmp/check_a/dist/baton.pyz /tmp/check_b/dist/baton.pyz
+          cmp -s /tmp/check_a/dist/antigravity-plugin.zip /tmp/check_b/dist/antigravity-plugin.zip
+          cmp -s /tmp/check_a/dist/universal-skill/baton-relay.zip /tmp/check_b/dist/universal-skill/baton-relay.zip
+          cmp -s /tmp/check_a/dist/SHA256SUMS /tmp/check_b/dist/SHA256SUMS
+
+      - name: Build release artifacts and verify leak sentinel
+        run: |
+          python -B scripts/build_dist.py
+          python -B scripts/build_dist.py --verify
+          python -B scripts/leak_sentinel.py --repo . --pyz dist/baton.pyz --dist-dir dist
+
+  release:
+    needs: build_and_verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Rebuild deterministic release artifacts from immutable commit
+        run: |
+          python -B scripts/build_dist.py
+          python -B scripts/build_dist.py --verify
+          python -B scripts/build_pyz.py --verify dist/baton.pyz
+
+      - name: Attest build provenance for every downloadable artifact
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/baton.pyz
+            dist/antigravity-plugin.zip
+            dist/universal-skill/baton-relay.zip
+            dist/SHA256SUMS
+
+      - name: Publish GitHub Release with SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/baton.pyz \
+            dist/antigravity-plugin.zip \
+            dist/universal-skill/baton-relay.zip \
+            dist/SHA256SUMS \
+            --title "Baton Relay ${GITHUB_REF_NAME}" \
+            --generate-notes

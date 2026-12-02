@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-label="Worst-Case vs Auto-Compaction">
+  <rect x="1" y="1" width="958" height="598" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+  <text x="24" y="31" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start">Worst-Case vs. Auto-Compaction (36 Paired Live Seeds &amp; Offline Bounds)</text>
+  <text x="24" y="50" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" font-weight="400" text-anchor="start">T2 Baton Relay vs. C0 / host-auto across P2 + P3A + P3B (36 unique pairs; 2 expected Codex C0 timeouts @ 64k)</text>
+  <rect x="24" y="66" width="446" height="462" rx="10" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.3"/>
+  <text x="38" y="89" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.4" font-weight="700" text-anchor="start">A. Paired Win Rates across 36 Live Seeds (T2 vs. Auto)</text>
+  <line x1="36" y1="99" x2="458" y2="99" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="38" y="115" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.9" font-weight="400" text-anchor="start">18 Codex + 18 dsh pairs (T2 &lt; Auto; 2 Codex 64k timeouts = T2 win)</text>
+  <text x="38" y="134" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Zero Compactions</text>
+  <text x="456" y="134" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">36/36 (100.0%) · C:18/18 D:18/18</text>
+  <rect x="38" y="139" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="139" width="418.0" height="9" rx="2.5" fill="#059669"/>
+  <text x="38" y="160" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">T2 0 vs Auto 1-40 (2 Codex 64k timeouts)</text>
+  <text x="38" y="179" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Uncached Input</text>
+  <text x="456" y="179" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">36/36 (100.0%) · C:18/18 D:18/18</text>
+  <rect x="38" y="184" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="184" width="418.0" height="9" rx="2.5" fill="#059669"/>
+  <text x="38" y="205" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Worst mean -17.5%; worst seed -10.8%</text>
+  <text x="38" y="224" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Eff. Cost @0.10x cache</text>
+  <text x="456" y="224" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">34/36 (94.4%) · C:18/18 D:16/18</text>
+  <rect x="38" y="229" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="229" width="394.8" height="9" rx="2.5" fill="#0284C7"/>
+  <text x="38" y="250" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Only 2 dsh seeds higher (+5.8%, +14.8%)</text>
+  <text x="38" y="269" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Peak Context</text>
+  <text x="456" y="269" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">34/36 (94.4%) · C:18/18 D:16/18</text>
+  <rect x="38" y="274" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="274" width="394.8" height="9" rx="2.5" fill="#0284C7"/>
+  <text x="38" y="295" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Only 2 dsh P3B seeds (+21.2%, +24.0%)</text>
+  <text x="38" y="314" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Eff. Cost @0.25x cache</text>
+  <text x="456" y="314" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">32/36 (88.9%) · C:18/18 D:14/18</text>
+  <rect x="38" y="319" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="319" width="371.6" height="9" rx="2.5" fill="#0284C7"/>
+  <text x="38" y="340" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Only 4 dsh seeds higher</text>
+  <text x="38" y="359" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Raw Billed Input</text>
+  <text x="456" y="359" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">30/36 (83.3%) · C:18/18 D:12/18</text>
+  <rect x="38" y="364" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="364" width="348.3" height="9" rx="2.5" fill="#0284C7"/>
+  <text x="38" y="385" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Codex 18/18; all 6 inversions on dsh</text>
+  <text x="38" y="404" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="700" text-anchor="start">Wall-Clock Time</text>
+  <text x="456" y="404" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="700" text-anchor="end">21/36 (58.3%) · C:16/18 D:5/18</text>
+  <rect x="38" y="409" width="418" height="9" rx="2.5" fill="#E2E8F0"/>
+  <rect x="38" y="409" width="243.8" height="9" rx="2.5" fill="#D97706"/>
+  <text x="38" y="430" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Codex 16/18 faster; dsh 5/18 (hop cold-start)</text>
+  <rect x="38" y="454" width="418" height="62" rx="8" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1.2"/>
+  <text x="48" y="472" fill="#059669" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.8" font-weight="700" text-anchor="start">Unconditional Floor</text>
+  <text x="48" y="489" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.7" font-weight="600" text-anchor="start">36/36 zero compactions &amp; 36/36 lower uncached; Codex 18/18 billed</text>
+  <text x="48" y="505" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="400" text-anchor="start">All peak/cost/billed inversions are dsh-only (only 2/18 @0.10x; 2/18 peak)</text>
+  <rect x="482" y="66" width="454" height="462" rx="10" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="1.3"/>
+  <text x="496" y="89" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.4" font-weight="700" text-anchor="start">B. Worst Mean Cells by Engine &amp; Degraded / Offline Floors</text>
+  <line x1="494" y1="99" x2="924" y2="99" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="496" y="112" width="426" height="69" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.2"/>
+  <text x="506" y="130" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="700" text-anchor="start">1. Codex Worst Mean (P3A C=128k, journal)</text>
+  <rect x="794" y="117" width="118" height="18" rx="4.5" fill="#DCFCE7" stroke="#6EE7B7" stroke-width="1"/>
+  <text x="853" y="128.94" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="700" text-anchor="middle">ALL METRICS WIN</text>
+  <text x="506" y="150" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="400" text-anchor="start">Peak 78.9k/139.3k (-43.4%)</text>
+  <text x="912" y="150" fill="#1F2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="end">Billed 1.84M/2.70M (-32.1%)</text>
+  <text x="506" y="168" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="start">Uncached 247k/527k (-53.1%)</text>
+  <text x="912" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="end"><tspan fill="#059669">Eff@0.10x -45.5%</tspan><tspan fill="#64748B"> | </tspan><tspan fill="#475569" font-weight="600">Comp 0 vs 3.5</tspan></text>
+  <rect x="496" y="188" width="426" height="69" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.2"/>
+  <text x="506" y="206" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="700" text-anchor="start">2. dsh Worst Billed (P3B Q=90k, journal)</text>
+  <rect x="776" y="193" width="136" height="18" rx="4.5" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="844" y="204.94" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="700" text-anchor="middle">+36.3% BILLED · 0 COMP</text>
+  <text x="506" y="226" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="start">Peak 107.0k/100.0k (+6.9%)</text>
+  <text x="912" y="226" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="700" text-anchor="end">Billed 4.54M/3.33M (+36.3%)</text>
+  <text x="506" y="244" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="start">Uncached 293k/411k (-28.8%)</text>
+  <text x="912" y="244" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="end"><tspan fill="#B45309">Eff@0.10x +2.0%</tspan><tspan fill="#64748B"> | </tspan><tspan fill="#475569" font-weight="600">Comp 0 vs 4.0</tspan></text>
+  <rect x="496" y="264" width="426" height="69" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.2"/>
+  <text x="506" y="282" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.1" font-weight="700" text-anchor="start">3. dsh Worst Latency (P2 C=96k, cache)</text>
+  <rect x="776" y="269" width="136" height="18" rx="4.5" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="844" y="280.94" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="700" text-anchor="middle">+57.9% TIME · -5.4% EFF</text>
+  <text x="506" y="302" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="400" text-anchor="start">Peak 80.7k/111.3k (-27.5%)</text>
+  <text x="912" y="302" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="700" text-anchor="end">Billed 3.56M/3.31M (+7.4%)</text>
+  <text x="506" y="320" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="start">Uncached 321k/389k (-17.5%)</text>
+  <text x="912" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.9" font-weight="600" text-anchor="end"><tspan fill="#059669">Eff@0.10x -5.4%</tspan><tspan fill="#64748B"> | </tspan><tspan fill="#B45309" font-weight="700">443.7/281.0s (+57.9%)</tspan></text>
+  <rect x="496" y="341" width="426" height="68" rx="8" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="1.2"/>
+  <text x="506" y="358" fill="#0284C7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" text-anchor="start">Degraded Arm: T1 Ceiling-Blind @ C=64k vs. C0 (P3A)</text>
+  <text x="506" y="376" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">Codex: T1 2/2 ok (106.6k, 3.49M, 15.5 comp) vs C0 2/2 TO (&gt;900s, &gt;8.15M)</text>
+  <text x="506" y="394" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="start">dsh: T1 79.1k/79.7k (-0.8%), 3.19M/3.52M (-9.5%), -8.4% eff10, -13.7% t</text>
+  <rect x="496" y="418" width="426" height="98" rx="8" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.2"/>
+  <text x="506" y="436" fill="#1F2328" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" text-anchor="start">Offline Synthetic Floor (n=36; vs. best native_compact 197.9k)</text>
+  <text x="506" y="455" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="700" text-anchor="start">relay</text>
+  <text x="912" y="455" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="400" text-anchor="end">36/36 pass | pk 90.8-93.2k | bill 108.2-112.0k | worst -43.4%</text>
+  <text x="506" y="471" fill="#B45309" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="700" text-anchor="start">no_lookahead</text>
+  <text x="912" y="471" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="400" text-anchor="end">36/36 pass | pk 120.3-122.6k | bill 140.4-142.8k | worst -27.9%</text>
+  <text x="506" y="487" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="700" text-anchor="start">no_focus</text>
+  <text x="912" y="487" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="400" text-anchor="end">36/36 pass | pk 90.8-93.1k | bill 108.4-167.2k | worst -15.5%</text>
+  <text x="506" y="503" fill="#E11D48" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.6" font-weight="700" text-anchor="start">native_compact</text>
+  <text x="912" y="503" fill="#E11D48" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="8.4" font-weight="400" text-anchor="end">12/36 pass | pk 113.9-116.1k | bill 197.9-256.5k | base (max +29.6%)</text>
+  <text x="480" y="549" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="middle">Worst seeds: Codex P3A s27 (-45.8% pk, -32.7% bill, -43.3% eff10, +7.3% t) · dsh P3B Q=90k s27 (+21.2% pk, +50.1% bill, +14.8% eff10, -19.1% uc)</text>
+  <text x="480" y="566" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.1" font-weight="400" text-anchor="middle">dsh P2 cache s27 (-27.2% pk, +42.6% bill, +5.8% eff10, +172.0% t) · dsh P3B Q=50k s26 (+24.0% pk: 77.8k vs 62.7k, 0 vs 16 comp) · dsh P2 s28 (-10.8% uc)</text>
+  <text x="480" y="583" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9" font-weight="400" text-anchor="middle">Source: bench/results/live_summary_v1.json[&quot;worst_case_vs_auto&quot;] · eff = uncached + alpha * (billed - uncached) for alpha in {0.10, 0.25}</text>
+</svg>
