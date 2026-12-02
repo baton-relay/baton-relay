@@ -8,9 +8,9 @@
   </picture>
 </div>
 
-**Keep long-running coding agents out of lossy compaction by handing off into a fresh window every time.**
+**Keep long-running AI coding agents sharp and amnesia-free by handing off into a fresh window every time.**
 
-Baton Relay proactively packs a <= 4 KB deterministic checkpoint before context degrades and resumes cleanly in a brand-new top-level session with zero repo pollution. Full lookahead formulas, SQLite WAL leasing, and packaging details live in [ARCHITECTURE.md](ARCHITECTURE.md).
+Long coding sessions slow down, lose details, and pile up token costs, while auto-compaction often drops key progress. Baton Relay steps in before quality fades, moves your task cleanly into a fresh session with no manual copy-paste or repo clutter, and keeps agents as sharp, accurate, and lean as turn one.
 
 <div align="center">
   <picture>
