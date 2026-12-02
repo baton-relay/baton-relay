@@ -46,14 +46,10 @@
   </picture>
 </div>
 
-## 快速开始
+## 快速安装
 
-```bash
-agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
-unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
-python3 -B skills/baton-relay/scripts/baton.py --json pack --input-json handoff.json
-python3 -B skills/baton-relay/scripts/baton.py --json resume --claimer-id session_2
-```
+- **原生支持 Antigravity**：直接安装本仓库（`agy plugin install https://github.com/baton-relay/baton-relay`），或下载 Release 中的 `antigravity-plugin.zip` 解压后执行 `agy plugin install ./antigravity-plugin`，即刻启用自动预瞄与无感切窗。
+- **通用 Skill 支持其他 AI 客户端**（Claude Code、Codex、Gemini CLI、DeepSeek、Cursor 等）：直接将项目里的 `skills/baton-relay/` 文件夹（或 Release 中的 `baton-relay.zip` 解压目录）复制到客户端的 `skills/` 目录即生效；完整安装与校验见 [INSTALL.md](INSTALL.md)。
 
 ## 运行机制
 

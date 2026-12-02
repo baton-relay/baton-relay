@@ -44,14 +44,10 @@ Long coding sessions slow down, lose details, and pile up token costs, while aut
   </picture>
 </div>
 
-## Quick Start
+## Quick Install
 
-```bash
-agy plugin install ./antigravity-plugin && agy plugin validate --strict --json ./antigravity-plugin
-unzip dist/universal-skill/baton-relay.zip -d ./baton-relay-skill
-python3 -B skills/baton-relay/scripts/baton.py --json pack --input-json handoff.json
-python3 -B skills/baton-relay/scripts/baton.py --json resume --claimer-id session_2
-```
+- **Antigravity (Native Plugin):** Run `agy plugin install https://github.com/baton-relay/baton-relay` (or install `antigravity-plugin.zip` from Releases) for automatic lookahead & relay.
+- **Other AI Clients (Universal Skill: Claude Code, Codex, Gemini CLI, DeepSeek, Cursor):** Copy `skills/baton-relay/` (or unzip `baton-relay.zip`) into your client's `skills/` folder; see [INSTALL.md](INSTALL.md).
 
 ## How It Works
 
