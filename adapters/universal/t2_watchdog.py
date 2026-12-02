@@ -27,6 +27,7 @@ def _ensure_core_path() -> None:
     for cand in (
         repo_root / "src",
         repo_root / "scripts" / "baton.pyz",
+        repo_root / "scripts",
         repo_root / "dist" / "baton.pyz",
         repo_root / "skills" / "baton-relay" / "scripts",
     ):

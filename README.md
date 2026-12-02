@@ -46,8 +46,9 @@ Long coding sessions slow down, lose details, and pile up token costs, while aut
 
 ## Quick Install
 
+- **Ask Your AI Agent (Recommended):** Paste into your AI coding assistant: *"Install Baton Relay from https://github.com/baton-relay/baton-relay following INSTALL.md §1 (`scripts/install.py --dry-run` -> install -> `--verify`)."*
 - **Antigravity (Native Plugin):** Run `agy plugin install https://github.com/baton-relay/baton-relay` (or install `antigravity-plugin.zip` from Releases) for automatic lookahead & relay.
-- **Other AI Clients (Universal Skill: Claude Code, Codex, Gemini CLI, DeepSeek, Cursor):** Copy `skills/baton-relay/` (or unzip `baton-relay.zip`) into your client's `skills/` folder; see [INSTALL.md](INSTALL.md).
+- **Other AI Clients (Claude Code, Codex, Gemini CLI, DeepSeek, Cursor):** Run `python3 -B scripts/install.py --host <host> [--with-hooks]` or copy `skills/baton-relay/` into `skills/`; see [INSTALL.md](INSTALL.md).
 
 ## How It Works
 
@@ -101,7 +102,7 @@ Long coding sessions slow down, lose details, and pile up token costs, while aut
 | **Gemini CLI (`0.71.1`)** | T0 + T1 + T2 (`gemini-1m` `separate_input` window; `AfterModel` `included_in_input` capture) | **Live-Verified (`G1-G4` PASS)** (Skill discovery, `AfterModel` `10,605 -> 22,823` + dual advisory, 2-hop T2 & `2.69s` watchdog; excludes 108-trial CLI benchmark) |
 | **Cursor / OpenCode / Cline** | T0 CLI + Structural Fallback (`shared-128k` `51K/69K/83K`, `shared-64k` `21K/29K/35K`) | **T0 Structural Fallback** (`exit_gate`, `12` rounds, or `128 KiB` tool output) |
 
-Scope & references: Gemini CLI live verification covers `G1-G4` (excluding the 108-trial CLI benchmark) and `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)); full 5-column matrix, Claude Code boundaries, and `t2_loop.py` flags live in [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy), and `Q/I/C/M` formulas with SQLite WAL leasing in [ARCHITECTURE.md](ARCHITECTURE.md).
+Scope & references: Gemini CLI live verification covers `G1-G4` (excluding the 108-trial CLI benchmark) and `*Claude Desktop Code` in the benchmark chart is an unassisted parity baseline ([BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)); full 5-column matrix, Claude Code boundaries, and `t2_loop.py` flags live in [INSTALL.md](INSTALL.md#4-host-verification--github-topics-policy), and `Q/I/C/M` formulas with SQLite WAL leasing in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Security & Online Appendix Map
 
@@ -111,7 +112,7 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 | --- | --- |
 | [BENCHMARKS.md](BENCHMARKS.md) | 6 benchmark figures, P2/P3A/P3B/Desktop tables, 36-seed worst-case audit, 4-tier latency, replay guide |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Single-core layout, four-domain SQLite CAS mutex, Antigravity RPC & hooks, T0/T1/T2 & `Q/I/C/M` gate |
-| [INSTALL.md](INSTALL.md) | Supply-chain checks, Antigravity & Universal installs, `fig-cross-platform`, full 5-col client matrix |
+| [INSTALL.md](INSTALL.md) | AI-assisted installer (`scripts/install.py`), host paths, `fig-cross-platform`, 5-col matrix, supply-chain checks |
 | [SECURITY.md](SECURITY.md) | Threat model, `fig-tamper-demo` & `baton.py demo` JSON, 128-bit fencing, loopback RPC & leak sentinel |
 | [RFC.md](RFC.md) | One-page technical RFC proposing four native platform primitives for Antigravity |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | Immutable snapshot/manifest schemas, deterministic trimming order, and exit codes (`0..7`) |

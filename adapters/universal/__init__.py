@@ -19,6 +19,8 @@ def ensure_baton_core_importable() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     candidates = [
         repo_root / "src",
+        repo_root / "scripts" / "baton.pyz",
+        repo_root / "scripts",
         repo_root / "dist" / "baton.pyz",
         repo_root / "skills" / "baton-relay" / "scripts",
     ]

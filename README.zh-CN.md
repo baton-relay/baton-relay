@@ -48,8 +48,9 @@
 
 ## 快速安装
 
+- **让 AI 帮我安装（推荐）**：直接复制发给你的 AI 编码助手：“请按 `https://github.com/baton-relay/baton-relay` 的 `INSTALL.md` 第 1 节帮我安装并校验 Baton Relay（先 `--dry-run` 再安装并 `--verify`）。”
 - **原生支持 Antigravity**：直接安装本仓库（`agy plugin install https://github.com/baton-relay/baton-relay`），或下载 Release 中的 `antigravity-plugin.zip` 解压后执行 `agy plugin install ./antigravity-plugin`，即刻启用自动预瞄与无感切窗。
-- **通用 Skill 支持其他 AI 客户端**（Claude Code、Codex、Gemini CLI、DeepSeek、Cursor 等）：直接将项目里的 `skills/baton-relay/` 文件夹（或 Release 中的 `baton-relay.zip` 解压目录）复制到客户端的 `skills/` 目录即生效；完整安装与校验见 [INSTALL.md](INSTALL.md)。
+- **通用 Skill 支持其他 AI 客户端**（Claude Code、Codex、Gemini CLI、DeepSeek、Cursor 等）：运行 `python3 -B scripts/install.py --host <host> [--with-hooks]`，或把 `skills/baton-relay/` 复制到客户端 `skills/` 目录；详情见 [INSTALL.md](INSTALL.md)。
 
 ## 运行机制
 
@@ -109,7 +110,7 @@
 | **Gemini CLI（`0.71.1`）** | T0 + T1 + T2（`gemini-1m` `separate_input` 窗口；`AfterModel` `included_in_input` 采集） | **已实机验证（`G1-G4` 全绿）**（Skill 发现、`AfterModel` `10,605 -> 22,823` 与双 advisory、2 跳 T2 与 `2.69s` 看门狗；不含 108 次 CLI 基准） |
 | **Cursor / OpenCode / Cline** | T0 CLI + 结构兜底（`shared-128k` `51K/69K/83K`，`shared-64k` `21K/29K/35K`） | **T0 结构兜底**（`exit_gate`、`12` 轮或 `128 KiB` 工具输出） |
 
-范围与说明：Gemini CLI 实机范围覆盖 `G1-G4`（不含 108 次 CLI 基准），基准图中的 `*Claude Desktop Code` 为无辅助单会话对等基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）；完整五列遥测矩阵、Claude Code 边界与 `t2_loop.py` 参数见 [INSTALL.md](INSTALL.md#5-host-verification--github-topics-policy)，`Q/I/C/M` 公式与 SQLite WAL 四域租约见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+范围与说明：Gemini CLI 实机范围覆盖 `G1-G4`（不含 108 次 CLI 基准），基准图中的 `*Claude Desktop Code` 为无辅助单会话对等基线（[BENCHMARKS.md](BENCHMARKS.md#44-cross-ecosystem-client-parity--quadratic-prefix-tax-live_summary_v1json)）；完整五列遥测矩阵、Claude Code 边界与 `t2_loop.py` 参数见 [INSTALL.md](INSTALL.md#4-host-verification--github-topics-policy)，`Q/I/C/M` 公式与 SQLite WAL 四域租约见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 安全机制与英文在线附录导航
 
@@ -119,7 +120,7 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 | --- | --- |
 | [BENCHMARKS.md](BENCHMARKS.md) | 6 张基准图、P2/P3A/P3B/Desktop 数据表、36 种子最坏情形审计、四档延迟与复现指南 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 单核布局、四域 SQLite CAS 互斥锁、Antigravity RPC 与钩子、T0/T1/T2 与 `Q/I/C/M` 闸门 |
-| [INSTALL.md](INSTALL.md) | 供应链核验、Antigravity 与通用 Skill 安装、`fig-cross-platform` 与完整五列客户端矩阵 |
+| [INSTALL.md](INSTALL.md) | AI 辅助安装器（`scripts/install.py`）、路径速查、`fig-cross-platform`、五列矩阵与供应链核验 |
 | [SECURITY.md](SECURITY.md) | 威胁模型、`fig-tamper-demo` 与 `baton.py demo` JSON、128 位围栏、回环 RPC 与泄露哨兵 |
 | [RFC.md](RFC.md) | 向 Antigravity 提议四项原生平台原语的一页纸技术 RFC |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | 不可变快照与清单模式、确定性裁剪顺序及退出码定义（`0..7`） |

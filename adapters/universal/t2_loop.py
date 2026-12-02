@@ -33,6 +33,7 @@ def _ensure_core_path() -> None:
     for cand in (
         repo_root / "src",
         repo_root / "scripts" / "baton.pyz",
+        repo_root / "scripts",
         repo_root / "dist" / "baton.pyz",
         repo_root / "skills" / "baton-relay" / "scripts",
     ):
@@ -134,6 +135,7 @@ def resolve_baton_entrypoint(baton_path: Path | str | None = None) -> Path:
     repo_root = Path(__file__).resolve().parents[2]
     for cand in (
         repo_root / "scripts" / "baton.pyz",
+        repo_root / "scripts" / "baton.py",
         repo_root / "dist" / "baton.pyz",
         repo_root / "dist" / "universal-skill" / "baton-relay" / "scripts" / "baton.pyz",
         repo_root / "skills" / "baton-relay" / "scripts" / "baton.pyz",
