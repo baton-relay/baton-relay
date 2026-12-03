@@ -50,6 +50,11 @@ Building the `v0.1.0` reference plugin over Antigravity's `product.v1.Conversati
 **Compatibility**: Deferred dispatch requires an advertised host capability and explicit opt-in; older hosts continue to support manual resume.  
 **Non-goals**: Plugin handoff thresholds, cross-provider token pricing, and general-purpose transactional storage are outside this proposal.
 
+### Platform Conformance Contract (Proposed)
+
+- **Lost response (Gap 1).** Record the committed `conversation.id` and drop the `CreateConversation` response. Within the documented retention window, retry the identical authorized request with the same `request_id`. The retry returns the recorded ID. Exactly one conversation exists for that request and its initial prompt is enqueued once. A different prompt under that `request_id` is rejected without further effects.
+- **Deferred handoff (Gap 2).** After `Stop` returns and before dispatch commits, separately cancel the source turn, start a newer turn, or revoke target authorization. Each operation reaches a terminal outcome without creating a target conversation. The uninterrupted, authorized control creates one target. An unused one-time UI approval from the source cannot authorize the protected action there.
+
 ## 3. Reproducible Verification
 
 - **Public Release & Supply-Chain Attestation (`v0.1.0`, commit `db781f5`)**: Release `https://github.com/baton-relay/baton-relay/releases/tag/v0.1.0` (CI run `46798683589`, 6-matrix Ubuntu/macOS/Windows x Python 3.10/3.12; Release run `46799121857`) publishes `antigravity-plugin.zip`, `baton-relay.zip`, `baton.pyz`, and `SHA256SUMS` with SLSA Build Provenance. From the repository root: `gh attestation verify dist/antigravity-plugin.zip --repo baton-relay/baton-relay`, `python3 -B scripts/build_pyz.py --verify dist/baton.pyz`, and `python3 -B scripts/build_dist.py --verify`.

@@ -123,7 +123,7 @@ Baton Relay 将全部跨会话文本视为**被动不可信数据**，每次渲�
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 单核布局、四域 SQLite CAS 互斥锁、Antigravity RPC 与钩子、T0/T1/T2 与 `Q/I/C/M` 闸门 |
 | [INSTALL.md](INSTALL.md) | AI 辅助安装器（`scripts/install.py`）、路径速查、`fig-cross-platform`、五列矩阵与供应链核验 |
 | [SECURITY.md](SECURITY.md) | 威胁模型、`fig-tamper-demo` 与 `baton.py demo` JSON、128 位围栏、回环 RPC 与泄露哨兵 |
-| [RFC.md](RFC.md) | 向 Antigravity 提议四项原生平台原语的一页纸技术 RFC |
+| [RFC.md](RFC.md) | 向 Antigravity 提议四项原生平台原语的技术 RFC |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | 不可变快照与清单模式、确定性裁剪顺序及退出码定义（`0..7`） |
 
 ## 作者与官方渠道

@@ -115,7 +115,7 @@ Baton Relay treats every cross-session string as **passive untrusted data** wrap
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Single-core layout, four-domain SQLite CAS mutex, Antigravity RPC & hooks, T0/T1/T2 & `Q/I/C/M` gate |
 | [INSTALL.md](INSTALL.md) | AI-assisted installer (`scripts/install.py`), host paths, `fig-cross-platform`, 5-col matrix, supply-chain checks |
 | [SECURITY.md](SECURITY.md) | Threat model, `fig-tamper-demo` & `baton.py demo` JSON, 128-bit fencing, loopback RPC & leak sentinel |
-| [RFC.md](RFC.md) | One-page technical RFC proposing four native platform primitives for Antigravity |
+| [RFC.md](RFC.md) | Technical RFC proposing four native platform primitives for Antigravity |
 | [skills/baton-relay/references/PROTOCOL.md](skills/baton-relay/references/PROTOCOL.md) | Immutable snapshot/manifest schemas, deterministic trimming order, and exit codes (`0..7`) |
 
 ## Author & Official Channels
