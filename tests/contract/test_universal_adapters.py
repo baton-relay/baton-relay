@@ -127,7 +127,7 @@ class SkillAndPluginContractTests(unittest.TestCase):
 
         plugin = json.loads((REPO_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(plugin["name"], "baton-relay")
-        self.assertEqual(plugin["version"], "0.1.0")
+        self.assertEqual(plugin["version"], "0.1.1")
         self.assertEqual(plugin["license"], "Apache-2.0")
 
         claude_snip = json.loads((REPO_ROOT / "adapters" / "universal" / "claude_settings_snippet.json").read_text(encoding="utf-8"))

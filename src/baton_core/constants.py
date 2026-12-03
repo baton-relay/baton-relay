@@ -3,7 +3,7 @@
 
 """Protocol constants, limits, and stable exit codes for Baton Relay."""
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 SCHEMA_VERSION = "baton/v1"
 MANIFEST_SCHEMA_VERSION = "baton-manifest/v1"
 PLAN_SCHEMA_VERSION = "baton-plan/v1"

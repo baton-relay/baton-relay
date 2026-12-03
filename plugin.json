@@ -1,7 +1,7 @@
 {
   "name": "baton-relay",
   "displayName": "Baton Relay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic session handoff, SHA-256 artifact verification, and bounded context-horizon relay for coding agents.",
   "logo": "assets/logo.svg",
   "author": {

@@ -44,6 +44,41 @@ jobs:
           python -B scripts/build_dist.py --verify
           python -B scripts/build_pyz.py --verify dist/baton.pyz
 
+      - name: Execute exact hooks.json commands via OS shell (repo root and unpacked dist)
+        run: |
+          python -B -c "
+          import json, os, subprocess
+          from pathlib import Path
+          for root in (Path('.'), Path('dist/antigravity-plugin')):
+              cfg = json.loads((root / 'hooks.json').read_text(encoding='utf-8'))['baton-relay']
+              for event, entries in cfg.items():
+                  item = entries[0]['hooks'][0] if 'hooks' in entries[0] else entries[0]
+                  cmd = item['command']
+                  payload = {'toolCall': {'name': 'read_file', 'args': {'limit': 650}}} if event == 'PreToolUse' else ({'terminationReason': 'USER_CANCELED'} if event == 'Stop' else {})
+                  argv = ['cmd.exe', '/d', '/c', cmd] if os.name == 'nt' else ['sh', '-c', cmd]
+                  proc = subprocess.run(argv, cwd=str(root), input=json.dumps(payload), text=True, capture_output=True, check=False)
+                  assert proc.returncode == 0, (str(root), event, cmd, proc.returncode, proc.stderr, proc.stdout)
+                  out = json.loads(proc.stdout)
+                  if event == 'PreToolUse':
+                      assert out.get('decision') == 'allow' and out.get('reason'), (str(root), event, out)
+                  elif event == 'Stop':
+                      assert out.get('decision') == 'allow', (str(root), event, out)
+          print('[OK] Verified exact hooks.json commands across repo root and dist/antigravity-plugin')
+          "
+
+      - name: Verify shared plugin validator (unit coverage and optional pinned agy CLI)
+        run: |
+          python -B -m unittest discover -s tests/contract -p "test_installer.py" -v
+          python -B -m unittest discover -s tests/contract -p "test_dist_packaging.py" -v
+          python -B -m unittest discover -s tests/contract -p "test_leak_sentinel.py" -v
+          if command -v agy >/dev/null 2>&1; then
+            agy --version
+            python -B scripts/validate_plugin.py --mode source --json .
+            python -B scripts/validate_plugin.py --mode dist --json dist/antigravity-plugin
+          else
+            echo "[INFO] agy CLI not installed on runner; skipped live agy validation (unit filter + strict matrix verified)."
+          fi
+
       - name: Run 60s offline tamper demo and assert zero target repo pollution
         run: |
           python -B skills/baton-relay/scripts/baton.py demo

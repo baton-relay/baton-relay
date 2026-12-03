@@ -1,6 +1,6 @@
 {
   "name": "baton-relay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic session handoff snapshots, SHA-256 drift verification, and universal host adapters.",
   "license": "Apache-2.0",
   "author": {

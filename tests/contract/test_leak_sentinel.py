@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,10 +15,13 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import build_dist  # noqa: E402
 import leak_sentinel  # noqa: E402
 
 ZH_LABEL = "\u7b80\u4f53\u4e2d\u6587"
@@ -158,6 +162,46 @@ class LeakSentinelWhitelistTests(unittest.TestCase):
             self.assertIn(("pyz:README.zh-CN.md", "CJK_OR_FULLWIDTH_CHAR"), hits)
             self.assertIn(("dist/antigravity-plugin.zip:README.zh-CN.md", "LOCALIZED_DOC_IN_ARCHIVE"), hits)
             self.assertIn(("dist/antigravity-plugin.zip:README.zh-CN.md", "CJK_OR_FULLWIDTH_CHAR"), hits)
+
+    def test_root_agents_and_plugin_readme_are_pure_english_and_bundle_scoped(self) -> None:
+        root_agents = REPO_ROOT / "AGENTS.md"
+        plugin_readme = REPO_ROOT / "adapters" / "antigravity" / "PLUGIN_README.md"
+        self.assertTrue(root_agents.is_file())
+        self.assertTrue(plugin_readme.is_file())
+
+        for rel_label, fp in (("AGENTS.md", root_agents), ("adapters/antigravity/PLUGIN_README.md", plugin_readme)):
+            text = fp.read_text(encoding="utf-8")
+            local_findings: list[dict[str, str]] = []
+            leak_sentinel._scan_text(rel_label, text, [], local_findings)
+            self.assertEqual(local_findings, [], f"Sentinel findings in {rel_label}: {local_findings}")
+
+        readme_txt = plugin_readme.read_text(encoding="utf-8")
+        self.assertNotIn("README.zh-CN.md", readme_txt)
+        self.assertNotIn("docs/", readme_txt)
+        self.assertNotIn("docs/assets", readme_txt)
+
+        packaged_members = set(build_dist.ANTIGRAVITY_WHITELIST) | set(build_dist.ANTIGRAVITY_REMAPPED.keys()) | {build_dist.ANTIGRAVITY_PYZ_REL}
+        for match in re.finditer(r'(?:src|href)="([^"]+)"|\[[^\]]*\]\(([^)]+)\)', readme_txt):
+            target = (match.group(1) or match.group(2) or "").strip()
+            if not target or target.startswith(("http://", "https://", "#")):
+                continue
+            self.assertIn(target, packaged_members, f"PLUGIN_README.md references unbundled path: {target}")
+
+    def test_blocks_cjk_or_lang_switcher_in_plugin_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            _init_repo(
+                repo,
+                {
+                    "README.md": f"{SWITCHER_MD}\n\n# Baton Relay\n",
+                    "adapters/antigravity/PLUGIN_README.md": f"{SWITCHER_MD}\n\n# Baton Relay\n",
+                },
+            )
+            res = leak_sentinel.run_sentinel(repo, pyz_path=None, dist_dir=None, extra_blocklist=None)
+            self.assertFalse(res["ok"])
+            hits = {(f["target"], f["rule"]) for f in res["findings"]}
+            self.assertIn(("adapters/antigravity/PLUGIN_README.md", "CJK_OR_FULLWIDTH_CHAR"), hits)
 
 
 if __name__ == "__main__":

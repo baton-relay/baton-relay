@@ -20,6 +20,14 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
+try:
+    from scripts import validate_plugin
+except ImportError:
+    _SCRIPTS_DIR = Path(__file__).resolve().parent
+    if str(_SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(_SCRIPTS_DIR))
+    import validate_plugin
+
 ALL_HOSTS = ("auto", "antigravity", "claude", "codex", "gemini", "dsh", "cursor", "generic")
 DETECT_ORDER = ("antigravity", "claude", "codex", "gemini", "dsh", "cursor")
 STANDALONE_HOSTS = ("claude", "codex", "gemini", "dsh", "cursor", "generic")
@@ -697,6 +705,13 @@ def _uninstall_standalone(
     }
 
 
+def _antigravity_validate_step(source_root: Path, mode: str) -> str:
+    if mode == validate_plugin.MODE_DIST:
+        return f"agy plugin validate --strict {source_root}"
+    val_script = Path(__file__).resolve().with_name("validate_plugin.py")
+    return f"{Path(sys.executable).name} -B {val_script} --mode source {source_root}"
+
+
 def _handle_antigravity(
     action: str,
     source_root: Path,
@@ -707,7 +722,13 @@ def _handle_antigravity(
     isolated_home: bool,
 ) -> dict[str, Any]:
     agy_bin = shutil.which("agy")
-    val_cmd = [agy_bin or "agy", "plugin", "validate", "--strict", "--json", str(source_root)]
+    mode = validate_plugin.detect_validate_mode(source_root)
+    val_script = Path(__file__).resolve().with_name("validate_plugin.py")
+    val_cmd = (
+        validate_plugin.build_validate_command(source_root, mode=mode, agy_bin=agy_bin)
+        if mode == validate_plugin.MODE_DIST
+        else [sys.executable, "-B", str(val_script), "--mode", "source", "--json", str(source_root)]
+    )
     inst_cmd = [agy_bin or "agy", "plugin", "install", str(source_root)]
     uninst_cmd = [agy_bin or "agy", "plugin", "uninstall", "baton-relay"]
     warnings: list[str] = []
@@ -722,11 +743,12 @@ def _handle_antigravity(
         if dry_run:
             if not agy_bin:
                 warnings.append("agy CLI not found on PATH; showing planned plugin commands.")
-            next_steps.append(f"agy plugin validate --strict {source_root}")
+            next_steps.append(_antigravity_validate_step(source_root, mode))
             next_steps.append(f"agy plugin install {source_root}")
             return {
                 "host": "antigravity",
                 "ok": True,
+                "validate_mode": mode,
                 "installed_dir": str(home_dir / ".gemini" / "antigravity"),
                 "adapters_synced": False,
                 "hooks_updated": False,
@@ -738,11 +760,12 @@ def _handle_antigravity(
         if isolated_home or not agy_bin:
             reason = "isolated --home-dir set" if isolated_home else "agy CLI not found on PATH"
             warnings.append(f"Skipped invoking global agy plugin install ({reason}).")
-            next_steps.append(f"agy plugin validate --strict {source_root}")
+            next_steps.append(_antigravity_validate_step(source_root, mode))
             next_steps.append(f"agy plugin install {source_root}")
             return {
                 "host": "antigravity",
                 "ok": bool(isolated_home),
+                "validate_mode": mode,
                 "installed_dir": str(home_dir / ".gemini" / "antigravity"),
                 "adapters_synced": False,
                 "hooks_updated": False,
@@ -750,15 +773,26 @@ def _handle_antigravity(
                 "warnings": warnings,
                 "next_steps": next_steps,
             }
-        v_proc = subprocess.run(val_cmd, capture_output=True, text=True, check=False)
-        if v_proc.returncode != 0:
-            raise InstallError("PLUGIN_VALIDATE_FAILED", v_proc.stderr.strip() or v_proc.stdout.strip())
+        val_res = validate_plugin.validate_plugin(source_root, mode=mode, agy_bin=agy_bin)
+        if not val_res["ok"]:
+            raise InstallError(
+                "PLUGIN_VALIDATE_FAILED",
+                str(val_res.get("message") or val_res.get("stderr") or "Antigravity plugin validation failed."),
+                detail={
+                    "validate_mode": mode,
+                    "findings": val_res.get("findings", []),
+                    "blocking_findings": val_res.get("blocking_findings", []),
+                    "filtered_findings": val_res.get("filtered_findings", []),
+                },
+            )
         i_proc = subprocess.run(inst_cmd, capture_output=True, text=True, check=False)
         if i_proc.returncode != 0:
             raise InstallError("PLUGIN_INSTALL_FAILED", i_proc.stderr.strip() or i_proc.stdout.strip())
         return {
             "host": "antigravity",
             "ok": True,
+            "validate_mode": mode,
+            "validation": val_res,
             "installed_dir": str(home_dir / ".gemini" / "antigravity"),
             "adapters_synced": True,
             "hooks_updated": False,
@@ -856,7 +890,8 @@ def run_installer(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         if standalone_det:
             targets = standalone_det
             if "antigravity" in detected_hosts:
-                next_steps.append(f"agy plugin validate --strict {source_dir}")
+                ag_mode = validate_plugin.detect_validate_mode(source_dir)
+                next_steps.append(_antigravity_validate_step(source_dir, ag_mode))
                 next_steps.append(f"agy plugin install {source_dir}")
         elif "antigravity" in detected_hosts:
             targets = ["antigravity"]
@@ -866,8 +901,9 @@ def run_installer(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if args.target_dir is not None and len(targets) > 1:
         raise InstallError("AMBIGUOUS_TARGET_DIR", "--target-dir requires a single target host (specify --host).")
 
+    needs_standalone_layout = any(t != "antigravity" for t in targets)
     layout: dict[str, Any] | None = None
-    if action in ("install", "dry_run"):
+    if action in ("install", "dry_run") and needs_standalone_layout:
         layout = _resolve_source_layout(source_dir)
 
     results: list[dict[str, Any]] = []
@@ -876,7 +912,11 @@ def run_installer(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
 
     for target in targets:
         if target == "antigravity":
-            has_manifest = layout["has_plugin_manifest"] if layout else (source_dir / "plugin.json").is_file()
+            has_manifest = (
+                layout["has_plugin_manifest"]
+                if layout
+                else ((source_dir / "plugin.json").is_file() and (source_dir / "hooks.json").is_file())
+            )
             res = _handle_antigravity(
                 action,
                 source_dir,

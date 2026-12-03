@@ -15,12 +15,14 @@ baton-relay/
     scripts/baton_core/               # CI-verified byte-identical mirror of src/baton_core/
     references/                       # PROTOCOL.md and HOST_ADAPTERS.md
   adapters/
-    antigravity/                      # Official Connect HTTP+JSON RPC + 5 lifecycle hooks
+    antigravity/                      # Official Connect HTTP+JSON RPC, 5 hooks, launch_hook.cmd & PLUGIN_README.md
     universal/                        # T1 non-blocking hook advisor + T2 headless loop & hop watchdog
   scripts/
     sync_skill_tree.py                # Mirrors src/baton_core/ -> skills/baton-relay/scripts/baton_core/
     build_pyz.py                      # Deterministic stdlib zipapp builder & --verify checker
     build_dist.py                     # Deterministic dual-suite packager & SHA256SUMS generator
+    validate_plugin.py                # Shared source/dist agy plugin validate wrapper (used by CI & install.py)
+    install.py                        # Unified cross-host offline installer (--dry-run / --verify / --uninstall)
     leak_sentinel.py                  # Release hygiene scanner (tree, Git history, tags, zips)
   bench/                              # Paired 4-arm + 3-ablation synthetic SWE benchmark suite
   tests/contract/                     # Contract, isolation, fault-injection, and packaging tests
@@ -50,7 +52,7 @@ flowchart TB
 ### Git Plaintext vs. Release Zipapp Split
 
 - **Git source tree**: Stores zero `.pyz` binaries. `scripts/sync_skill_tree.py --check` enforces exact relative-path and byte parity between `src/baton_core/` and `skills/baton-relay/scripts/baton_core/`, preventing broken symlinks during subdirectory extraction (`npx skills add`) and eliminating opaque binary blobs in source review.
-- **GitHub Release archives**: `scripts/build_pyz.py` constructs `dist/baton.pyz` from an explicit source whitelist with LF normalization, lexicographical member sorting, fixed ZIP timestamp (`1980-01-01 00:00:00`), fixed permissions, `ZIP_STORED`, and zero `.pyc` bytecode. `scripts/build_dist.py` embeds that byte-identical `baton.pyz` into both `dist/antigravity-plugin.zip` (`skills/baton-relay/scripts/baton.pyz`) and `dist/universal-skill/baton-relay.zip` (`baton-relay/scripts/baton.pyz`), with no duplicate source tree inside either archive.
+- **GitHub Release archives**: `scripts/build_pyz.py` constructs `dist/baton.pyz` from an explicit source whitelist with LF normalization, lexicographical member sorting, fixed ZIP timestamp (`1980-01-01 00:00:00`), fixed permissions, `ZIP_STORED`, and zero `.pyc` bytecode. `scripts/build_dist.py` embeds that byte-identical `baton.pyz` into both `dist/antigravity-plugin.zip` (`skills/baton-relay/scripts/baton.pyz`) and `dist/universal-skill/baton-relay.zip` (`baton-relay/scripts/baton.pyz`), maps `adapters/antigravity/PLUGIN_README.md` to package-root `README.md`, preserves `adapters/antigravity/launch_hook.cmd` as LF + `0o100755`, excludes repository-root `AGENTS.md` (keeping `rules/AGENTS.md` so the packaged plugin passes bare `agy plugin validate --strict --json`), and omits duplicate source trees inside either archive.
 
 ## 2. Canonical Snapshot, Manifest, and Streaming Focus
 
@@ -98,15 +100,16 @@ flowchart LR
 
 The native adapter communicates exclusively via documented local Connect HTTP+JSON RPCs (`product.v1.ConversationService`) over `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`:
 
-- **Transport & Model Safety**: Enforces local loopback (`localhost`, `127.0.0.1`, `::1`), plain `http://`, proxy bypass, and no redirects. Requires explicit valid target model IDs or mapped aliases (`flash_lite`, `flash`, `pro`); missing or unmapped model names fail closed (`MODEL_MAPPING_MISSING`) rather than silently falling back.
-- **Reconciliation**: Transport timeouts or dropped responses mark the dispatch intent `unknown`. Recovery paginates `ListConversations` (`parentConversationId: ""`, `includeArchived: true`) filtering by the immutable `creation_tag`; zero hits allow safe inspection, one hit binds deterministically, and multiple hits halt for human review.
+- **Cross-Platform Hook Bootstrap & Strict `protojson` Compliance**: All 5 entries in `hooks.json` invoke `./adapters/antigravity/launch_hook.cmd --event <Event>` (LF-only, `0o100755`, Batch/POSIX polyglot) which resolves a working Python `>= 3.10` (`BATON_PYTHON`, `python3`, `python`, or Windows `py -3`) before executing `adapters/antigravity/run_hook.py` (which strips leading UTF-8 BOMs from stdin). Every hook event strictly outputs only fields accepted by the `agy 1.5.21` `protojson` schema (no undeclared keys).
+- **Transport, Model & Workspace Safety**: Enforces local loopback (`localhost`, `127.0.0.1`, `::1`), plain `http://`, proxy bypass, and no redirects. Requires explicit valid target model IDs or mapped aliases (`flash_lite`, `flash`, `pro`, or mapped `auto`); missing or unmapped model names fail closed (`MODEL_MAPPING_MISSING`) rather than silently falling back. Target workspaces are resolved against `cwd` and `workspacePaths[]`; ambiguous multi-root payloads skip auto-dispatch.
+- **Reconciliation (`run_hook.py --reconcile <handoff_id>`)**: Transport timeouts or dropped responses after server commit (`commit_then_drop`) persist `unknown` on the dispatch intent, keep the pending handoff lease, and raise `UnknownEffectError` across SQLite DB reopens to prevent blind duplicate `CreateConversation` calls. Explicit CLI recovery (`python3 -B adapters/antigravity/run_hook.py --reconcile <handoff_id>`) paginates `ListConversations` (`parentConversationId: ""`, `includeArchived: true`) by immutable `creation_tag`: `0` hits -> `not_found`/`pending` (exit `1`), `1` top-level hit -> `reconciled`/`bound` (exit `0`), `>= 2` hits -> `ambiguous`/`pending` (exit `2`, halting for human review).
 - **Title Preservation**: Post-claim `UpdateConversation` patches only intended fields, checks for concurrent human title edits, and skips archiving unless explicitly configured.
 - **Lifecycle Hooks (`hooks.json`)**:
-  - `SessionStart`: Injects a single-use claim prompt only for tagged newly dispatched sessions; never duplicates delivery or elevates `--focus` slices into trusted instructions.
-  - `PreToolUse`: Emits non-blocking warnings for large un-sliced reads (`> 48 KiB` or `> 500` lines).
-  - `PreInvocation`: Resolves adaptive thresholds via `gate_policy.py` (defaulting to provisional `antigravity-1m`, `1M / 32K -> 75K / 100K / 120K`) and emits deduplicated context-horizon lookahead advice.
-  - `PostInvocation`: Records bounded telemetry observations when verified usage fields are emitted; degrades safely to `unknown` when optional token fields are absent.
-  - `Stop`: Dispatches only for top-level idle sessions (`terminationReason == "NO_TOOL_CALL"`, `fullyIdle == true`, `continuationActive == false`, `auto_relay_allowed == true`) with strict timeout (`<= 2.0 s`), never blocking on remote ACK.
+  - `SessionStart`: Relies on `CreateConversation.prompt` as the primary recovery pointer; only supplements a single-use claim prompt when target session identity and delivery status are verifiable, avoiding false redelivery when standard payloads omit custom fields, and never elevating `--focus` slices into trusted instructions.
+  - `PreToolUse`: Parses official `toolCall.name` / `toolCall.args` (including capitalized `Path` on `read_file`, with legacy input fallback), enforces strict `> 500` lines or `> 48 KiB` boundaries (exact boundary allowed silently), and emits strict `protojson` `{"decision": "allow", "reason": ...}` non-blocking advisories.
+  - `PreInvocation`: Resolves adaptive thresholds via `gate_policy.py` (defaulting to provisional `antigravity-1m`, `1M / 32K -> 75K / 100K / 120K`), preserves `confidence`, `cache_creation_tokens`, model, and sample identifiers across telemetry round-trips (downgrading legacy records lacking provenance to `unknown`), and emits `injectSteps[].systemMessage` separating model-facing instructions (inner `systemMessage`, live-verified on `agy 1.5.21`) from documented user-facing notices (empty `systemMessage` + `metadata.user_markdown`, accepted by strict `protojson` without leaking to the model; inline UI display is a documented host UI contract not emitted in headless `stream-json`).
+  - `PostInvocation`: Records faithful `invocationNum` and `initialNumSteps` progress counts from standard stdin. On `agy 1.5.21`, standard `PostInvocation` payloads carry zero token telemetry fields, so numeric gating remains `unknown` (falling back to T0 structural thresholds unless verified extended telemetry is supplied).
+  - `Stop`: Uses a strict allowlist (`terminationReason == "NO_TOOL_CALL"`, `fullyIdle == true`, `continuationActive == false`, empty `error`, verified non-terminal manifest, and explicit opt-in); all 9 documented `ExecutorTerminationReason` values (including `USER_CANCELED` and `MAX_TOKEN_BUDGET_EXCEEDED`) and default official payloads produce `0` conversations. Note that `0.05-2.0 s` is the **per-RPC transport timeout**, not an end-to-end `Stop` ceiling: synchronous `Stop` may chain `GetConversation` + `CreateConversation` plus up to `3 s` of SQLite lock wait (`busy_timeout`). Ambiguous `unknown` dispatch outcomes are surfaced to stderr/status artifacts for explicit `--reconcile` recovery rather than silently discarded or blindly retried.
 
 ## 5. Universal Progressive Tiers (`adapters/universal/`)
 

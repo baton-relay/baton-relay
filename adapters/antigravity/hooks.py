@@ -41,6 +41,7 @@ from baton_core.constants import (  # noqa: E402
     MAX_GATE_LINE_BYTES,
     MAX_GATE_TAIL_BYTES,
     TERMINAL_BATON_STATES,
+    USAGE_CONFIDENCE,
     USAGE_SCOPES,
 )
 from baton_core.context_gate import (  # noqa: E402
@@ -78,6 +79,25 @@ def _to_int(val: Any) -> int | None:
     if isinstance(val, (int, float)):
         return int(val)
     return None
+
+
+def _first_int(mapping: Mapping[str, Any], *keys: str) -> int | None:
+    for key in keys:
+        if key in mapping:
+            val = _to_int(mapping.get(key))
+            if val is not None:
+                return val
+    return None
+
+
+def make_model_inject_step(instruction: str) -> dict[str, Any]:
+    """Build agy 1.5.21 documented model-facing injectStep payload."""
+    return {"systemMessage": {"systemMessage": instruction}}
+
+
+def make_user_notice_inject_step(user_markdown: str) -> dict[str, Any]:
+    """Build agy 1.5.21 documented user-only notice injectStep with empty model text."""
+    return {"systemMessage": {"systemMessage": "", "metadata": {"user_markdown": user_markdown}}}
 
 
 def _resolve_store(store: BatonStore | None) -> BatonStore:
@@ -189,13 +209,14 @@ def handle_session_start(
         return {}
 
     conv_id = _conversation_id(payload)
-    initial_prompt_sent = payload.get("initialPromptSent") is True
+    target_session_id = str(matched.get("target_session_id") or "").strip()
+    raw_ips = payload.get("initialPromptSent") if "initialPromptSent" in payload else payload.get("initial_prompt_sent")
     prompt_text = _flatten_prompt_text(payload.get("prompt"))
     has_resume_in_prompt = (
         f"Use baton-relay to resume handoff {handoff_id}." in prompt_text
         or ("baton-relay" in prompt_text.lower() and handoff_id in prompt_text)
     )
-    if initial_prompt_sent or has_resume_in_prompt:
+    if raw_ips is True or has_resume_in_prompt:
         claim_hook_delivery(
             resolved_store,
             handoff_id,
@@ -208,6 +229,12 @@ def handle_session_start(
     if existing is not None:
         return {}
 
+    # Prefer CreateConversation.prompt; inject only when both target session and undelivered state are verified.
+    target_verified = bool(conv_id and target_session_id and conv_id == target_session_id)
+    intent_undelivered = matched.get("undelivered") is True or str(matched.get("delivery_state") or "") == "undelivered"
+    if not target_verified or (raw_ips is not False and not intent_undelivered):
+        return {}
+
     claimed = claim_hook_delivery(
         resolved_store,
         handoff_id,
@@ -218,18 +245,24 @@ def handle_session_start(
         return {}
 
     instruction = f"Use baton-relay to resume handoff {handoff_id}."
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "SessionStart",
-            "additionalContext": instruction,
-        },
-        "additionalContext": instruction,
-    }
+    return {"injectSteps": [make_model_inject_step(instruction)]}
 
 
 def _build_read_advisory(payload: Mapping[str, Any], worktree: Path | None) -> str | None:
+    tool_call = (
+        payload.get("toolCall")
+        if isinstance(payload.get("toolCall"), Mapping)
+        else payload.get("tool_call")
+        if isinstance(payload.get("tool_call"), Mapping)
+        else {}
+    )
     tool_name = str(
-        payload.get("tool_name") or payload.get("toolName") or payload.get("tool") or ""
+        tool_call.get("name")
+        or tool_call.get("toolName")
+        or payload.get("tool_name")
+        or payload.get("toolName")
+        or payload.get("tool")
+        or ""
     ).strip().lower()
     if not tool_name:
         return None
@@ -237,7 +270,13 @@ def _build_read_advisory(payload: Mapping[str, Any], worktree: Path | None) -> s
         return None
 
     raw_input = (
-        payload.get("tool_input")
+        tool_call.get("args")
+        if isinstance(tool_call.get("args"), Mapping)
+        else tool_call.get("arguments")
+        if isinstance(tool_call.get("arguments"), Mapping)
+        else tool_call.get("input")
+        if isinstance(tool_call.get("input"), Mapping)
+        else payload.get("tool_input")
         if isinstance(payload.get("tool_input"), Mapping)
         else payload.get("toolInput")
         if isinstance(payload.get("toolInput"), Mapping)
@@ -246,16 +285,11 @@ def _build_read_advisory(payload: Mapping[str, Any], worktree: Path | None) -> s
         else {}
     )
 
-    limit_val = _to_int(
-        raw_input.get("limit") or raw_input.get("line_count") or raw_input.get("lineCount") or payload.get("limit")
-    )
-    start_line = _to_int(
-        raw_input.get("StartLine")
-        or raw_input.get("start_line")
-        or raw_input.get("startLine")
-        or raw_input.get("offset")
-    )
-    end_line = _to_int(raw_input.get("EndLine") or raw_input.get("end_line") or raw_input.get("endLine"))
+    limit_val = _first_int(raw_input, "limit", "line_count", "lineCount", "numLines")
+    if limit_val is None:
+        limit_val = _first_int(payload, "limit", "line_count", "lineCount")
+    start_line = _first_int(raw_input, "StartLine", "start_line", "startLine", "offset")
+    end_line = _first_int(raw_input, "EndLine", "end_line", "endLine")
     span = (
         (end_line - start_line + 1)
         if (start_line is not None and end_line is not None and end_line >= start_line)
@@ -268,12 +302,9 @@ def _build_read_advisory(payload: Mapping[str, Any], worktree: Path | None) -> s
             "prefer narrow line slices or baton resume --focus to protect context budget."
         )
 
-    explicit_bytes = _to_int(
-        raw_input.get("byte_size")
-        or raw_input.get("bytes")
-        or raw_input.get("byteCount")
-        or payload.get("byte_size")
-    )
+    explicit_bytes = _first_int(raw_input, "byte_size", "bytes", "byteCount")
+    if explicit_bytes is None:
+        explicit_bytes = _first_int(payload, "byte_size", "bytes", "byteCount")
     if explicit_bytes is not None and explicit_bytes > LARGE_READ_BYTES_THRESHOLD:
         return (
             f"Large read advisory: requested {explicit_bytes} B (> {LARGE_READ_BYTES_THRESHOLD} B); "
@@ -281,7 +312,8 @@ def _build_read_advisory(payload: Mapping[str, Any], worktree: Path | None) -> s
         )
 
     raw_path = str(
-        raw_input.get("file_path")
+        raw_input.get("Path")
+        or raw_input.get("file_path")
         or raw_input.get("path")
         or raw_input.get("TargetFile")
         or raw_input.get("AbsolutePath")
@@ -320,11 +352,7 @@ def handle_pre_tool_use(
         return {"decision": "allow"}
     return {
         "decision": "allow",
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": advisory,
-        },
-        "advisory": advisory,
+        "reason": advisory,
     }
 
 
@@ -354,35 +382,44 @@ def _observation_from_mapping(
     usage_scope = raw_scope if raw_scope in USAGE_SCOPES else "unknown"
 
     step_idx, parent_id, _ = extract_event_metadata(dict(entry))
-    out = _to_int(usage.get("output_tokens") if "output_tokens" in usage else usage.get("completion_tokens"))
+    out = _first_int(usage, "output_tokens", "completion_tokens")
     msg = entry.get("message") if isinstance(entry.get("message"), Mapping) else {}
     raw_model = msg.get("model") or entry.get("model") or usage.get("model")
     model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
-    raw_req = entry.get("requestId") or entry.get("request_id") or msg.get("id") or entry.get("uuid")
+    raw_req = (
+        entry.get("requestId")
+        or entry.get("request_id")
+        or entry.get("sample_id")
+        or entry.get("sampleId")
+        or msg.get("id")
+        or entry.get("uuid")
+    )
     req_id = str(raw_req).strip() if isinstance(raw_req, str) and raw_req.strip() else None
+    raw_conf = str(entry.get("confidence") or usage.get("confidence") or "").strip()
+    explicit_conf = raw_conf if raw_conf in USAGE_CONFIDENCE else None
 
-    inp = _to_int(usage.get("input_tokens") if "input_tokens" in usage else usage.get("prompt_tokens"))
-    if inp is not None:
-        cached = _to_int(
-            usage.get("cached_tokens") if "cached_tokens" in usage else usage.get("cache_read_input_tokens")
-        )
-        cache_create = _to_int(
-            usage.get("cache_creation_tokens")
-            if "cache_creation_tokens" in usage
-            else usage.get("cache_creation_input_tokens")
-        )
-        conf = "context_exact" if (usage_scope == "single_turn" and cache_sem != "unknown") else "unknown"
-        if conf == "context_exact" or usage_scope == "cumulative" or (
-            usage_scope == "single_turn" and cache_sem == "unknown"
-        ):
+    inp = _first_int(usage, "input_tokens", "prompt_tokens")
+    cached = _first_int(usage, "cached_tokens", "cache_read_input_tokens")
+    if cached is None:
+        cached = _first_int(entry, "cached_tokens", "cache_read_input_tokens")
+    cache_create = _first_int(usage, "cache_creation_tokens", "cache_creation_input_tokens")
+    if cache_create is None:
+        cache_create = _first_int(entry, "cache_creation_tokens", "cache_creation_input_tokens")
+    est = _first_int(entry, "estimated_tokens")
+    if est is None:
+        est = _first_int(usage, "estimated_tokens")
+
+    if explicit_conf == "context_estimated" or (inp is None and est is not None):
+        eff_est = inp if inp is not None else est
+        if eff_est is not None and eff_est >= 0 and usage_scope in ("single_turn", "unknown"):
             return UsageObservation(
-                input_tokens=inp,
-                cached_tokens=cached,
+                input_tokens=eff_est,
+                cached_tokens=cached if cached is not None else 0,
                 output_tokens=out,
-                cache_semantics=cache_sem,
-                usage_scope=usage_scope,
-                confidence=conf,
-                source=str(entry.get("source") or "antigravity_usage"),
+                cache_semantics=(cache_sem if cache_sem != "unknown" else "included_in_input"),
+                usage_scope="single_turn",
+                confidence="context_estimated",
+                source=str(entry.get("source") or "antigravity_estimated"),
                 step_idx=step_idx,
                 parent_conversation_id=parent_id,
                 cache_creation_tokens=cache_create,
@@ -390,18 +427,22 @@ def _observation_from_mapping(
                 model=model,
             )
 
-    est = _to_int(entry.get("estimated_tokens") or usage.get("estimated_tokens"))
-    if est is not None and est >= 0 and usage_scope in ("single_turn", "unknown"):
+    if inp is not None:
+        if explicit_conf in ("billing_cumulative", "unknown"):
+            conf = explicit_conf
+        else:
+            conf = "context_exact" if (usage_scope == "single_turn" and cache_sem != "unknown") else "unknown"
         return UsageObservation(
-            input_tokens=est,
-            cached_tokens=0,
+            input_tokens=inp,
+            cached_tokens=cached,
             output_tokens=out,
-            cache_semantics="included_in_input",
-            usage_scope="single_turn",
-            confidence="context_estimated",
-            source=str(entry.get("source") or "antigravity_estimated"),
+            cache_semantics=cache_sem,
+            usage_scope=usage_scope,
+            confidence=conf,
+            source=str(entry.get("source") or "antigravity_usage"),
             step_idx=step_idx,
             parent_conversation_id=parent_id,
+            cache_creation_tokens=cache_create,
             request_id=req_id,
             model=model,
         )
@@ -446,6 +487,30 @@ def _read_stored_telemetry(log_path: Path, *, max_points: int = 8) -> list[Usage
         if isinstance(obj, Mapping):
             obs = _observation_from_mapping(obj)
             if obs is not None:
+                has_disc = (
+                    isinstance(obj.get("confidence"), str)
+                    and obj.get("confidence") in USAGE_CONFIDENCE
+                    and isinstance(obj.get("cache_semantics"), str)
+                    and isinstance(obj.get("usage_scope"), str)
+                    and "cache_creation_tokens" in obj
+                    and "model" in obj
+                    and ("request_id" in obj or "sample_id" in obj)
+                )
+                if not has_disc or obj.get("confidence") == "unknown":
+                    obs = UsageObservation(
+                        input_tokens=obs.input_tokens,
+                        cached_tokens=obs.cached_tokens,
+                        output_tokens=obs.output_tokens,
+                        cache_semantics="unknown",
+                        usage_scope="unknown",
+                        confidence="unknown",
+                        source=obs.source,
+                        step_idx=obs.step_idx,
+                        parent_conversation_id=obs.parent_conversation_id,
+                        cache_creation_tokens=obs.cache_creation_tokens,
+                        request_id=obs.request_id,
+                        model=obs.model,
+                    )
                 out.append(obs)
     return out[-max_points:]
 
@@ -514,20 +579,43 @@ def handle_pre_invocation(
         lookahead_start=policy.lookahead_start,
     )
 
-    if gate.action not in ("soft_warn", "soft_handoff", "hard_stop"):
-        return default_resp
-
     dedup_conv = conv_id or _SAFE_CONV_FALLBACK
-    if not claim_gate_warning(resolved_store, dedup_conv, gate.action, step_idx=gate.step_idx):
-        return default_resp
+    if gate.action in ("soft_warn", "soft_handoff", "hard_stop"):
+        if not claim_gate_warning(resolved_store, dedup_conv, gate.action, step_idx=gate.step_idx):
+            return default_resp
+        horizon_note = f"{gate.horizon_steps:.2f}" if gate.horizon_steps is not None else "n/a"
+        msg = (
+            f"[Baton Relay] Context pressure ({gate.action}, effective_tokens={gate.effective_tokens}, "
+            f"horizon_steps={horizon_note}): finish the current atomic task and pack a verified "
+            "baton snapshot before context exhaustion."
+        )
+        return {"injectSteps": [make_model_inject_step(msg)], "terminationBehavior": ""}
 
-    horizon_note = f"{gate.horizon_steps:.2f}" if gate.horizon_steps is not None else "n/a"
-    msg = (
-        f"[Baton Relay] Context pressure ({gate.action}, effective_tokens={gate.effective_tokens}, "
-        f"horizon_steps={horizon_note}): finish the current atomic task and pack a verified "
-        "baton snapshot before context exhaustion."
-    )
-    return {"injectSteps": [{"text": msg}], "terminationBehavior": ""}
+    if gate.action == "unknown":
+        prog: Mapping[str, Any] = {}
+        pp = _progress_path(resolved_store, conv_id) if conv_id else None
+        if pp is not None and pp.is_file():
+            try:
+                loaded = json.loads(pp.read_text(encoding="utf-8"))
+                if isinstance(loaded, Mapping):
+                    prog = loaded
+            except (OSError, json.JSONDecodeError):
+                prog = {}
+        tool_turns = _first_int(payload, "topLevelToolTurns", "top_level_tool_turns", "toolTurns", "tool_turns")
+        if tool_turns is None:
+            tool_turns = _first_int(prog, "topLevelToolTurns")
+        tool_bytes = _first_int(payload, "deliveredToolOutputBytes", "toolOutputBytes", "tool_output_bytes")
+        if tool_bytes is None:
+            tool_bytes = _first_int(prog, "deliveredToolOutputBytes")
+        stage_exit = payload.get("stageExit") is True or payload.get("stage_exit") is True or str(prog.get("stage") or "") == "exit"
+        if (tool_turns is not None and tool_turns >= 12) or (tool_bytes is not None and tool_bytes >= 128 * 1024) or stage_exit:
+            if claim_gate_warning(resolved_store, dedup_conv, "structural_handoff", step_idx=gate.step_idx):
+                s_msg = (
+                    f"[Baton Relay] Structural handoff boundary (numeric_gate=unknown, tool_turns={tool_turns}, "
+                    f"tool_output_bytes={tool_bytes}): pack a verified baton snapshot before continuing."
+                )
+                return {"injectSteps": [make_model_inject_step(s_msg)], "terminationBehavior": ""}
+    return default_resp
 
 
 def handle_post_invocation(
@@ -546,17 +634,24 @@ def handle_post_invocation(
     obs = _observation_from_mapping(payload)
     if obs is not None and not is_subagent:
         log_path = _usage_log_path(resolved_store, conv_id)
+        raw_sid = payload.get("sample_id") or payload.get("sampleId") or obs.request_id
+        sample_id = str(raw_sid).strip() if isinstance(raw_sid, str) and raw_sid.strip() else None
         record = {
             "recorded_at": utc_now_iso(),
             "conversationId": conv_id,
             "stepIdx": step_idx,
             "input_tokens": obs.input_tokens,
             "cached_tokens": obs.cached_tokens,
+            "cache_creation_tokens": obs.cache_creation_tokens,
             "output_tokens": obs.output_tokens,
-            "estimated_tokens": _to_int(payload.get("estimated_tokens")),
+            "estimated_tokens": _first_int(payload, "estimated_tokens"),
             "cache_semantics": obs.cache_semantics,
             "usage_scope": obs.usage_scope,
             "confidence": obs.confidence,
+            "model": obs.model,
+            "request_id": obs.request_id,
+            "sample_id": sample_id,
+            "source": obs.source,
         }
         try:
             with log_path.open("a", encoding="utf-8") as fh:
@@ -571,6 +666,11 @@ def handle_post_invocation(
         "parentConversationId": parent_id,
         "is_subagent": is_subagent,
         "stepIdx": step_idx,
+        "invocationNum": _first_int(payload, "invocationNum", "invocation_num"),
+        "initialNumSteps": _first_int(payload, "initialNumSteps", "initial_num_steps"),
+        "numericGateStatus": "evaluated" if obs is not None else "unknown",
+        "topLevelToolTurns": _first_int(payload, "topLevelToolTurns", "top_level_tool_turns", "toolTurns", "tool_turns"),
+        "deliveredToolOutputBytes": _first_int(payload, "deliveredToolOutputBytes", "toolOutputBytes", "tool_output_bytes"),
         "stage": str(payload.get("stage") or payload.get("status") or "observed"),
     }
     try:
@@ -589,6 +689,82 @@ def handle_post_invocation(
     return default_resp
 
 
+def _clean_path_str(raw: Any) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    cleaned = raw.strip()
+    if cleaned.lower().startswith("file://"):
+        parsed = urllib.parse.urlsplit(cleaned)
+        cleaned = urllib.request.url2pathname(parsed.path)
+    return cleaned
+
+
+def _resolve_dir_path(raw: Any) -> Path | None:
+    cleaned = _clean_path_str(raw)
+    if not cleaned:
+        return None
+    p = Path(cleaned)
+    return p.resolve() if p.is_dir() else None
+
+
+def _resolve_stop_worktree(payload: Mapping[str, Any]) -> Path | None:
+    raw_ws = payload.get("workspacePaths") if "workspacePaths" in payload else payload.get("workspace_paths")
+    ws_entries: list[str] = []
+    if isinstance(raw_ws, (list, tuple)):
+        seen: set[str] = set()
+        for item in raw_ws:
+            cleaned = _clean_path_str(item)
+            if not cleaned:
+                continue
+            p = Path(cleaned)
+            key = str(p.resolve()) if p.exists() else cleaned
+            if key not in seen:
+                seen.add(key)
+                ws_entries.append(cleaned)
+    if len(ws_entries) >= 2:
+        sys.stderr.write("[baton-relay] Stop dispatch skipped: ambiguous multi-root workspacePaths.\n")
+        return None
+
+    cwd_path = _resolve_dir_path(payload.get("cwd"))
+    explicit_wt: Path | None = None
+    for key in ("worktree", "worktree_root", "worktreeRoot", "workspacePath", "workspaceRoot", "workspace"):
+        explicit_wt = _resolve_dir_path(payload.get(key))
+        if explicit_wt is not None:
+            break
+
+    if len(ws_entries) == 1:
+        ws_path = _resolve_dir_path(ws_entries[0])
+        if ws_path is None:
+            return None
+        if cwd_path is not None:
+            try:
+                cwd_path.relative_to(ws_path)
+            except ValueError:
+                sys.stderr.write("[baton-relay] Stop dispatch skipped: cwd outside workspacePaths[0].\n")
+                return None
+        if explicit_wt is not None and explicit_wt != ws_path:
+            try:
+                explicit_wt.relative_to(ws_path)
+            except ValueError:
+                return None
+        return ws_path
+
+    return explicit_wt or cwd_path
+
+
+def _write_unknown_dispatch_note(store: BatonStore, handoff_id: str, note: dict[str, Any]) -> None:
+    note_path = _telemetry_dir(store) / f"unknown_dispatch_{handoff_id}.json"
+    raw = (json.dumps(note, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
+    tmp = note_path.parent / f".{note_path.name}.{secrets.token_hex(6)}.tmp"
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb", closefd=False) as fh:
+            fh.write(raw)
+    finally:
+        os.close(fd)
+    os.replace(str(tmp), str(note_path))
+
+
 def handle_stop(
     payload: dict[str, Any],
     store: BatonStore | None = None,
@@ -599,17 +775,14 @@ def handle_stop(
     if not isinstance(payload, Mapping):
         return allow_resp
 
-    # 1. Top-level session only (never dispatch from subagents)
     _, _, is_subagent = extract_event_metadata(dict(payload))
     if is_subagent or payload.get("nesting_depth") not in (None, 0):
         return allow_resp
 
-    # 2. Termination reason must be NO_TOOL_CALL
     term_reason = payload.get("terminationReason") if "terminationReason" in payload else payload.get("termination_reason")
     if term_reason != "NO_TOOL_CALL":
         return allow_resp
 
-    # 3. Conversation must be fullyIdle and not already continuing
     fully_idle = payload.get("fullyIdle") if "fullyIdle" in payload else payload.get("fully_idle")
     if fully_idle is not True:
         return allow_resp
@@ -618,7 +791,9 @@ def handle_stop(
     if cont_active is not False:
         return allow_resp
 
-    # 5. Explicit continuation intent and non-terminal state
+    if payload.get("error") not in (None, "", False, {}, []):
+        return allow_resp
+
     auto_relay_intent = payload.get("autoRelayEnabled") if "autoRelayEnabled" in payload else payload.get("auto_relay")
     if auto_relay_intent is not True:
         return allow_resp
@@ -628,7 +803,6 @@ def handle_stop(
     if explicit_term in TERMINAL_BATON_STATES:
         return allow_resp
 
-    # 6. Reentrant dispatch permission and bounded short-timeout transport availability
     reentrant_raw = payload.get("reentrantDispatchAllowed") if "reentrantDispatchAllowed" in payload else payload.get("reentrant_dispatch_allowed")
     if reentrant_raw is False:
         return allow_resp
@@ -641,7 +815,7 @@ def handle_stop(
     if dispatcher is None and not has_env_rpc:
         return allow_resp
 
-    worktree = _resolve_worktree(payload)
+    worktree = _resolve_stop_worktree(payload)
     if worktree is None:
         return allow_resp
 
@@ -669,15 +843,41 @@ def handle_stop(
             bounded_timeout = min(MAX_STOP_DISPATCH_TIMEOUT, max(0.05, float(raw_timeout)))
 
         active_dispatcher = dispatcher or AntigravityDispatcher(resolved_store, timeout_seconds=bounded_timeout)
-        active_dispatcher.dispatch_handoff(
+        target_model = payload.get("targetModel") or payload.get("modelName") or payload.get("model_name") or payload.get("model")
+        src_conv_id = _conversation_id(payload) or None
+        exec_num = _first_int(payload, "executionNum", "execution_num")
+        dispatch_res = active_dispatcher.dispatch_handoff(
             worktree,
             str(record["handoff_id"]),
-            model=payload.get("model") or payload.get("targetModel"),
-            source_conversation_id=_conversation_id(payload) or None,
+            model=target_model,
+            source_conversation_id=src_conv_id,
             project_id=payload.get("projectId"),
             environment_id=payload.get("environmentId"),
             timeout_seconds=bounded_timeout,
         )
+        if isinstance(dispatch_res, Mapping) and dispatch_res.get("status") == "unknown":
+            hid = str(record["handoff_id"])
+            sys.stderr.write(
+                f"[baton-relay] Stop dispatch result UNKNOWN for handoff {hid} "
+                f"(tag={dispatch_res.get('creation_tag')}, code={dispatch_res.get('error_code')}): "
+                f"run_hook.py --reconcile {hid}\n"
+            )
+            _write_unknown_dispatch_note(
+                resolved_store,
+                hid,
+                {
+                    "recorded_at": utc_now_iso(),
+                    "status": "unknown",
+                    "handoff_id": hid,
+                    "workspace_key": ws_key,
+                    "source_conversation_id": src_conv_id,
+                    "execution_num": exec_num,
+                    "creation_tag": dispatch_res.get("creation_tag"),
+                    "error_code": dispatch_res.get("error_code"),
+                    "message": dispatch_res.get("message"),
+                    "reconcile_command": f"run_hook.py --reconcile {hid}",
+                },
+            )
     except (BatonError, OSError, ValueError) as exc:
         sys.stderr.write(f"[baton-relay] Stop dispatch skipped cleanly: {exc}\n")
     return allow_resp

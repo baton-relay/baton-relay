@@ -14,8 +14,15 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts import install as install_mod  # noqa: E402
+from scripts import validate_plugin  # noqa: E402
+
 INSTALL_SCRIPT = REPO_ROOT / "scripts" / "install.py"
 BUILD_DIST_SCRIPT = REPO_ROOT / "scripts" / "build_dist.py"
 PY_EXE = sys.executable
@@ -224,6 +231,114 @@ class InstallerContractTests(unittest.TestCase):
             v_rc, v_data = _run_install("--host", "codex", "--verify", "--home-dir", str(home), "--json")
             self.assertEqual(v_rc, 0, v_data)
             self.assertTrue(v_data["ok"])
+
+    def test_validate_plugin_filter_and_strict_blocking_matrix(self) -> None:
+        root_warn = {
+            "severity": "warning",
+            "file": "AGENTS.md",
+            "message": "never loaded: plugins load rules only from rules/. Move it to rules/AGENTS.md",
+        }
+        other_warn = {"severity": "warning", "file": "plugin.json", "message": "logo file missing"}
+        root_err = {"severity": "error", "file": "AGENTS.md", "message": "malformed file"}
+        rules_warn = {"severity": "warning", "file": "rules/AGENTS.md", "message": "rule warning"}
+
+        def _report(findings: list[dict[str, str]]) -> str:
+            return json.dumps({
+                "dir": str(REPO_ROOT),
+                "manifest": "plugin.json",
+                "name": "baton-relay",
+                "agentPluginsSpec": False,
+                "components": {"hooks": 1, "rules": 1, "skills": 1},
+                "findings": findings,
+            })
+
+        ok_res = validate_plugin.filter_source_root_validation(_report([root_warn]), returncode=0)
+        self.assertTrue(ok_res["ok"])
+        self.assertEqual(ok_res["findings"], [root_warn])
+        self.assertEqual(ok_res["filtered_findings"], [root_warn])
+        self.assertEqual(ok_res["blocking_findings"], [])
+
+        blocking_cases = [
+            ("extra_warning", _report([root_warn, other_warn]), 0, [root_warn, other_warn]),
+            ("root_agents_error", _report([root_err]), 1, [root_err]),
+            ("rules_agents_warning", _report([rules_warn]), 0, [rules_warn]),
+            ("nonzero_exit_only_warn", _report([root_warn]), 1, [root_warn]),
+            ("invalid_json", "{corrupt-json", 0, []),
+            ("missing_findings_key", json.dumps({"name": "baton-relay"}), 0, []),
+        ]
+        for label, stdout_txt, rc, expected_raw in blocking_cases:
+            with self.subTest(case=label):
+                res = validate_plugin.filter_source_root_validation(stdout_txt, returncode=rc)
+                self.assertFalse(res["ok"], f"Expected block for {label}: {res}")
+                self.assertEqual(res["findings"], expected_raw)
+
+        strict_warn = validate_plugin.evaluate_strict_validation(_report([root_warn]), returncode=1)
+        self.assertFalse(strict_warn["ok"])
+        self.assertEqual(strict_warn["filtered_findings"], [])
+        self.assertEqual(strict_warn["blocking_findings"], [root_warn])
+
+        strict_clean = validate_plugin.evaluate_strict_validation(_report([]), returncode=0)
+        self.assertTrue(strict_clean["ok"])
+        self.assertEqual(validate_plugin.detect_validate_mode(REPO_ROOT), "source")
+
+    def test_antigravity_dry_run_and_shared_validator_wiring(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            home.mkdir()
+
+            rc, dry_src = _run_install(
+                "--host", "antigravity", "--dry-run", "--home-dir", str(home),
+                "--source-dir", str(REPO_ROOT), "--json",
+            )
+            self.assertEqual(rc, 0, dry_src)
+            self.assertTrue(dry_src["ok"])
+            self.assertEqual(dry_src["results"][0]["validate_mode"], "source")
+            self.assertTrue(any("validate_plugin.py" in s and "--mode source" in s for s in dry_src["next_steps"]))
+            self.assertFalse(any("--strict" in s for s in dry_src["next_steps"]))
+
+            ag_dist_like = root / "antigravity-plugin"
+            (ag_dist_like / "skills" / "baton-relay" / "scripts").mkdir(parents=True)
+            (ag_dist_like / "plugin.json").write_text('{"name":"baton-relay"}', encoding="utf-8")
+            (ag_dist_like / "hooks.json").write_text('{"baton-relay":{}}', encoding="utf-8")
+            (ag_dist_like / "skills" / "baton-relay" / "scripts" / "baton.pyz").write_bytes(b"PK")
+
+            rc_d, dry_dist = _run_install(
+                "--host", "antigravity", "--dry-run", "--home-dir", str(home),
+                "--source-dir", str(ag_dist_like), "--json",
+            )
+            self.assertEqual(rc_d, 0, dry_dist)
+            self.assertEqual(dry_dist["results"][0]["validate_mode"], "dist")
+            self.assertTrue(any("--strict" in s for s in dry_dist["next_steps"]))
+
+            # Live _handle_antigravity wiring with mocked agy CLI
+            seen_cmds: list[list[str]] = []
+
+            def _fake_sub(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+                seen_cmds.append(list(cmd))
+                if cmd[1:3] == ["plugin", "validate"]:
+                    if "--strict" in cmd:
+                        return subprocess.CompletedProcess(cmd, 1, json.dumps({"findings": [{"severity": "warning", "file": "AGENTS.md", "message": "ignored"}]}), "strict failed")
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps({"findings": [{"severity": "warning", "file": "AGENTS.md", "message": "never loaded"}]}), "")
+                return subprocess.CompletedProcess(cmd, 0, "installed", "")
+
+            with mock.patch.object(install_mod.shutil, "which", return_value="agy"), \
+                 mock.patch.object(validate_plugin.subprocess, "run", side_effect=_fake_sub), \
+                 mock.patch.object(install_mod.subprocess, "run", side_effect=_fake_sub):
+                ok_inst = install_mod._handle_antigravity(
+                    "install", REPO_ROOT, home, has_plugin_manifest=True, dry_run=False, isolated_home=False,
+                )
+                self.assertTrue(ok_inst["ok"])
+                self.assertEqual(ok_inst["validate_mode"], "source")
+                self.assertEqual(len(ok_inst["validation"]["filtered_findings"]), 1)
+                self.assertEqual(seen_cmds[0][:4], ["agy", "plugin", "validate", "--json"])
+                self.assertEqual(seen_cmds[1][:3], ["agy", "plugin", "install"])
+
+                with self.assertRaises(install_mod.InstallError) as ctx:
+                    install_mod._handle_antigravity(
+                        "install", ag_dist_like, home, has_plugin_manifest=True, dry_run=False, isolated_home=False,
+                    )
+                self.assertEqual(ctx.exception.code, "PLUGIN_VALIDATE_FAILED")
 
 
 if __name__ == "__main__":

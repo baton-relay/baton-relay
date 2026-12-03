@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from scripts import build_dist as build_dist_mod  # noqa: E402
 from scripts.build_pyz import FIXED_ZIP_TIME, build_pyz_bytes  # noqa: E402
 
 PY_EXE = sys.executable
@@ -221,6 +223,48 @@ class DistPackagingContractTests(unittest.TestCase):
                             name.startswith("docs/") or "/docs/" in name or "docs/assets" in name,
                             f"Documentation assets leaked into release archive {zip_path}: {name}",
                         )
+
+    def test_antigravity_bundle_readme_launcher_mode_and_root_agents_absence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "dist"
+            res = _run([PY_EXE, "-B", str(BUILD_DIST_SCRIPT), "--out-dir", str(out)], cwd=REPO_ROOT)
+            self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
+
+            ag_dir = out / "antigravity-plugin"
+            ag_zip = out / "antigravity-plugin.zip"
+            expected_readme = (REPO_ROOT / "adapters" / "antigravity" / "PLUGIN_README.md").read_bytes().replace(b"\r\n", b"\n")
+
+            self.assertTrue((ag_dir / "README.md").is_file())
+            self.assertEqual((ag_dir / "README.md").read_bytes(), expected_readme)
+            self.assertTrue((ag_dir / "assets" / "logo.svg").is_file())
+            self.assertTrue((ag_dir / "rules" / "AGENTS.md").is_file())
+            self.assertFalse((ag_dir / "AGENTS.md").exists())
+
+            launcher = ag_dir / "adapters" / "antigravity" / "launch_hook.cmd"
+            self.assertTrue(launcher.is_file())
+            self.assertNotIn(b"\r", launcher.read_bytes())
+            if os.name != "nt":
+                self.assertEqual(stat.S_IFMT(launcher.stat().st_mode) | stat.S_IMODE(launcher.stat().st_mode), 0o100755)
+
+            with zipfile.ZipFile(ag_zip, "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn("README.md", names)
+                self.assertIn("assets/logo.svg", names)
+                self.assertIn("rules/AGENTS.md", names)
+                self.assertNotIn("AGENTS.md", names)
+                self.assertEqual(zf.read("README.md"), expected_readme)
+                linfo = zf.getinfo("adapters/antigravity/launch_hook.cmd")
+                self.assertEqual(linfo.external_attr >> 16, 0o100755)
+                self.assertNotIn(b"\r", zf.read("adapters/antigravity/launch_hook.cmd"))
+
+            # verify_dist rejects injected root AGENTS.md and wrong launcher permissions
+            (ag_dir / "AGENTS.md").write_text("# Leaked root AGENTS\n", encoding="utf-8")
+            bad_errors = build_dist_mod.verify_dist(REPO_ROOT, out)
+            self.assertTrue(any("root AGENTS.md" in err for err in bad_errors), bad_errors)
+            (ag_dir / "AGENTS.md").unlink()
+            (ag_dir / "README.md").unlink()
+            missing_errors = build_dist_mod.verify_dist(REPO_ROOT, out)
+            self.assertTrue(any("README.md" in err for err in missing_errors), missing_errors)
 
 
 if __name__ == "__main__":

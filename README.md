@@ -48,7 +48,7 @@ Long coding sessions slow down, lose details, and pile up token costs, while aut
 ## Quick Install
 
 - **Ask Your AI Agent (Recommended):** Paste into your AI coding assistant: *"Install Baton Relay from https://github.com/baton-relay/baton-relay following INSTALL.md §1 (`scripts/install.py --dry-run` -> install -> `--verify`)."*
-- **Antigravity (Native Plugin):** Run `agy plugin install https://github.com/baton-relay/baton-relay` (or install `antigravity-plugin.zip` from Releases) for automatic lookahead & relay.
+- **Antigravity (Native Plugin):** Run `agy plugin install https://github.com/baton-relay/baton-relay` (or extract `antigravity-plugin.zip` from Releases and run `agy plugin install ./antigravity-plugin`) for native 5-hook integration (`launch_hook.cmd`), large-read advisories, and guarded opt-in relay (with T0 structural fallback when token telemetry is absent).
 - **Other AI Clients (Claude Code, Codex, Gemini CLI, DeepSeek, Cursor):** Run `python3 -B scripts/install.py --host <host> [--with-hooks]` or copy `skills/baton-relay/` into `skills/`; see [INSTALL.md](INSTALL.md).
 
 ## How It Works
@@ -94,9 +94,9 @@ Long coding sessions slow down, lose details, and pile up token costs, while aut
 
 ## Supported Models & AI Clients
 
-| Model / AI Client | Tier & Default Profile | `v0.1.0` Status |
+| Model / AI Client | Tier & Default Profile | Verification Status |
 | --- | --- | --- |
-| **Antigravity (`agy 1.5.15`)** | Native 5-hook + Connect RPC (`antigravity-1m`, provisional `75K/100K/120K`) | **Live-Verified** (`agy plugin validate` 0 err/warn; Desktop & AGY CLI parity) |
+| **Antigravity (`agy 1.5.15` / `1.5.21`)** | Native 5-hook (`launch_hook.cmd`) + Connect RPC (`antigravity-1m`, provisional `75K/100K/120K`; T0 fallback without token telemetry) | **Live-Verified** (`agy 1.5.21` 17/17 hook round-trip & strict `protojson`; `dist` bare `--strict` 0 err/warn; Desktop & AGY CLI parity; opt-in `Stop` dispatch + `--reconcile`) |
 | **Codex (CLI & Desktop)** | T0 + T2 (`codex-272k` / `codex-400k` / `codex-1m`, `inclusive`) | **Live-Verified** (CLI P2/P3A/P3B `0` compactions & Desktop parity) |
 | **DeepSeek (`dsh` CLI & Desktop)** | T0 + T1 + T2 (`default`, `exclusive`, `--compact-limit`) | **Live-Verified** (CLI P2/P3A/P3B & Desktop parity) |
 | **Claude Code (`2.1.330`)** | T0 + T1 + T2 (`claude-200k` / `claude-1m`, 3-part cache; `75K/100K/120K` ceiling) | **Live-Verified (Plan OAuth, `C0-C4` + `R3` PASS)** (`C2` `Read(limit=60)` passthrough; `Stop` ext keys `outcome=success`; 2-hop T2 stream telemetry/cost & exact T1/T2 token parity verified) |

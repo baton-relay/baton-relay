@@ -36,6 +36,14 @@ from adapters.antigravity import (  # noqa: E402
     handle_stop,
     validate_loopback_address,
 )
+from adapters.antigravity.hooks import (  # noqa: E402
+    _progress_path,
+    _read_stored_telemetry,
+    _telemetry_dir,
+    _usage_log_path,
+    make_user_notice_inject_step,
+)
+from baton_core.context_gate import evaluate_context_gate  # noqa: E402
 from adapters.universal.t2_loop import run_t2_loop  # noqa: E402
 from baton_core.constants import EXIT_LEASE_CONFLICT  # noqa: E402
 from baton_core.errors import LeaseConflictError, UnknownEffectError  # noqa: E402
@@ -91,6 +99,8 @@ class _FakeConversationServer:
         self.create_mode = "ok"
         self.create_delay = 0.0
         self.next_conv_seq = 1
+        self.created_count = 0
+        self.initial_prompt_enqueued_count = 0
         self.conversations: dict[str, dict[str, Any]] = {}
         self.list_pages: list[dict[str, Any]] | None = None
         self._httpd: http.server.ThreadingHTTPServer | None = None
@@ -166,6 +176,9 @@ class _FakeConversationServer:
                     with parent.lock:
                         cid = f"conv_target_{parent.next_conv_seq}"
                         parent.next_conv_seq += 1
+                        parent.created_count += 1
+                        if body.get("prompt"):
+                            parent.initial_prompt_enqueued_count += 1
                         conv = {
                             "conversationId": cid,
                             "tags": list(body.get("tags") or []),
@@ -180,6 +193,9 @@ class _FakeConversationServer:
                         if "environmentId" in body:
                             conv["environmentId"] = body["environmentId"]
                         parent.conversations[cid] = conv
+                    if mode == "commit_then_drop":
+                        self.connection.close()
+                        return
                     self._send_json(200, {"conversationId": cid, "conversation": conv})
                     return
 
@@ -591,7 +607,7 @@ class AntigravityAdapterContractTests(unittest.TestCase):
                 store=store,
             )
             expected_instr = f"Use baton-relay to resume handoff {s1['handoff_id']}."
-            self.assertEqual(ss1["hookSpecificOutput"]["additionalContext"], expected_instr)
+            self.assertEqual(ss1["injectSteps"][0]["systemMessage"]["systemMessage"], expected_instr)
             self.assertNotIn("STEP = 1", json.dumps(ss1))
             # Replay MUST be suppressed
             self.assertEqual(
@@ -636,15 +652,17 @@ class AntigravityAdapterContractTests(unittest.TestCase):
                 {"tool_name": "view_file", "tool_input": {"file_path": "work.py", "StartLine": 1, "EndLine": 650}, "worktree": str(wt)},
                 store=store,
             )
+            self.assertEqual(set(over_lines.keys()), {"decision", "reason"})
             self.assertEqual(over_lines["decision"], "allow")
-            self.assertIn("Large read advisory", over_lines["hookSpecificOutput"]["additionalContext"])
+            self.assertIn("Large read advisory", over_lines["reason"])
 
             over_bytes = handle_pre_tool_use(
                 {"tool_name": "read_file", "tool_input": {"file_path": "huge.txt"}, "worktree": str(wt)},
                 store=store,
             )
+            self.assertEqual(set(over_bytes.keys()), {"decision", "reason"})
             self.assertEqual(over_bytes["decision"], "allow")
-            self.assertIn("Large read advisory", over_bytes["hookSpecificOutput"]["additionalContext"])
+            self.assertIn("Large read advisory", over_bytes["reason"])
 
             escaped = handle_pre_tool_use(
                 {"tool_name": "read_file", "tool_input": {"file_path": "../outside/outside_huge.txt"}, "worktree": str(wt)},
@@ -683,7 +701,7 @@ class AntigravityAdapterContractTests(unittest.TestCase):
             pre1 = handle_pre_invocation({"conversationId": "conv_top_1", "stepIdx": 3}, store=store)
             self.assertEqual(pre1["terminationBehavior"], "")
             self.assertEqual(len(pre1["injectSteps"]), 1)
-            self.assertIn("soft_warn", pre1["injectSteps"][0]["text"])
+            self.assertIn("soft_warn", pre1["injectSteps"][0]["systemMessage"]["systemMessage"])
 
             pre2 = handle_pre_invocation({"conversationId": "conv_top_1", "stepIdx": 4}, store=store)
             self.assertEqual(pre2, {"injectSteps": [], "terminationBehavior": ""})
@@ -842,6 +860,214 @@ class AntigravityAdapterContractTests(unittest.TestCase):
                 dispatcher.dispatch_handoff(wt, snap["handoff_id"], model="gemini-explicit")
             self.assertEqual(ctx_b.exception.code, "WORKTREE_DRIVER_MUTEX")
             self.assertEqual(ctx_b.exception.exit_code, EXIT_LEASE_CONFLICT)
+
+
+    def test_8_shell_manifest_launcher_and_pre_tool_use_boundaries(self) -> None:
+        cmd_bytes = (REPO_ROOT / "adapters" / "antigravity" / "launch_hook.cmd").read_bytes()
+        self.assertNotIn(b"\r\n", cmd_bytes)
+        manifest = json.loads((REPO_ROOT / "hooks.json").read_text(encoding="utf-8"))["baton-relay"]
+        events_cmds = [
+            ("SessionStart", manifest["SessionStart"][0]["command"], {"conversationId": "c_sh", "tags": []}),
+            ("PreToolUse", manifest["PreToolUse"][0]["hooks"][0]["command"], {"toolCall": {"name": "read_file", "args": {"file_path": "README.md", "StartLine": 1, "EndLine": 501}}}),
+            ("PreInvocation", manifest["PreInvocation"][0]["command"], {"conversationId": "c_sh"}),
+            ("PostInvocation", manifest["PostInvocation"][0]["command"], {"conversationId": "c_sh", "invocationNum": 2, "initialNumSteps": 4}),
+            ("Stop", manifest["Stop"][0]["command"], {"conversationId": "c_sh", "terminationReason": "USER_CANCELED"}),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, BATON_STATE_DIR=str(Path(tmp) / "state"), BATON_PYTHON=PY_EXE, PYTHONDONTWRITEBYTECODE="1")
+            for ev, cmd_str, payload in events_cmds:
+                self.assertIn("launch_hook.cmd", cmd_str)
+                proc = subprocess.run(cmd_str, shell=True, input=json.dumps(payload), text=True, capture_output=True, cwd=str(REPO_ROOT), env=env, check=False)
+                self.assertEqual(proc.returncode, 0, f"{ev}: {proc.stderr or proc.stdout}")
+                out = json.loads(proc.stdout.strip())
+                if ev == "PreToolUse":
+                    self.assertEqual(out["decision"], "allow")
+                    self.assertIn("501 lines", out["reason"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = Path(tmp)
+            (wt / "eq48.txt").write_bytes(b"A" * (48 * 1024))
+            (wt / "gt48.txt").write_bytes(b"A" * (48 * 1024 + 1))
+            self.assertEqual(handle_pre_tool_use({"toolCall": {"name": "read_file", "args": {"file_path": "eq48.txt", "StartLine": 1, "EndLine": 500}}, "cwd": str(wt)}), {"decision": "allow"})
+            self.assertEqual(handle_pre_tool_use({"toolCall": {"name": "read_file", "args": {"file_path": "eq48.txt"}}, "cwd": str(wt)}), {"decision": "allow"})
+            r_501 = handle_pre_tool_use({"toolCall": {"name": "view_file", "args": {"file_path": "eq48.txt", "StartLine": 1, "EndLine": 501}}, "cwd": str(wt)})
+            self.assertEqual(set(r_501.keys()), {"decision", "reason"})
+            self.assertIn("Large read advisory", r_501["reason"])
+            r_gt48 = handle_pre_tool_use({"toolCall": {"name": "read_file", "args": {"Path": str(wt / "gt48.txt")}}, "cwd": str(wt)})
+            self.assertEqual(set(r_gt48.keys()), {"decision", "reason"})
+            self.assertIn("Large read advisory", r_gt48["reason"])
+
+    def test_9_session_start_guard_user_notice_and_post_invocation_progress(self) -> None:
+        notice = make_user_notice_inject_step("Checkpoint saved.")
+        self.assertEqual(notice, {"systemMessage": {"systemMessage": "", "metadata": {"user_markdown": "Checkpoint saved."}}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt = root / "wt"
+            wt.mkdir()
+            _init_git_repo(wt)
+            store = BatonStore(state_dir=root / "state")
+            disp = AntigravityDispatcher(store, self.client)
+            snap = _pack_sample(store, wt, auto_relay=True)
+            res = disp.dispatch_handoff(wt, snap["handoff_id"], model="gemini-explicit")
+            tag = res["creation_tag"]
+            # Missing initialPromptSent and wrong target conversationId MUST NOT inject
+            self.assertEqual(handle_session_start({"conversationId": res["target_session_id"], "tags": [tag]}, store=store), {})
+            self.assertEqual(handle_session_start({"conversationId": "other_conv", "tags": [tag], "initialPromptSent": False}, store=store), {})
+            ss = handle_session_start({"conversationId": res["target_session_id"], "tags": [tag], "initialPromptSent": False}, store=store)
+            self.assertEqual(ss["injectSteps"][0]["systemMessage"]["systemMessage"], f"Use baton-relay to resume handoff {snap['handoff_id']}.")
+
+            handle_post_invocation({"conversationId": "conv_no_tok", "invocationNum": 15, "initialNumSteps": 30}, store=store)
+            self.assertFalse(_usage_log_path(store, "conv_no_tok").exists())
+            prog = json.loads(_progress_path(store, "conv_no_tok").read_text(encoding="utf-8"))
+            self.assertEqual(prog["invocationNum"], 15)
+            self.assertEqual(prog["initialNumSteps"], 30)
+            self.assertEqual(prog["numericGateStatus"], "unknown")
+            self.assertEqual(handle_pre_invocation({"conversationId": "conv_no_tok"}, store=store), {"injectSteps": [], "terminationBehavior": ""})
+            handle_post_invocation({"conversationId": "conv_struct", "invocationNum": 12, "initialNumSteps": 24, "topLevelToolTurns": 12}, store=store)
+            pre_s = handle_pre_invocation({"conversationId": "conv_struct"}, store=store)
+            self.assertIn("numeric_gate=unknown", pre_s["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+    def test_10_telemetry_round_trip_estimated_excluded_and_legacy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = BatonStore(state_dir=Path(tmp) / "state")
+            handle_post_invocation({"conversationId": "c_est", "stepIdx": 1, "estimated_tokens": 120_000, "model": "gemini-4-pro", "sample_id": "smp_1"}, store=store)
+            obs_est = _read_stored_telemetry(_usage_log_path(store, "c_est"))
+            self.assertEqual(len(obs_est), 1)
+            self.assertEqual(obs_est[0].confidence, "context_estimated")
+            gate_est = evaluate_context_gate(obs_est)
+            self.assertEqual((gate_est.confidence, gate_est.action, gate_est.effective_tokens), ("context_estimated", "soft_handoff", 120_000))
+
+            handle_post_invocation({
+                "conversationId": "c_excl", "stepIdx": 1,
+                "usage": {"input_tokens": 100, "cached_tokens": 100, "cache_creation_tokens": 50, "output_tokens": 10},
+                "cache_semantics": "excluded_from_input", "usage_scope": "single_turn",
+                "model": "gemini-4-pro", "requestId": "req_excl_1",
+            }, store=store)
+            obs_excl = _read_stored_telemetry(_usage_log_path(store, "c_excl"))
+            self.assertEqual((obs_excl[0].cache_creation_tokens, obs_excl[0].model, obs_excl[0].request_id), (50, "gemini-4-pro", "req_excl_1"))
+            self.assertEqual(obs_excl[0].effective_context_tokens(), 250)
+
+            legacy_path = _usage_log_path(store, "c_legacy")
+            legacy_path.write_text(json.dumps({"conversationId": "c_legacy", "stepIdx": 1, "input_tokens": 120_000, "cached_tokens": 0, "cache_semantics": "included_in_input", "usage_scope": "single_turn", "confidence": "context_exact"}) + "\n", encoding="utf-8")
+            obs_leg = _read_stored_telemetry(legacy_path)
+            self.assertEqual(obs_leg[0].confidence, "unknown")
+            self.assertEqual(evaluate_context_gate(obs_leg).action, "unknown")
+
+    def test_11_stop_table_allowlist_model_workspace_and_unknown_surface(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt1, wt2, out = root / "wt1", root / "wt2", root / "outside"
+            for d in (wt1, wt2, out):
+                d.mkdir()
+            _init_git_repo(wt1)
+            store = BatonStore(state_dir=root / "state")
+            disp = AntigravityDispatcher(store, self.client)
+            snap = _pack_sample(store, wt1, auto_relay=True)
+            self.server.conversations["c_src"] = {"conversationId": "c_src", "runState": "RUN_STATE_IDLE"}
+            base = {
+                "conversationId": "c_src", "cwd": str(wt1), "workspacePaths": [str(wt1)],
+                "handoffId": snap["handoff_id"], "terminationReason": "NO_TOOL_CALL",
+                "fullyIdle": True, "continuationActive": False, "autoRelayEnabled": True,
+                "reentrantDispatchAllowed": True, "modelName": "gemini-4-pro", "executionNum": 7,
+            }
+            non_dispatch_reasons = (
+                "USER_CANCELED", "MAX_TOKEN_BUDGET_EXCEEDED", "MAX_INVOCATIONS", "MAX_FORCED_INVOCATIONS",
+                "ERROR", "TERMINAL_STEP_TYPE", "TERMINAL_CUSTOM_HOOK", "INJECTED_RESPONSE", "FUTURE_UNKNOWN_ENUM",
+            )
+            cases = [{**base, "terminationReason": r} for r in non_dispatch_reasons] + [
+                {k: v for k, v in base.items() if k != "fullyIdle"},
+                {k: v for k, v in base.items() if k != "continuationActive"},
+                {k: v for k, v in base.items() if k != "autoRelayEnabled"},
+                {**base, "error": "upstream timeout"},
+                {**base, "modelName": "auto"},
+                {**base, "workspacePaths": [str(wt1), str(wt2)]},
+                {**base, "cwd": str(out)},
+            ]
+            for c in cases:
+                self.assertEqual(handle_stop(c, store=store, dispatcher=disp), {"decision": "allow"})
+            self.assertEqual(self.server.created_count, 0)
+
+            old_map = os.environ.get("ANTIGRAVITY_MODEL_MAP")
+            os.environ["ANTIGRAVITY_MODEL_MAP"] = json.dumps({"auto": "gemini-mapped-auto"})
+            try:
+                self.assertEqual(handle_stop({**base, "modelName": "auto", "executionNum": 7}, store=store, dispatcher=disp), {"decision": "allow"})
+            finally:
+                if old_map is None:
+                    os.environ.pop("ANTIGRAVITY_MODEL_MAP", None)
+                else:
+                    os.environ["ANTIGRAVITY_MODEL_MAP"] = old_map
+            self.assertEqual(self.server.created_count, 1)
+            self.assertEqual(self.server.calls_for("CreateConversation")[-1]["body"]["model"], "gemini-mapped-auto")
+
+            snap2 = _pack_sample(store, wt1, auto_relay=True)
+            self.server.create_mode = "http_500"
+            handle_stop({**base, "handoffId": snap2["handoff_id"], "executionNum": 7}, store=store, dispatcher=disp)
+            note = json.loads((_telemetry_dir(store) / f"unknown_dispatch_{snap2['handoff_id']}.json").read_text(encoding="utf-8"))
+            self.assertEqual(note["status"], "unknown")
+            self.assertEqual(note["execution_num"], 7)
+
+    def test_12_micro_exp2_commit_then_drop_and_reconcile_cli(self) -> None:
+        hook_script = str(REPO_ROOT / "adapters" / "antigravity" / "run_hook.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt = root / "wt"
+            wt.mkdir()
+            _init_git_repo(wt)
+            state_dir = root / "state"
+            store1 = BatonStore(state_dir=state_dir)
+            snap = _pack_sample(store1, wt, auto_relay=True)
+            self.server.create_mode = "commit_then_drop"
+            res = AntigravityDispatcher(store1, self.client).dispatch_handoff(wt, snap["handoff_id"], model="gemini-explicit")
+            self.assertEqual((res["status"], res["error_code"]), ("unknown", "RPC_TRANSPORT_ERROR"))
+            self.assertEqual((self.server.created_count, self.server.initial_prompt_enqueued_count), (1, 1))
+
+            store2 = BatonStore(state_dir=state_dir)
+            client2 = AntigravityRPCClient(address=self.base_url, csrf_token=self.server.expected_csrf, timeout_seconds=2.0)
+            disp2 = AntigravityDispatcher(store2, client2)
+            intent = disp2.lookup_dispatch_by_tag(res["creation_tag"])
+            self.assertEqual(intent["intent_state"], "unknown")
+            snap_second = _pack_sample(store2, wt, auto_relay=True)
+            with self.assertRaises(UnknownEffectError):
+                disp2.dispatch_handoff(wt, snap_second["handoff_id"], model="gemini-explicit")
+            self.assertEqual(len(self.server.calls_for("CreateConversation")), 1)
+
+            rec = disp2.reconcile_unknown(snap["handoff_id"])
+            self.assertEqual((rec["status"], rec["resolution"], rec["target_session_id"]), ("reconciled", "bound", "conv_target_1"))
+            self.assertEqual((self.server.created_count, self.server.initial_prompt_enqueued_count), (1, 1))
+
+        # CLI --reconcile path for 0 / >=2 / 1 (commit_then_drop)
+        self.server.conversations.clear()
+        self.server.created_count = 0
+        self.server.initial_prompt_enqueued_count = 0
+        self.server.next_conv_seq = 1
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wt = root / "wt"
+            wt.mkdir()
+            _init_git_repo(wt)
+            state_dir = root / "state"
+            store_cli = BatonStore(state_dir=state_dir)
+            snap_cli = _pack_sample(store_cli, wt, auto_relay=True)
+            self.server.create_mode = "commit_then_drop"
+            res_cli = AntigravityDispatcher(store_cli, self.client).dispatch_handoff(wt, snap_cli["handoff_id"], model="gemini-explicit")
+            env = dict(os.environ, BATON_STATE_DIR=str(state_dir), ANTIGRAVITY_LS_ADDRESS=self.base_url, ANTIGRAVITY_CSRF_TOKEN=self.server.expected_csrf, PYTHONDONTWRITEBYTECODE="1")
+
+            self.server.list_pages = [{"conversations": [], "nextPageToken": ""}]
+            p0 = subprocess.run([PY_EXE, "-B", "-X", "utf8", "-u", hook_script, "--reconcile", snap_cli["handoff_id"]], text=True, capture_output=True, env=env, check=False)
+            self.assertNotEqual(p0.returncode, 0)
+            self.assertEqual((json.loads(p0.stdout)["status"], json.loads(p0.stdout)["resolution"]), ("not_found", "pending"))
+
+            self.server.list_pages = [{"conversations": [{"conversationId": "d1", "tags": [res_cli["creation_tag"]], "parentConversationId": ""}, {"conversationId": "d2", "tags": [res_cli["creation_tag"]], "parentConversationId": ""}]}]
+            p2 = subprocess.run([PY_EXE, "-B", "-X", "utf8", "-u", hook_script, "--reconcile", snap_cli["handoff_id"]], text=True, capture_output=True, env=env, check=False)
+            self.assertNotEqual(p2.returncode, 0)
+            self.assertEqual((json.loads(p2.stdout)["status"], json.loads(p2.stdout)["resolution"]), ("ambiguous", "pending"))
+
+            self.server.list_pages = None
+            p1 = subprocess.run([PY_EXE, "-B", "-X", "utf8", "-u", hook_script, "--reconcile", snap_cli["handoff_id"]], text=True, capture_output=True, env=env, check=False)
+            self.assertEqual(p1.returncode, 0, p1.stderr or p1.stdout)
+            out1 = json.loads(p1.stdout)
+            self.assertEqual((out1["status"], out1["resolution"], out1["target_session_id"]), ("reconciled", "bound", "conv_target_1"))
+            self.assertEqual((self.server.created_count, self.server.initial_prompt_enqueued_count), (1, 1))
 
 
 if __name__ == "__main__":

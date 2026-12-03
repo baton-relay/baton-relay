@@ -50,7 +50,7 @@
 ## 快速安装
 
 - **让 AI 帮我安装（推荐）**：直接复制发给你的 AI 编码助手：“请按 `https://github.com/baton-relay/baton-relay` 的 `INSTALL.md` 第 1 节帮我安装并校验 Baton Relay（先 `--dry-run` 再安装并 `--verify`）。”
-- **原生支持 Antigravity**：直接安装本仓库（`agy plugin install https://github.com/baton-relay/baton-relay`），或下载 Release 中的 `antigravity-plugin.zip` 解压后执行 `agy plugin install ./antigravity-plugin`，即刻启用自动预瞄与无感切窗。
+- **原生支持 Antigravity**：直接安装本仓库（`agy plugin install https://github.com/baton-relay/baton-relay`），或下载 Release 中的 `antigravity-plugin.zip` 解压后执行 `agy plugin install ./antigravity-plugin`，即可启用原生 5 钩子生命周期集成（经 `launch_hook.cmd` 跨平台启动）、大文件读取提示与受控自动接力（自动派发需显式启用并受空闲白名单保护，无 token 遥测时回落 T0 结构边界）。
 - **通用 Skill 支持其他 AI 客户端**（Claude Code、Codex、Gemini CLI、DeepSeek、Cursor 等）：运行 `python3 -B scripts/install.py --host <host> [--with-hooks]`，或把 `skills/baton-relay/` 复制到客户端 `skills/` 目录；详情见 [INSTALL.md](INSTALL.md)。
 
 ## 运行机制
@@ -102,9 +102,9 @@
 
 ## 主流模型与客户端支持矩阵
 
-| 模型与客户端 | 分层与默认剖面 | `v0.1.0` 验证状态 |
+| 模型与客户端 | 分层与默认剖面 | 验证状态 |
 | --- | --- | --- |
-| **Antigravity（`agy 1.5.15`）** | 原生 5 钩子 + Connect RPC（`antigravity-1m`，暂定 `75K/100K/120K`） | **已实机验证**（`agy plugin validate` 0 错 0 告警；Desktop 与 AGY CLI 对等） |
+| **Antigravity（`agy 1.5.15` / `1.5.21`）** | 原生 5 钩子（`launch_hook.cmd`）+ Connect RPC（`antigravity-1m`，暂定 `75K/100K/120K`，无 token 遥测时回落 T0 结构边界） | **已实机验证**（`agy 1.5.21` 17/17 钩子往返与严格 `protojson` 通过；`dist` 包裸 `--strict` 0 错 0 告警；Desktop 与 AGY CLI 对等；受控 `Stop` 派发与 `--reconcile` 对账） |
 | **Codex（CLI 与 Desktop）** | T0 + T2（`codex-272k` / `codex-400k` / `codex-1m`，`inclusive`） | **已实机验证**（CLI P2/P3A/P3B `0` 压缩，Desktop 对等） |
 | **DeepSeek（`dsh` CLI 与 Desktop）** | T0 + T1 + T2（`default`，`exclusive`，`--compact-limit`） | **已实机验证**（CLI P2/P3A/P3B 与 Desktop 对等） |
 | **Claude Code（`2.1.330`）** | T0 + T1 + T2（`claude-200k` / `claude-1m`，三段缓存；锁 `75K/100K/120K`） | **已实机验证（Plan OAuth，`C0-C4` + `R3` 全绿）**（`C2` 放行 `Read(limit=60)`，`Stop` 扩展键 `outcome=success`，2 跳 T2 流式遥测/费用与 T1/T2 逐字一致已实证） |

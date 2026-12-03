@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import io
 import os
+import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -31,6 +32,7 @@ ANTIGRAVITY_WHITELIST: tuple[str, ...] = (
     "adapters/__init__.py",
     "adapters/antigravity/__init__.py",
     "adapters/antigravity/hooks.py",
+    "adapters/antigravity/launch_hook.cmd",
     "adapters/antigravity/rpc_client.py",
     "adapters/antigravity/run_hook.py",
     "assets/logo.svg",
@@ -44,7 +46,19 @@ ANTIGRAVITY_WHITELIST: tuple[str, ...] = (
     "skills/baton-relay/references/HOST_ADAPTERS.md",
     "skills/baton-relay/references/PROTOCOL.md",
 )
+ANTIGRAVITY_REMAPPED: dict[str, str] = {
+    "README.md": "adapters/antigravity/PLUGIN_README.md",
+}
+ANTIGRAVITY_EXECUTABLE_PATHS: frozenset[str] = frozenset({
+    "adapters/antigravity/launch_hook.cmd",
+})
 ANTIGRAVITY_PYZ_REL = "skills/baton-relay/scripts/baton.pyz"
+
+
+def _expected_zip_mode(arcname: str) -> int:
+    if arcname.endswith(".pyz") or arcname in ANTIGRAVITY_EXECUTABLE_PATHS:
+        return 0o100755
+    return 0o100644
 
 UNIVERSAL_WHITELIST: dict[str, str] = {
     "AGENTS.md": "skills/baton-relay/AGENTS.md",
@@ -114,6 +128,8 @@ def _collect_antigravity_map(repo_root: Path, pyz_bytes: bytes) -> dict[str, byt
     entries: dict[str, bytes] = {}
     for rel in ANTIGRAVITY_WHITELIST:
         entries[rel] = _read_lf_bytes(repo_root / rel)
+    for dst_rel, src_rel in ANTIGRAVITY_REMAPPED.items():
+        entries[dst_rel] = _read_lf_bytes(repo_root / src_rel)
     entries[ANTIGRAVITY_PYZ_REL] = pyz_bytes
     return dict(sorted(entries.items(), key=lambda kv: kv[0]))
 
@@ -132,7 +148,7 @@ def _write_unpacked_tree(dest_root: Path, file_map: dict[str, bytes]) -> None:
         target = dest_root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        if rel.endswith(".pyz"):
+        if _expected_zip_mode(rel) == 0o100755:
             try:
                 os.chmod(target, 0o755)
             except OSError:
@@ -146,7 +162,7 @@ def _write_deterministic_zip(zip_path: Path, file_map: dict[str, bytes]) -> byte
             info = zipfile.ZipInfo(filename=arcname, date_time=FIXED_ZIP_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
-            mode = 0o100755 if arcname.endswith(".pyz") else 0o100644
+            mode = _expected_zip_mode(arcname)
             info.external_attr = mode << 16
             zf.writestr(info, file_map[arcname])
     raw = buf.getvalue()
@@ -300,7 +316,7 @@ def _verify_zip_bundle(
                     errors.append(f"{label}: non-deterministic timestamp on {info.filename}: {info.date_time}")
                 if info.create_system != 3:
                     errors.append(f"{label}: non-Unix create_system on {info.filename}: {info.create_system}")
-                expected_mode = 0o100755 if info.filename.endswith(".pyz") else 0o100644
+                expected_mode = _expected_zip_mode(info.filename)
                 if (info.external_attr >> 16) != expected_mode:
                     errors.append(f"{label}: unexpected mode on {info.filename}: {oct(info.external_attr >> 16)}")
                 if info.filename in expected_map and zf.read(info.filename) != expected_map[info.filename]:
@@ -361,6 +377,47 @@ def verify_dist(repo_root: Path = REPO_ROOT, out_dir: Path | None = None) -> lis
         "skills/baton-relay/SKILL.md",
         errors,
     )
+
+    ag_dir = out_res / "antigravity-plugin"
+    ag_zip = out_res / "antigravity-plugin.zip"
+    for req_rel in ("README.md", "assets/logo.svg", "rules/AGENTS.md", "adapters/antigravity/launch_hook.cmd"):
+        if req_rel not in ag_map:
+            errors.append(f"dist/antigravity-plugin: missing required manifest asset {req_rel}")
+        if not (ag_dir / req_rel).is_file():
+            errors.append(f"dist/antigravity-plugin: missing required unpacked asset {req_rel}")
+    if "AGENTS.md" in ag_map or (ag_dir / "AGENTS.md").exists():
+        errors.append("dist/antigravity-plugin: root AGENTS.md must not exist in Antigravity bundle")
+
+    unpacked_launcher = ag_dir / "adapters" / "antigravity" / "launch_hook.cmd"
+    if unpacked_launcher.is_file():
+        if b"\r" in unpacked_launcher.read_bytes():
+            errors.append("dist/antigravity-plugin: launch_hook.cmd must preserve LF line endings")
+        if os.name != "nt":
+            st_mode = unpacked_launcher.stat().st_mode
+            if (stat.S_IFMT(st_mode) | stat.S_IMODE(st_mode)) != 0o100755:
+                errors.append(
+                    f"dist/antigravity-plugin: launch_hook.cmd mode must be 0o100755, got {oct(stat.S_IMODE(st_mode))}"
+                )
+
+    if ag_zip.is_file():
+        try:
+            with zipfile.ZipFile(ag_zip, "r") as zf:
+                z_names = set(zf.namelist())
+                for req_rel in ("README.md", "assets/logo.svg", "rules/AGENTS.md", "adapters/antigravity/launch_hook.cmd"):
+                    if req_rel not in z_names:
+                        errors.append(f"dist/antigravity-plugin.zip: missing required archive member {req_rel}")
+                if "AGENTS.md" in z_names:
+                    errors.append("dist/antigravity-plugin.zip: root AGENTS.md must not exist in archive")
+                if "adapters/antigravity/launch_hook.cmd" in z_names:
+                    linfo = zf.getinfo("adapters/antigravity/launch_hook.cmd")
+                    if (linfo.external_attr >> 16) != 0o100755:
+                        errors.append(
+                            f"dist/antigravity-plugin.zip: launch_hook.cmd external_attr must be 0o100755, got {oct(linfo.external_attr >> 16)}"
+                        )
+                    if b"\r" in zf.read("adapters/antigravity/launch_hook.cmd"):
+                        errors.append("dist/antigravity-plugin.zip: launch_hook.cmd must preserve LF line endings")
+        except zipfile.BadZipFile:
+            pass
 
     uni_zip_map = {f"{UNIVERSAL_ZIP_PREFIX}{k}": v for k, v in uni_map.items()}
     _verify_unpacked_tree(

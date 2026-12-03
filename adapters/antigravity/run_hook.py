@@ -48,21 +48,55 @@ def _safe_default_response(event_name: str) -> dict[str, Any]:
     return {}
 
 
+def _run_reconcile(handoff_id: str, *, state_dir: str | None = None, timeout_seconds: float = 2.0) -> int:
+    from adapters.antigravity.rpc_client import AntigravityDispatcher
+    from baton_core.errors import BatonError
+    from baton_core.storage import BatonStore
+
+    store = BatonStore(state_dir=Path(state_dir)) if state_dir else BatonStore()
+    dispatcher = AntigravityDispatcher(store, timeout_seconds=timeout_seconds)
+    try:
+        res = dispatcher.reconcile_unknown(handoff_id, timeout_seconds=timeout_seconds)
+    except BatonError as exc:
+        err_payload = {
+            "ok": False,
+            "status": str(exc.details.get("status") or "error"),
+            "resolution": str(exc.details.get("resolution") or "pending"),
+            "error_code": exc.code,
+            "message": exc.message,
+            "handoff_id": handoff_id,
+            **exc.details,
+        }
+        sys.stdout.write(json.dumps(err_payload, ensure_ascii=True) + "\n")
+        return int(exc.exit_code)
+    sys.stdout.write(json.dumps(res, ensure_ascii=True) + "\n")
+    return 0 if res.get("ok") else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     _configure_stdio()
     parser = argparse.ArgumentParser(description="Baton Relay Antigravity hook runner")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
         "--event",
-        required=True,
         choices=["SessionStart", "PreToolUse", "PreInvocation", "PostInvocation", "Stop"],
         help="Official Antigravity hook event name",
     )
+    mode.add_argument(
+        "--reconcile",
+        metavar="HANDOFF_ID",
+        help="Reconcile an unknown Antigravity dispatch intent by handoff ID",
+    )
+    parser.add_argument("--state-dir", default=None, help="Optional Baton Relay state directory override")
+    parser.add_argument("--timeout", type=float, default=2.0, help="RPC timeout in seconds for --reconcile")
     args = parser.parse_args(argv)
 
     resolve_plugin_paths()
+    if args.reconcile:
+        return _run_reconcile(args.reconcile, state_dir=args.state_dir, timeout_seconds=args.timeout)
     from adapters.antigravity.hooks import handle_hook_event
 
-    raw_stdin = sys.stdin.read()
+    raw_stdin = sys.stdin.read().lstrip("\ufeff")
     payload: dict[str, Any] = {}
     if raw_stdin and raw_stdin.strip():
         try:

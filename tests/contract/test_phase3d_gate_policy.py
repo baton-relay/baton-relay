@@ -160,7 +160,7 @@ class Phase3dGatePolicyTests(unittest.TestCase):
                 store=BatonStore(state_dir=state_dir_s),
             )
             self.assertEqual(len(pre["injectSteps"]), 1)
-            self.assertIn("soft_warn", pre["injectSteps"][0]["text"])
+            self.assertIn("soft_warn", pre["injectSteps"][0]["systemMessage"]["systemMessage"])
 
     def test_3_fix1_fix2_fix3_fix4_claude_and_core_fixes(self) -> None:
         # Fix 1: 3-part cache, write-only, missing breakdown -> None, nested envelopes

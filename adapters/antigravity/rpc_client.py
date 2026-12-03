@@ -770,6 +770,9 @@ class AntigravityDispatcher:
             return {
                 "ok": False,
                 "status": "not_found",
+                "resolution": "pending",
+                "intent_state": str(row["state"]),
+                "match_count": 0,
                 "handoff_id": handoff_id,
                 "creation_tag": creation_tag,
                 "matches": [],
@@ -781,9 +784,14 @@ class AntigravityDispatcher:
                 "RECONCILE_AMBIGUOUS_MULTI_MATCH",
                 f"Found {len(matches)} top-level conversations for tag {creation_tag!r}; manual intervention required.",
                 {
+                    "status": "ambiguous",
+                    "resolution": "pending",
+                    "intent_state": str(row["state"]),
+                    "match_count": len(matches),
                     "handoff_id": handoff_id,
                     "creation_tag": creation_tag,
                     "conversation_ids": [str(m.get("conversationId") or m.get("id") or "") for m in matches],
+                    "pages_scanned": pages_scanned,
                 },
             )
 
@@ -796,6 +804,9 @@ class AntigravityDispatcher:
         return {
             "ok": True,
             "status": "reconciled",
+            "resolution": "bound",
+            "intent_state": "dispatched",
+            "match_count": 1,
             "handoff_id": handoff_id,
             "creation_tag": creation_tag,
             "target_session_id": target_id,
