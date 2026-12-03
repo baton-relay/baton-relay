@@ -55,8 +55,7 @@ jobs:
                   item = entries[0]['hooks'][0] if 'hooks' in entries[0] else entries[0]
                   cmd = item['command']
                   payload = {'toolCall': {'name': 'read_file', 'args': {'limit': 650}}} if event == 'PreToolUse' else ({'terminationReason': 'USER_CANCELED'} if event == 'Stop' else {})
-                  argv = ['cmd.exe', '/d', '/c', cmd] if os.name == 'nt' else ['sh', '-c', cmd]
-                  proc = subprocess.run(argv, cwd=str(root), input=json.dumps(payload), text=True, capture_output=True, check=False)
+                  proc = subprocess.run(cmd, shell=True, cwd=str(root), input=json.dumps(payload), text=True, capture_output=True, check=False)
                   assert proc.returncode == 0, (str(root), event, cmd, proc.returncode, proc.stderr, proc.stdout)
                   out = json.loads(proc.stdout)
                   if event == 'PreToolUse':
