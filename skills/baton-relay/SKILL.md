@@ -9,7 +9,7 @@ Baton Relay coordinates multi-turn coding continuity across context-window bound
 
 ## Entrypoints
 
-Both the skill plaintext tree and the deterministic release bundle expose the exact same CLI commands and stable exit codes (`0..7`). **Global flags (`--state-dir`, `--worktree`, `--json`) must appear before the subcommand**, and `--state-dir` (or `BATON_STATE_DIR`) **must always point outside the target worktree** (`STATE_DIR_INSIDE_WORKTREE`, `exit 2` if placed inside the repo such as `.baton/`):
+Both the skill plaintext tree and the deterministic release bundle expose the exact same CLI commands and stable exit codes (`0..7`, `20`, `21`). **Global flags (`--state-dir`, `--worktree`, `--json`) must appear before the subcommand**, and `--state-dir` (or `BATON_STATE_DIR`) **must always point outside the target worktree** (`STATE_DIR_INSIDE_WORKTREE`, `exit 2` if placed inside the repo such as `.baton/`):
 
 ```bash
 # Source / skill plaintext entrypoint
@@ -64,14 +64,15 @@ python3 -B scripts/baton.py --worktree . --json pack --input-json '{
 }'
 ```
 
-Use `--baton-done <id>` to advance a plan, or `--awaiting-review` / `--terminal-state <complete|awaiting_review|cancelled>` to enforce human review stops (`auto_relay_allowed: false`). When coordinating with the T2 outer loop, pass `--emit-t2-signal` (and `--t2-run-id <run_id>`, or rely on injected `BATON_T2_RUN_ID`) to atomically write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) and return `t2_signal_path` and `t2_signal_id`.
+Use `--lane-label <label>` (`<= 12` chars) to tag concurrent worktree lanes (`L1`, `L2`, ...), `--held` to exempt cross-shift handoffs from `30`-minute stale folding, `--supersede-prev` to replace an unclaimed baton in the same source slot (`exit 21` if already claimed), `--baton-done <id>` to advance a plan, or `--awaiting-review` / `--terminal-state <complete|awaiting_review|cancelled>` to enforce human review stops (`auto_relay_allowed: false`). When coordinating with the T2 outer loop, pass `--emit-t2-signal` (and `--t2-run-id <run_id>`, or rely on injected `BATON_T2_RUN_ID`) to atomically write `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`baton-signal/v1`) and return `t2_signal_path` and `t2_signal_id`.
 
 ### 3. Inspect or Atomically Claim on Resume
 
-Preview without claiming (`--inspect`), or atomically claim the single `ready` snapshot (or pass `--id <handoff_id>` when multiple ready snapshots exist):
+List active lanes (`status` / `list`), preview without claiming (`--inspect`), or atomically claim the active `ready` snapshot (pass `--ref <L<n>#<s>|L<n>|label>` or `--id <handoff_id>` when multiple lanes coexist):
 
 ```bash
-python3 -B scripts/baton.py --worktree . --json resume --inspect --id <handoff_id>
+python3 -B scripts/baton.py --worktree . --json status
+python3 -B scripts/baton.py --worktree . --json resume --inspect --ref L1
 python3 -B scripts/baton.py --worktree . --json resume --id <handoff_id> --claimer-id session_2
 ```
 

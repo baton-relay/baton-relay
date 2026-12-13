@@ -13,6 +13,7 @@ from typing import Any
 
 from .constants import (
     CANONICAL_SECTIONS,
+    DEFAULT_STALE_READY_TTL_SEC,
     MANIFEST_SCHEMA_VERSION,
     MAX_ARTIFACTS,
     MAX_DECISIONS,
@@ -24,10 +25,11 @@ from .constants import (
     SCHEMA_VERSION,
     SIGNAL_SCHEMA_VERSION,
 )
-from .errors import DriftError, ValidationError
+from .errors import DriftError, SupersededRevokedError, ValidationError
 from .fence import fence_untrusted_data, sanitize_untrusted_text, truncate_utf8_bytes
 from .focus import hash_worktree_file, read_focus_slice, verify_focus_slice
 from .git_baseline import GitBaseline, capture_git_baseline, compare_git_baselines
+from .lanes import extract_lane_label, format_short_ref, normalize_lane_label
 from .plan import (
     load_plan,
     mark_baton_done,
@@ -293,6 +295,16 @@ def pack_handoff(
     t2_run_id: str | None = None,
     chain_id: str | None = None,
     relay_seq: int | None = None,
+    lane_label: str | None = None,
+    source_conv_id: str | None = None,
+    source_slot: str | None = None,
+    supersede_prev: bool = False,
+    held: bool = False,
+    parent_handoff_id: str | None = None,
+    claim_token_hash: str | None = None,
+    target_conv_id: str | None = None,
+    extra_json: dict[str, Any] | str | None = None,
+    ordered_snapshot_name: bool = False,
 ) -> dict[str, Any]:
     """Pack a verified, immutable <=4096B handoff snapshot into user-local state."""
     if not isinstance(payload, dict) or not payload:
@@ -363,20 +375,88 @@ def pack_handoff(
 
     explicit_chain_id = str(chain_id if chain_id is not None else (payload.get("chain_id") or "")).strip()
     raw_relay_seq = relay_seq if relay_seq is not None else payload.get("relay_seq")
-    prev_active = store.get_active_in_progress_handoff(workspace_key=ws_key)
+    explicit_source_conv = str(
+        source_conv_id if source_conv_id is not None else (payload.get("source_conv_id") or "")
+    ).strip() or None
+    explicit_source_slot = str(
+        source_slot if source_slot is not None else (payload.get("source_slot") or "")
+    ).strip() or None
+    explicit_parent_hid = str(
+        parent_handoff_id if parent_handoff_id is not None else (payload.get("parent_handoff_id") or "")
+    ).strip() or None
+    explicit_tok_hash = str(
+        claim_token_hash if claim_token_hash is not None else (payload.get("claim_token_hash") or "")
+    ).strip() or None
+    explicit_target_conv = str(
+        target_conv_id if target_conv_id is not None else (payload.get("target_conv_id") or "")
+    ).strip() or None
+    effective_held = bool(held or payload.get("held"))
+    effective_supersede_prev = bool(supersede_prev or payload.get("supersede_prev"))
+
+    # Strict chain continuation (RC-3.1 fix): never inherit another chain blindly by workspace_key.
+    lookup_conv_id = explicit_source_conv or (f"t2_run:{resolved_t2_run_id}" if resolved_t2_run_id else None)
     supersede_handoff_id: str | None = None
-    if explicit_chain_id:
+    prev_slot_rec = (
+        store.get_source_slot_record(
+            workspace_key=ws_key,
+            source_conv_id=explicit_source_conv,
+            source_slot=explicit_source_slot,
+        )
+        if explicit_source_conv and effective_supersede_prev
+        else None
+    )
+    if prev_slot_rec is not None and str(prev_slot_rec["status"]) == "ready":
+        resolved_chain_id = str(prev_slot_rec["chain_id"])
+        resolved_relay_seq = int(prev_slot_rec["relay_seq"])
+    elif explicit_chain_id:
         resolved_chain_id = explicit_chain_id
-        resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else 1
-        if prev_active is not None and str(prev_active["chain_id"]) == explicit_chain_id:
+        prev_active = store.get_active_in_progress_handoff(
+            workspace_key=ws_key,
+            source_conv_id=lookup_conv_id,
+            chain_id=explicit_chain_id,
+        ) or store.get_active_in_progress_handoff(
+            workspace_key=ws_key,
+            chain_id=explicit_chain_id,
+        )
+        if raw_relay_seq is not None:
+            resolved_relay_seq = int(raw_relay_seq)
+        elif prev_active is not None:
+            resolved_relay_seq = int(prev_active["relay_seq"]) + 1
+        else:
+            resolved_relay_seq = store.get_next_seq_for_chain(ws_key, explicit_chain_id)
+        if prev_active is not None:
             supersede_handoff_id = str(prev_active["handoff_id"])
-    elif prev_active is not None:
-        resolved_chain_id = str(prev_active["chain_id"])
-        resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else (int(prev_active["relay_seq"]) + 1)
-        supersede_handoff_id = str(prev_active["handoff_id"])
+            if explicit_parent_hid is None:
+                explicit_parent_hid = str(prev_active["handoff_id"])
+    elif lookup_conv_id:
+        prev_active = store.get_active_in_progress_handoff(
+            workspace_key=ws_key,
+            source_conv_id=lookup_conv_id,
+        )
+        if prev_active is not None:
+            resolved_chain_id = str(prev_active["chain_id"])
+            resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else (int(prev_active["relay_seq"]) + 1)
+            supersede_handoff_id = str(prev_active["handoff_id"])
+            if explicit_parent_hid is None:
+                explicit_parent_hid = str(prev_active["handoff_id"])
+        else:
+            resolved_chain_id = f"chain_{secrets.token_hex(6)}"
+            resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else 1
     else:
         resolved_chain_id = f"chain_{secrets.token_hex(6)}"
         resolved_relay_seq = int(raw_relay_seq) if raw_relay_seq is not None else 1
+
+    raw_lane_label = lane_label if lane_label is not None else payload.get("lane_label")
+    resolved_lane_label = normalize_lane_label(str(raw_lane_label)) if raw_lane_label else ""
+    if not resolved_lane_label:
+        existing_lane = store.get_lane(ws_key, chain_id=resolved_chain_id)
+        if existing_lane is None or not str(existing_lane.get("lane_label") or "").strip():
+            resolved_lane_label = extract_lane_label(
+                task=str(payload.get("task") or ""),
+                goal=goal,
+                stage=str(payload.get("current_stage") or payload.get("stage") or ""),
+            )
+
     handoff_id = generate_handoff_id()
 
     prov_lines = [
@@ -400,9 +480,15 @@ def pack_handoff(
         provenance_lines=prov_lines,
     )
 
-    plan = load_plan(store, ws_key)
+    plan_chain_id = resolved_chain_id
+    plan = load_plan(store, ws_key, chain_id=resolved_chain_id)
+    if plan is None:
+        plan_chain_id = ""
+        plan = load_plan(store, ws_key, chain_id="")
     if baton_done:
-        plan = mark_baton_done(store, ws_key, baton_done, awaiting_review=awaiting_review)
+        plan = mark_baton_done(
+            store, ws_key, baton_done, awaiting_review=awaiting_review, chain_id=plan_chain_id
+        )
 
     effective_terminal_state = terminal_state or ("awaiting_review" if awaiting_review else None)
     allow_relay, relay_reason = resolve_auto_relay_allowed(
@@ -423,6 +509,7 @@ def pack_handoff(
         "workspace_key": ws_key,
         "chain_id": resolved_chain_id,
         "relay_seq": resolved_relay_seq,
+        "lane_label": resolved_lane_label,
         "created_at": utc_now_iso(),
         "git_baseline": git_base.to_dict(),
         "artifacts": artifacts_meta,
@@ -443,6 +530,16 @@ def pack_handoff(
         manifest=manifest,
         status=handoff_status,
         supersede_handoff_id=supersede_handoff_id,
+        lane_label=resolved_lane_label,
+        source_conv_id=explicit_source_conv,
+        source_slot=explicit_source_slot,
+        claim_token_hash=explicit_tok_hash,
+        held=effective_held,
+        parent_handoff_id=explicit_parent_hid,
+        target_conv_id=explicit_target_conv,
+        extra_json=extra_json if extra_json is not None else payload.get("extra_json"),
+        supersede_prev=effective_supersede_prev,
+        ordered_snapshot_name=ordered_snapshot_name,
     )
     saved["auto_relay_allowed"] = allow_relay
     saved["auto_relay_reason"] = relay_reason
@@ -469,13 +566,44 @@ def resume_handoff(
     worktree_root: Path,
     *,
     handoff_id: str | None = None,
+    chain_id: str | None = None,
+    ref: str | None = None,
     inspect_only: bool = False,
     claimer_id: str | None = None,
+    owner_id: str | None = None,
+    claim_token: str | None = None,
+    allow_manual_override: bool = False,
     allow_git_worktree_drift: bool = False,
+    stale_ready_ttl_sec: float | None = DEFAULT_STALE_READY_TTL_SEC,
+    now_ts: float | None = None,
 ) -> dict[str, Any]:
     """Verify full digests and Git baseline, render fenced data, and atomically claim."""
     ws_key = store.ensure_worktree(worktree_root)
-    record = store.resolve_handoff_record(workspace_key=ws_key, handoff_id=handoff_id)
+    env_t2 = str(os.environ.get("BATON_T2_RUN_ID") or "").strip()
+    resolved_actor = (owner_id if owner_id is not None else claimer_id) or (
+        f"t2_run:{env_t2}" if env_t2 else None
+    )
+    record = store.resolve_handoff_record(
+        workspace_key=ws_key,
+        handoff_id=handoff_id,
+        chain_id=chain_id,
+        ref=ref,
+        owner_id=resolved_actor,
+        stale_ready_ttl_sec=stale_ready_ttl_sec,
+        now_ts=now_ts,
+    )
+    if not inspect_only and str(record.get("status")) == "revoked":
+        raise SupersededRevokedError(
+            f"Handoff {record['handoff_id']!r} was revoked by newer generation ({record.get('revoked_by') or 'unknown'}).",
+            {
+                "handoff_id": str(record["handoff_id"]),
+                "status": "revoked",
+                "revoked_by": str(record.get("revoked_by") or ""),
+                "chain_id": str(record["chain_id"]),
+                "seq": int(record["relay_seq"]),
+                "generation": int(record.get("generation") or 1),
+            },
+        )
     snapshot_md, manifest = store.load_verified_payload(record)
 
     # 1. Verify all tracked artifacts with full SHA-256 (always checked before claim)
@@ -541,21 +669,41 @@ def resume_handoff(
 
     claim_result: dict[str, Any] | None = None
     if not inspect_only:
-        actor = claimer_id or f"session_{secrets.token_hex(6)}"
+        actor = resolved_actor or f"session_{secrets.token_hex(6)}"
         claim_result = store.claim_handoff_atomic(
             handoff_id=str(record["handoff_id"]),
             workspace_key=ws_key,
-            claimer_id=actor,
+            owner_id=actor,
+            claim_token=claim_token,
+            allow_manual_override=allow_manual_override,
+            stale_ready_ttl_sec=stale_ready_ttl_sec,
+            now_ts=now_ts,
         )
-        mark_next_baton_in_progress(store, ws_key)
+        if not claim_result.get("idempotent_replay"):
+            rec_chain = str(record["chain_id"])
+            if load_plan(store, ws_key, chain_id=rec_chain) is not None:
+                mark_next_baton_in_progress(store, ws_key, chain_id=rec_chain)
+            else:
+                mark_next_baton_in_progress(store, ws_key, chain_id="")
 
+    lane_no = int(record.get("lane_no") or 0)
+    relay_seq = int(record.get("relay_seq") or 0)
+    generation = int(record.get("generation") or 1)
     emitted_bytes = fenced_snapshot.byte_length + (fenced_focus.byte_length if fenced_focus else 0)
     return {
         "ok": True,
         "mode": "inspect" if inspect_only else "claimed",
         "handoff_id": str(record["handoff_id"]),
         "workspace_key": ws_key,
-        "status": str(record["status"]) if inspect_only else "in_progress",
+        "chain_id": str(record["chain_id"]),
+        "relay_seq": relay_seq,
+        "seq": relay_seq,
+        "lane_no": lane_no,
+        "lane_label": str(record.get("lane_label") or ""),
+        "generation": generation,
+        "short_ref": format_short_ref(lane_no, relay_seq, generation, include_gen=(generation > 1)),
+        "status": str(record["status"]) if inspect_only else str((claim_result or {}).get("status", "in_progress")),
+        "idempotent_replay": bool((claim_result or {}).get("idempotent_replay", False)),
         "claim": claim_result,
         "snapshot_sha256": str(record["snapshot_sha256"]),
         "snapshot_bytes": int(record["snapshot_bytes"]),

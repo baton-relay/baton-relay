@@ -13,6 +13,8 @@ from .constants import (
     EXIT_DRIFT,
     EXIT_ERROR,
     EXIT_LEASE_CONFLICT,
+    EXIT_SUPERSEDE_ALREADY_CLAIMED,
+    EXIT_SUPERSEDED_REVOKED,
     EXIT_UNKNOWN_EFFECT,
     EXIT_VALIDATION,
 )
@@ -77,3 +79,30 @@ class UnknownEffectError(BatonError):
 class AlreadyClaimedError(BatonError):
     def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         super().__init__("ALREADY_CLAIMED", message, EXIT_ALREADY_CLAIMED, details)
+
+
+class SupersededRevokedError(BatonError):
+    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
+        super().__init__("SUPERSEDED_REVOKED", message, EXIT_SUPERSEDED_REVOKED, details)
+
+
+class SupersedeAlreadyClaimedError(BatonError):
+    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
+        super().__init__("SUPERSEDE_ALREADY_CLAIMED", message, EXIT_SUPERSEDE_ALREADY_CLAIMED, details)
+
+
+__all__ = [
+    "AlreadyClaimedError",
+    "AmbiguousHandoffError",
+    "BatonError",
+    "DriftError",
+    "EXIT_SUPERSEDE_ALREADY_CLAIMED",
+    "EXIT_SUPERSEDED_REVOKED",
+    "LEASE_LOST",
+    "LeaseConflictError",
+    "STATE_DIR_INSIDE_WORKTREE",
+    "SupersedeAlreadyClaimedError",
+    "SupersededRevokedError",
+    "UnknownEffectError",
+    "ValidationError",
+]

@@ -4,7 +4,7 @@ This document defines the immutable snapshot contract, manifest schema, streamin
 
 ## 1. Snapshot Contract (`<= 4096 B`)
 
-Every packed handoff produces an immutable UTF-8 Markdown file under `<state_dir>/snapshots/<workspace_key>/<handoff_id>.md` bounded strictly to `MAX_SNAPSHOT_BYTES = 4096`.
+Every packed handoff produces an immutable UTF-8 Markdown file under `<state_dir>/snapshots/<workspace_key>/handoff_L<lane:02d>_s<seq:02d>_<hid8>.md` (with legacy `<handoff_id>.md` backward compatibility) bounded strictly to `MAX_SNAPSHOT_BYTES = 4096`.
 
 ### Canonical Six-Section Order
 
@@ -39,7 +39,7 @@ Both files are written via `O_CREAT | O_EXCL` temp file + `fsync` + atomic link/
 
 ### Plan & T2 Signal State Files
 
-- **Baton plans**: Stored at `<state_dir>/plans/<workspace_key>.plan.json` (`schema: baton-plan/v1`). Stage boundaries define explicit `exit_gate` stops and terminal lifecycle states (`complete`, `awaiting_review`, `cancelled`).
+- **Baton plans**: Stored per chain in SQLite `baton_plans` keyed by `(workspace_key, chain_id)` and mirrored under `<state_dir>/plans/` (`schema: baton-plan/v1`). Stage boundaries define explicit `exit_gate` stops and terminal lifecycle states (`complete`, `awaiting_review`, `cancelled`).
 - **T2 readiness signals**: When `baton pack --emit-t2-signal` is invoked (explicitly via `--t2-run-id <run_id>` or implicitly when `BATON_T2_RUN_ID` is injected by `t2_loop.py`), Baton Relay atomically writes `<state_dir>/signals/<workspace_key>/.handoff_ready.json` (`schema: baton-signal/v1`) and includes `t2_signal_path` and `t2_signal_id` in the `pack` result.
 
 ## 3. Dual-End Git Baseline & Artifact Verification
@@ -80,7 +80,7 @@ SQLite WAL store (`<state_dir>/baton_state.sqlite3`) separates four domains:
 1. **Worktree (`worktrees`)**: Canonical resolved worktree path mapped 1:1 to random `workspace_key` (`ws_<24-hex>`), holding `active_automation_driver`.
 2. **Session (`session_bindings`)**: Keyed by `(workspace_key, host_namespace, host_profile, host_session_id)`. Enforces driver priority `native > t1 > t2` and globally blocks concurrent `native` and `t2` automation on the same worktree (`WORKTREE_DRIVER_MUTEX`, `exit 5`).
 3. **Lease (`leases`)**: Short-transaction CAS lock with `owner_token`, monotonic `generation`, `expires_at`, `last_seen_epoch`, and `pending_handoff_id`. Rejects backward clock jumps (`CLOCK_REGRESSION`, `exit 5`), active leases (`LEASE_HELD`, `exit 5`), and unresolved expired pending dispatches (`UNKNOWN_EFFECT`, `exit 6`). External RPCs or child processes never execute inside SQLite write transactions.
-4. **Handoff & Dispatch Effect (`handoffs`, `dispatch_intents`)**: `claim_handoff_atomic` uses `BEGIN IMMEDIATE` and `WHERE status = 'ready'` to transition `ready -> in_progress` exactly once (`ALREADY_CLAIMED`, `exit 7` on duplicates). `reserve_dispatch_intent` persists an immutable `creation_tag` prior to external spawn.
+4. **Lanes, Handoffs & Dispatch Attempts (`lanes`, `handoffs`, `dispatch_attempts`, `dispatch_intents`, schema `v2`)**: Each independent chain in a worktree receives an atomic monotonic lane number (`L1`, `L2`, ...) and compact `<= 12`-char `lane_label`, addressable via short refs (`L<n>#<s>`, `L<n>`, or `lane_label`). `claim_handoff_atomic` uses `BEGIN IMMEDIATE` to transition `ready -> in_progress` once (idempotent for the same `owner_id`, `ALREADY_CLAIMED` `exit 7` for competing sessions), verifies optional one-time `claim_token_hash` secrets, folds bare `ready` handoffs older than `DEFAULT_STALE_READY_TTL_SEC = 1800` unless marked `--held`, and tracks generation upgrades via `--supersede-prev` (`exit 20` / `exit 21`). `reserve_dispatch_intent` and `dispatch_attempts` persist immutable creation tags and transport outcomes without overwriting an already-claimed `owner_id`.
 
 ## 7. Unified Gate Policy & Context Gate Semantics
 
@@ -126,8 +126,10 @@ Gate configuration resolves in strict order (highest priority first):
 | `0` | `EXIT_OK` | Operation succeeded |
 | `1` | `EXIT_ERROR` | General or unexpected runtime error |
 | `2` | `EXIT_VALIDATION` | Schema, empty snapshot, bounds, or not-found error |
-| `3` | `EXIT_AMBIGUOUS` | Multiple `ready` handoffs exist; pass `--id` explicitly |
+| `3` | `EXIT_AMBIGUOUS` | Multiple `ready` handoffs/lanes exist; pass `--id`, `--chain-id`, or `--ref` explicitly |
 | `4` | `EXIT_DRIFT` | `ARTIFACT_DRIFT`, `GIT_HEAD_DRIFT`, or `GIT_WORKTREE_DRIFT` |
 | `5` | `EXIT_LEASE_CONFLICT` | Driver mutex, lease contention, or clock regression |
 | `6` | `EXIT_UNKNOWN_EFFECT` | Pending/ambiguous dispatch intent requires reconciliation |
-| `7` | `EXIT_ALREADY_CLAIMED` | Handoff was already claimed or left `ready` state |
+| `7` | `EXIT_ALREADY_CLAIMED` | Handoff was already claimed by another session or left `ready` state |
+| `20` | `EXIT_SUPERSEDED_REVOKED` | Handoff was superseded (`--supersede-prev`) or revoked before claim |
+| `21` | `EXIT_SUPERSEDE_ALREADY_CLAIMED` | Cannot supersede a handoff that has already been claimed |

@@ -3,12 +3,16 @@
 
 """Protocol constants, limits, and stable exit codes for Baton Relay."""
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 SCHEMA_VERSION = "baton/v1"
 MANIFEST_SCHEMA_VERSION = "baton-manifest/v1"
 PLAN_SCHEMA_VERSION = "baton-plan/v1"
 SIGNAL_SCHEMA_VERSION = "baton-signal/v1"
-STATE_DB_SCHEMA_VERSION = 1
+STATE_DB_SCHEMA_VERSION = 2
+
+# Multi-lane and staleness bounds
+DEFAULT_STALE_READY_TTL_SEC = 1800
+MAX_LANE_LABEL_LEN = 12
 
 # Hard protocol bounds
 MAX_SNAPSHOT_BYTES = 4096
@@ -50,8 +54,23 @@ CANONICAL_SECTIONS = (
 # Lifecycle and coordination enums
 TERMINAL_BATON_STATES = frozenset({"complete", "awaiting_review", "cancelled", "blocked", "needs_review"})
 HANDOFF_STATUSES = frozenset(
-    {"ready", "in_progress", "consumed", "superseded", "unknown", "failed", "cancelled"}
+    {
+        "ready",
+        "claimed",
+        "in_progress",
+        "consumed",
+        "done",
+        "superseded",
+        "revoked",
+        "unknown",
+        "failed",
+        "cancelled",
+    }
 )
+DISPATCH_SEND_STATES = frozenset(
+    {"queued", "reserved", "sending", "ack", "failed_before_send", "unknown"}
+)
+LANE_STATUSES = frozenset({"active", "completed", "archived"})
 DRIVER_PRIORITY = ("native", "t1", "t2")
 VALID_DRIVERS = frozenset(DRIVER_PRIORITY)
 
@@ -76,3 +95,5 @@ EXIT_DRIFT = 4
 EXIT_LEASE_CONFLICT = 5
 EXIT_UNKNOWN_EFFECT = 6
 EXIT_ALREADY_CLAIMED = 7
+EXIT_SUPERSEDED_REVOKED = 20
+EXIT_SUPERSEDE_ALREADY_CLAIMED = 21
